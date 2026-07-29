@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { PhoneMockup } from "@/components/landing/phone-mockup";
 import type { Variants } from "framer-motion";
@@ -59,7 +60,7 @@ function getStatusConfig(status: HeroAppointmentStatus) {
   }
 
   if (status === "risk") {
-    return { label: "Risk", classes: "bg-[rgba(168,41,74,0.10)] text-[var(--al-error-soft)]" };
+    return { label: "Risk", classes: "bg-[var(--al-status-negative-bg)] text-[var(--al-error-soft)]" };
   }
 
   return { label: "Neutral", classes: "bg-[var(--al-surface-container)] text-[var(--al-on-surface-variant)]" };
@@ -81,7 +82,7 @@ export default function HeroSection() {
         className="object-cover object-center"
       />
 
-      <div className="absolute inset-0" style={{ background: "linear-gradient(96deg, #001e40 0%, #001e40 30%, rgba(0,30,64,.9) 44%, rgba(0,30,64,.34) 64%, rgba(0,30,64,.06) 100%)" }} />
+      <div className="absolute inset-0" style={{ background: "linear-gradient(96deg, var(--al-primary) 0%, var(--al-primary) 30%, rgba(0,30,64,.9) 44%, rgba(0,30,64,.34) 64%, rgba(0,30,64,.06) 100%)" }} />
 
       <div className="relative z-10 mx-auto grid min-h-screen max-w-7xl grid-cols-1 items-center gap-12 px-4 pt-32 pb-16 sm:px-6 lg:grid-cols-2 lg:px-8">
         <motion.div
@@ -118,22 +119,19 @@ export default function HeroSection() {
           </motion.div>
 
           <motion.div variants={itemVariants} className="flex flex-wrap gap-4">
-            <motion.a
+            <Link
               href="/register"
-              whileHover={reducedMotion ? {} : { scale: 1.02 }}
-              transition={{ duration: 0.15 }}
-              className="cursor-pointer rounded-xl bg-gradient-to-br from-[#001e40] to-[#003366] px-8 py-3 text-[14px] font-[800] text-white shadow-[0_14px_28px_rgba(0,30,64,0.2)] transition-opacity duration-200 hover:opacity-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--al-surface)]"
+              className="al-gradient-cta cursor-pointer rounded-xl px-8 py-3 text-[14px] font-[800] text-white transition-all duration-150 hover:opacity-[0.92] motion-safe:hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--al-surface)]"
+              style={{ boxShadow: "var(--al-shadow-cta)" }}
             >
               Start Free Trial
-            </motion.a>
-            <motion.a
+            </Link>
+            <a
               href="#how-it-works"
-              whileHover={reducedMotion ? {} : { scale: 1.02 }}
-              transition={{ duration: 0.15 }}
-              className="cursor-pointer rounded-xl border border-white/25 px-8 py-3 text-[14px] font-[800] text-white transition-colors duration-200 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--al-surface)]"
+              className="cursor-pointer rounded-xl border border-white/25 px-8 py-3 text-[14px] font-[800] text-white transition-all duration-150 hover:bg-white/10 motion-safe:hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--al-surface)]"
             >
               See How It Works
-            </motion.a>
+            </a>
           </motion.div>
 
           <motion.div variants={itemVariants} className="flex items-center gap-4">

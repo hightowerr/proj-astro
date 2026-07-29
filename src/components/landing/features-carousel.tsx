@@ -133,7 +133,7 @@ const NoShowScreen = (
           <p className="text-sm font-semibold" style={{ color: "var(--al-on-surface)" }}>Jordan K.</p>
           <p className="text-[11px]" style={{ color: "var(--al-on-surface-variant)" }}>Next booking · Thu 2:30 PM</p>
         </div>
-        <span className="rounded-full px-2 py-0.5 text-[10px] font-medium bg-[rgba(168,41,74,0.10)] text-[var(--al-error-soft)]">
+        <span className="rounded-full px-2 py-0.5 text-[10px] font-medium bg-[var(--al-status-negative-bg)] text-[var(--al-error-soft)]">
           Risk
         </span>
       </div>
@@ -163,7 +163,7 @@ const NoShowScreen = (
         {RISK_TREND.map((point) => (
           <div
             key={point.label}
-            className="flex-1 rounded-t bg-[rgba(168,41,74,0.10)]"
+            className="flex-1 rounded-t bg-[var(--al-status-negative-bg)]"
             style={{ height: `${point.height}%` }}
           />
         ))}
@@ -176,7 +176,7 @@ const NoShowScreen = (
     </div>
 
     <div className="mt-auto pt-3">
-      <div className="font-mono rounded-full px-3 py-1.5 text-center text-xs font-medium bg-[rgba(168,41,74,0.10)] text-[var(--al-error-soft)]" style={{ fontVariantNumeric: "tabular-nums" }}>
+      <div className="font-mono rounded-full px-3 py-1.5 text-center text-xs font-medium bg-[var(--al-status-negative-bg)] text-[var(--al-error-soft)]" style={{ fontVariantNumeric: "tabular-nums" }}>
         1 high-risk client today
       </div>
     </div>
@@ -352,12 +352,12 @@ export default function FeaturesCarousel() {
   };
 
   const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
-    if (info.offset.x < -50 && activeIndex < SLIDES.length - 1) {
+    if (info.offset.x < -50) {
       setDirection(1);
-      setActiveIndex((value) => value + 1);
-    } else if (info.offset.x > 50 && activeIndex > 0) {
+      setActiveIndex((value) => Math.min(value + 1, SLIDES.length - 1));
+    } else if (info.offset.x > 50) {
       setDirection(-1);
-      setActiveIndex((value) => value - 1);
+      setActiveIndex((value) => Math.max(value - 1, 0));
     }
   };
 

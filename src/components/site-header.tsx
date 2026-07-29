@@ -1,21 +1,26 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMotionValueEvent, useReducedMotion, useScroll } from "framer-motion";
 import { signOut, useSession } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 
+const noopSubscribe = () => () => {};
+
 export function SiteHeader() {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerSlid, setDrawerSlid] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const { scrollY } = useScroll();
   const { data: session, isPending } = useSession();
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const hasHydrated = useSyncExternalStore(
-    () => () => {},
+    noopSubscribe,
     () => true,
     () => false
   );
@@ -25,6 +30,55 @@ export function SiteHeader() {
   useMotionValueEvent(scrollY, "change", (latest) => {
     setScrolled(latest > 0);
   });
+
+  const closeDrawer = useCallback(() => {
+    setDrawerSlid(false);
+    setDrawerOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+
+    document.body.style.overflow = "hidden";
+    closeButtonRef.current?.focus();
+    const raf = requestAnimationFrame(() => setDrawerSlid(true));
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        closeDrawer();
+        return;
+      }
+
+      if (e.key !== "Tab") return;
+
+      const drawer = drawerRef.current;
+      if (!drawer) return;
+
+      const focusable = drawer.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusable.length === 0) return;
+
+      const first = focusable[0] as HTMLElement | undefined;
+      const last = focusable[focusable.length - 1] as HTMLElement | undefined;
+      if (!first || !last) return;
+
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.body.style.overflow = "";
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [drawerOpen, closeDrawer]);
 
   const navLinks = [
     { label: "How It Works", href: "#how-it-works" },
@@ -182,13 +236,14 @@ export function SiteHeader() {
             type="button"
             aria-label="Close menu overlay"
             className={`fixed inset-0 z-40 bg-black/50 ${reduceMotion ? "" : "transition-opacity duration-300"} opacity-100`}
-            onClick={() => setDrawerOpen(false)}
+            onClick={closeDrawer}
           />
           <div
+            ref={drawerRef}
             role="dialog"
             aria-modal="true"
             aria-label="Mobile navigation"
-            className={`fixed top-0 right-0 bottom-0 z-50 w-72 transform p-6 translate-x-0 bg-[var(--al-surface-container)] ${drawerTransitionClass}`}
+            className={`fixed top-0 right-0 bottom-0 z-50 w-72 transform p-6 ${drawerSlid ? "translate-x-0" : "translate-x-full"} bg-[var(--al-surface-container)] ${drawerTransitionClass}`}
           >
             <div className="mb-8 flex items-center justify-between">
               <Link
@@ -218,6 +273,7 @@ export function SiteHeader() {
                 </span>
               </Link>
               <button
+                ref={closeButtonRef}
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 className={cn("rounded-md p-2 text-[var(--al-on-surface)]", focusRing)}

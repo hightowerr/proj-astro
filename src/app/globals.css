@@ -301,6 +301,7 @@
 
   /* Error */
   --al-error:                         #ba1a1a;
+  --al-error-soft:                    #a8294a;
   --al-error-container:               #ffdad6;
   --al-on-error:                      #ffffff;
   --al-on-error-container:            #93000a;

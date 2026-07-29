@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { useCallback, useState } from "react";
+import Link from "next/link";
 
 const MONTHLY_PRICE = 49;
 
@@ -18,8 +18,23 @@ const FEATURES = [
 
 export default function PricingSection() {
   const [period, setPeriod] = useState<"monthly" | "annual">("monthly");
-  const reducedMotion = useReducedMotion();
   const price = period === "annual" ? Math.round(MONTHLY_PRICE * 0.8) : MONTHLY_PRICE;
+
+  const handleRadioKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      const toggle = () => setPeriod((p) => (p === "monthly" ? "annual" : "monthly"));
+
+      if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === "ArrowLeft" || e.key === "ArrowUp") {
+        e.preventDefault();
+        toggle();
+        requestAnimationFrame(() => {
+          const next = e.currentTarget.querySelector<HTMLElement>('[aria-checked="true"]');
+          next?.focus();
+        });
+      }
+    },
+    [],
+  );
 
   return (
     <section id="pricing" aria-label="Pricing" className="py-24" style={{ background: "var(--al-surface)" }}>
@@ -32,13 +47,14 @@ export default function PricingSection() {
         </div>
 
         <div className="mb-10 flex justify-center">
-          <div role="radiogroup" aria-label="Billing period" className="inline-flex rounded-full border border-[var(--al-outline-variant)] p-1" style={{ background: "var(--al-surface-container)" }}>
+          <div role="radiogroup" aria-label="Billing period" onKeyDown={handleRadioKeyDown} className="inline-flex rounded-full border border-[var(--al-outline-variant)] p-1" style={{ background: "var(--al-surface-container)" }}>
             {(["monthly", "annual"] as const).map((value) => (
               <button
                 key={value}
                 type="button"
                 role="radio"
                 aria-checked={period === value}
+                tabIndex={period === value ? 0 : -1}
                 onClick={() => setPeriod(value)}
                 className={`${period === value ? "bg-primary text-white" : ""} flex cursor-pointer items-center gap-2 rounded-full px-5 py-1.5 text-[14px] font-[800] capitalize transition-colors duration-200`}
                 style={period === value ? undefined : { color: "var(--al-on-surface-variant)" }}
@@ -75,14 +91,13 @@ export default function PricingSection() {
             ))}
           </ul>
 
-          <motion.a
+          <Link
             href="/register"
-            whileHover={reducedMotion ? {} : { scale: 1.02 }}
-            transition={{ duration: 0.15 }}
-            className="block w-full cursor-pointer rounded-xl bg-gradient-to-br from-[#001e40] to-[#003366] py-3.5 text-center text-[14px] font-[800] text-white shadow-[0_14px_28px_rgba(0,30,64,0.2)] transition-colors duration-200 hover:opacity-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--al-surface)]"
+            className="al-gradient-cta block w-full cursor-pointer rounded-xl py-3.5 text-center text-[14px] font-[800] text-white transition-all duration-150 hover:opacity-[0.92] motion-safe:hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--al-surface)]"
+            style={{ boxShadow: "var(--al-shadow-cta)" }}
           >
             Start Free Trial
-          </motion.a>
+          </Link>
           <p className="mt-3 text-center text-[14px]" style={{ color: "var(--al-on-surface-variant)" }}>14-day trial &middot; no credit card required</p>
           <div className="mt-4 flex items-center justify-center gap-2" style={{ color: "var(--al-on-surface-variant)", opacity: 0.65 }}>
             <span className="material-symbols-outlined" style={{ fontSize: "14px" }} aria-hidden="true">lock</span>

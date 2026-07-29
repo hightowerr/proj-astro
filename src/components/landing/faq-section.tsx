@@ -58,6 +58,7 @@ export default function FaqSection() {
                 <h3>
                   <button
                     type="button"
+                    id={`faq-q-${index}`}
                     onClick={() => toggle(index)}
                     aria-expanded={isOpen}
                     aria-controls={`faq-answer-${index}`}
@@ -79,20 +80,21 @@ export default function FaqSection() {
                   </button>
                 </h3>
 
-                <AnimatePresence initial={false}>
-                  {isOpen ? (
-                    <motion.div
-                      id={`faq-answer-${index}`}
-                      initial={reducedMotion ? false : { height: 0, opacity: 0 }}
-                      animate={{ height: "auto", opacity: 1 }}
-                      exit={reducedMotion ? {} : { height: 0, opacity: 0 }}
-                      transition={{ duration: 0.25, ease: "easeInOut" }}
-                      style={{ overflow: "hidden" }}
-                    >
-                      <p className="pb-5 text-[16px] leading-relaxed" style={{ color: "var(--al-on-surface-variant)" }}>{item.a}</p>
-                    </motion.div>
-                  ) : null}
-                </AnimatePresence>
+                <div id={`faq-answer-${index}`} role="region" aria-labelledby={`faq-q-${index}`}>
+                  <AnimatePresence initial={false}>
+                    {isOpen ? (
+                      <motion.div
+                        initial={reducedMotion ? false : { height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={reducedMotion ? {} : { height: 0, opacity: 0 }}
+                        transition={{ duration: 0.25, ease: "easeInOut" }}
+                        style={{ overflow: "hidden" }}
+                      >
+                        <p className="pb-5 text-[16px] leading-relaxed" style={{ color: "var(--al-on-surface-variant)" }}>{item.a}</p>
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
+                </div>
               </div>
             );
           })}

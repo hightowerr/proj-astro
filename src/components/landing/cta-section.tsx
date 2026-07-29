@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { PhoneMockup } from "@/components/landing/phone-mockup";
 
@@ -49,14 +50,13 @@ export default function CtaSection() {
         </p>
 
         <div className="flex flex-col justify-center gap-4 sm:flex-row">
-          <motion.a
+          <Link
             href="/register"
-            whileHover={reducedMotion ? {} : { scale: 1.02 }}
-            transition={{ duration: 0.15 }}
-            className="cursor-pointer rounded-xl bg-gradient-to-br from-[#001e40] to-[#003366] px-8 py-3 text-[14px] font-[800] text-white shadow-[0_14px_28px_rgba(0,30,64,0.2)] transition-colors duration-200 hover:opacity-[0.92] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--al-surface)]"
+            className="al-gradient-cta cursor-pointer rounded-xl px-8 py-3 text-[14px] font-[800] text-white transition-all duration-150 hover:opacity-[0.92] motion-safe:hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--al-surface)]"
+            style={{ boxShadow: "var(--al-shadow-cta)" }}
           >
             Start Free Trial
-          </motion.a>
+          </Link>
           <motion.button
             type="button"
             whileHover={reducedMotion ? {} : { scale: 1.02 }}
