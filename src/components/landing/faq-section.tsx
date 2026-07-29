@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { ChevronDown } from "lucide-react";
 
 const FAQ_ITEMS = [
   {
@@ -40,42 +39,45 @@ export default function FaqSection() {
   };
 
   return (
-    <section id="faq" className="bg-bg-dark-secondary py-24 scroll-mt-20">
+    <section id="faq" aria-label="Frequently asked questions" className="py-24 scroll-mt-20" style={{ background: "var(--al-surface-container)" }}>
       <div className="mx-auto max-w-3xl px-4 sm:px-6 lg:px-8">
         <div className="mb-16 text-center">
-          <span className="rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold tracking-widest text-primary uppercase">
+          <span className="text-[11px] font-[800] tracking-[.2em] uppercase" style={{ color: "var(--al-on-surface-variant)", opacity: 0.55 }}>
             FAQ
           </span>
-          <h2 className="mt-4 mb-4 text-4xl font-bold text-white">Common questions</h2>
-          <p className="text-lg text-text-muted">Everything you need to know about ShowUp.</p>
+          <h2 className="mt-4 mb-4 text-[44px] font-[800] leading-[1.1] tracking-[-0.02em]" style={{ color: "var(--al-on-surface)" }}>Common questions</h2>
+          <p className="text-[18px]" style={{ color: "var(--al-on-surface-variant)" }}>Everything you need to know about ShowUp.</p>
         </div>
 
-        <div className="divide-y divide-white/10">
+        <div className="divide-y divide-[var(--al-outline-variant)]">
           {FAQ_ITEMS.map((item, index) => {
             const isOpen = openIndex === index;
 
             return (
               <div key={item.q}>
-                <button
-                  type="button"
-                  onClick={() => toggle(index)}
-                  aria-expanded={isOpen}
-                  aria-controls={`faq-answer-${index}`}
-                  className="group flex w-full cursor-pointer items-center justify-between py-5 text-left"
-                >
-                  <span
-                    className={`text-xl font-semibold transition-colors duration-200 ${isOpen ? "text-white" : "text-text-light-muted group-hover:text-white"}`}
+                <h3>
+                  <button
+                    type="button"
+                    onClick={() => toggle(index)}
+                    aria-expanded={isOpen}
+                    aria-controls={`faq-answer-${index}`}
+                    className="group flex w-full cursor-pointer items-center justify-between py-5 text-left"
                   >
-                    {item.q}
-                  </span>
-                  <motion.span
-                    animate={{ rotate: isOpen ? 180 : 0 }}
-                    transition={{ duration: 0.2 }}
-                    className="ml-4 shrink-0"
-                  >
-                    <ChevronDown className="h-5 w-5 text-text-muted" />
-                  </motion.span>
-                </button>
+                    <span
+                      className="text-[18px] font-[700] transition-colors duration-200"
+                      style={isOpen ? { color: "var(--al-on-surface)" } : { color: "var(--al-on-surface-variant)" }}
+                    >
+                      {item.q}
+                    </span>
+                    <motion.span
+                      animate={reducedMotion ? {} : { rotate: isOpen ? 180 : 0 }}
+                      transition={{ duration: 0.2 }}
+                      className="ml-4 shrink-0"
+                    >
+                      <span className="material-symbols-outlined" style={{ fontSize: "20px", color: "var(--al-on-surface-variant)" }} aria-hidden="true">expand_more</span>
+                    </motion.span>
+                  </button>
+                </h3>
 
                 <AnimatePresence initial={false}>
                   {isOpen ? (
@@ -87,7 +89,7 @@ export default function FaqSection() {
                       transition={{ duration: 0.25, ease: "easeInOut" }}
                       style={{ overflow: "hidden" }}
                     >
-                      <p className="pb-5 leading-relaxed text-text-muted">{item.a}</p>
+                      <p className="pb-5 text-[16px] leading-relaxed" style={{ color: "var(--al-on-surface-variant)" }}>{item.a}</p>
                     </motion.div>
                   ) : null}
                 </AnimatePresence>

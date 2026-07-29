@@ -6,13 +6,13 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-No active feature. Ready for next feature.
+**Homepage Redesign (D2)** — Phase 5 RETRO complete. Loop COMPLETE.
 
 ---
 
 ## Current Goal
 
-Ship next feature from backlog.
+Homepage redesign complete. All landing page components migrated to Atelier Light. Zero Deep Ledger tokens remain in codebase.
 
 ---
 
@@ -105,6 +105,17 @@ Ship next feature from backlog.
   - **New files (4):** `billing/subscribe/page.tsx`, `billing/subscribe/pricing-card.tsx`, `billing/subscribe/checkout-button.tsx`, `onboarding-drips.ts`
   - **Wave 4** (UX polish, 2026-07-23): Spec 10 (checkout interstitial — polling page, 2 states), Spec 11 (past-due banner — amber, customerPortal CTA), Spec 13 (reconciliation — Polar API heal). `pnpm check` clean. 0 deviations. Awaiting VERIFY.
   - **Wave 5** (emails, 2026-07-23): Spec 14 (3 deferred billing emails from webhook callbacks). `pnpm check` clean. 0 deviations. Awaiting VERIFY.
+- **Homepage Redesign (D2)** — 14 specs, 2 waves. Migrate all landing page components from Deep Ledger to Atelier Light design system. Remove 14 legacy `--color-*` tokens, fix ARIA accessibility (tab pattern, radiogroup toggle, h3 heading wrappers, nested main), replace spring physics with tween, swap Lucide icons to Material Symbols, replace coral CTAs with navy gradient, update content to v2 prototype. Shaping: `docs/shaping/homepage-redesign/`.
+  - **Wave 1** (foundation, 2026-07-28): Spec 01 (globals.css — removed 14 Deep Ledger tokens + DEFERRED block, added prefers-reduced-motion rule). `pnpm check` clean. 0 deviations.
+  - **Wave 2** (component migration, 2026-07-28): Specs 02–13 (12 parallel slices). Token migrations, Lucide→Material Symbols, ARIA patterns, spring→tween, content updates, 2 new components (integration-bar, three-protections), 2 deleted (feature-section, float-card). Page restructured to 8-section v2 order with single `<main id="main-content">`. `pnpm check` clean. 0 deviations.
+  - **Modified files (10):** `globals.css`, `site-header.tsx`, `site-footer.tsx`, `page.tsx`, `hero-section.tsx`, `how-it-works.tsx`, `features-carousel.tsx`, `phone-mockup.tsx`, `pricing-section.tsx`, `faq-section.tsx`, `cta-section.tsx`
+  - **New files (2):** `integration-bar.tsx`, `three-protections.tsx`
+  - **Deleted files (2):** `feature-section.tsx`, `float-card.tsx`
+  - **Bugfix** (font variable scope, 2026-07-29): Manrope not rendering — `--al-font` on `:root` referenced `var(--font-manrope-raw)` which was only defined on `<body>`, making the property invalid. All text fell back to system `ui-sans-serif`. Fix: moved Next.js font variable classes from `<body>` to `<html>` in `layout.tsx`; added `--font-sans` to `@theme inline` in `globals.css`.
+  - **Verify** (2026-07-28): 39/42 PASS, 0 FAIL, 2 FLAG, 1 BLOCKED. Verdict: PASS WITH FLAGS. Flags: Tailwind v4 bridge aliases (structural), unused teal keyframe (cleanup). Blocked: reduced motion emulation (source audit confirms gating).
+  - **Drift audit** (2026-07-29): 6 divergences found (3 evolution, 3 shortcut). 3 shortcuts fixed in code (H2/lede text, 3 icon mappings). 3 evolutions accepted (user copy edit, user photo edit, minor wording). Effective ratio: 3 evolution / 0 shortcut.
+  - **Retro** (2026-07-29): 1 pattern extracted (prototype-before-implement). 1 friction logged (spec-correction-after-implement). Loop COMPLETE.
+
 - **Launch Truth Audit** — 6 specs, 1 wave. Remove false claims, unverifiable metrics, and vaporware from landing page + booking page. Replace with honest, directional, structurally-true copy. Feature loop COMPLETE (2026-07-20, 32/32 PASS). 0 evolution / 0 shortcuts. Shaping: `docs/shaping/launch-truth-audit/`.
   - **Wave 1** (all parallel): Spec 01 (hero social proof → future framing), Spec 02 (carousel Marketing Tools → Slot Recovery + SlotRecoveryScreen mockup), Spec 03 (float cards → directional: "Higher"/"Fewer"/"Minutes"/"Lost revenue"), Spec 04 (CTA subhead "500+" removed, "Automated actions", "SU-2194", "Upsell" pill removed), Spec 05 (FAQ onboarding claim → capability framing), Spec 06 (BookingNav → brand mark only, nav links + auth CTAs + hamburger removed)
   - **Modified files (6):** `hero-section.tsx`, `features-carousel.tsx`, `page.tsx`, `cta-section.tsx`, `faq-section.tsx`, `booking-nav.tsx`

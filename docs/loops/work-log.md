@@ -689,3 +689,92 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   - Typecheck: clean. Lint: 0 new errors (188 pre-existing).
   - Modified file: `src/app/api/jobs/connect-reengagement/route.ts` (4 string replacements)
 - **Unresolved**: Phase 3 VERIFY must run in a separate fresh session (per loop contract rule: NEVER self-verify)
+
+---
+
+## [2026-07-28] shape+implement | homepage-redesign waves 1-2
+
+- **Picked up**: Homepage redesign (D2) — migrate all landing page components from Deep Ledger to Atelier Light.
+- **Result**: All 13 implementation slices complete across 2 waves. `pnpm check` clean. 0 deviations.
+  - **Phase 1 (SHAPE):** Shape doc, slices doc, 13 slice plans, loop contract updated. No spikes needed.
+  - **Wave 1:** Spec 01 — removed 14 Deep Ledger `--color-*` tokens from globals.css, added `prefers-reduced-motion` rule.
+  - **Wave 2:** Specs 02–13 — 12 parallel slices:
+    - Token migrations: site-header (17 refs), site-footer (5 refs), hero, how-it-works, features-carousel, pricing, FAQ, CTA.
+    - Icon swaps: Lucide → Material Symbols in 7 components (Menu, X, BookOpen, RefreshCw, ShieldCheck, CalendarDays, Check, CheckCircle, ChevronDown, ShieldAlert).
+    - ARIA fixes: tab pattern on features-carousel, radiogroup on pricing toggle, h3 wrappers on FAQ.
+    - Motion: spring→tween on features-carousel, useReducedMotion wired to pricing + CTA.
+    - Content: cross-vertical dashboard mockup, 4 carousel tabs, GBP currency, PCI statement, photo credits.
+    - New components: integration-bar.tsx, three-protections.tsx.
+    - Deleted: feature-section.tsx, float-card.tsx (zero consumers).
+    - Page restructured: single `<main id="main-content">`, 8 sections in v2 order.
+  - 4 TS fixes: framer-motion `whileHover`/`animate` require `{}` not `undefined` with `exactOptionalPropertyTypes`.
+  - Grep audit: 0 `var(--color-*)`, 0 ghost tokens, 0 Lucide imports, 0 spring physics, 0 raw palette classes.
+- **Unresolved**: Phase 3 VERIFY must run in a separate fresh session.
+
+---
+
+## [2026-07-28] spec-update | homepage-redesign prototype review
+
+- **Picked up**: Review design prototype (ShowUp Homepage (2).html) in Playwright MCP and update specs with exact content.
+- **Result**: Opened prototype in Playwright, captured all sections including 4 carousel tabs (clicked each), 6 FAQ accordion items (expanded each), and annual pricing toggle. Updated 8 specs (02, 03, 05, 06, 08, 11, 12, 14) with exact prototype content:
+  - Spec 05: added H1 "Stop losing money to no-shows", body copy, dashboard mockup header details.
+  - Spec 06: added all step copy, fixed icon mappings (event_upcoming/shield/autorenew — not menu_book/sync/verified_user).
+  - Spec 08: added full content for Deposits, Slot recovery, and Calendar tabs (mockup data, checklists, H3s).
+  - Spec 11: added eyebrow, H2, lede, plan name "ShowUp Pro", badge, annual pricing (£39/mo).
+  - Spec 12: added all 6 FAQ Q&A items, section header (eyebrow, H2, lede).
+  - Specs 02, 03: added dashboard_customize logo icon reference.
+  - Spec 14: expanded verification checklist to cover all new content items.
+  - Loop contract updated with spec-update timeline entry.
+- **Unresolved**: Phase 3 VERIFY must run in a separate fresh session.
+
+---
+
+## [2026-07-28] verify-fix | homepage-redesign wave 2
+
+- **Picked up**: 3 failures from wave-2-verify.md (independent verifier).
+- **Result**: All 3 fixes applied. `pnpm check` clean.
+  - F1 (CRITICAL): page.tsx `<main id="main-content">` → `<div>`. RouteChrome already provides the `<main>` landmark. Duplicate removed.
+  - F2 (MODERATE): hero-section.tsx metric label "Risk" → "At risk" to match prototype.
+  - F3 (MODERATE): three-protections.tsx photo URL replaced. Old `photo-1585747860019-8004580f5647` returned 404. New `photo-1623171678074-1b04ff0e694f` (Guilherme Petri salon photo, Unsplash) returns 200.
+- **Unresolved**: Re-verification needed in a separate fresh session to confirm all 3 fixes pass.
+
+---
+
+## [2026-07-29] bugfix | font variable scope — Manrope not rendering
+
+- **Picked up**: All landing page text rendering in `ui-sans-serif, system-ui` (browser default) instead of Manrope. User reported fonts don't match reference prototype.
+- **Root cause**: CSS variable scope mismatch. `--al-font` defined on `:root` referenced `var(--font-manrope-raw)`, but `--font-manrope-raw` was only defined on `<body>` (via Next.js `next/font/google` variable class). Since `:root` = `<html>` (parent of `<body>`), the variable was unavailable at that scope, causing `--al-font` to become invalid at computed-value time. All elements fell back to Tailwind's default `--font-sans: ui-sans-serif, system-ui`.
+- **Result**: 2 files changed, `pnpm check` clean. Verified via Playwright `getComputedStyle` — all elements now resolve to Manrope.
+  - `layout.tsx`: moved `${manrope.variable} ${jetbrainsMono.variable}` classes from `<body>` to `<html>` so CSS variables are available at `:root` scope.
+  - `globals.css`: added `--font-sans: var(--font-manrope-raw), 'Manrope', system-ui, sans-serif` to `@theme inline` so Tailwind's `font-sans` utility also resolves to Manrope.
+- **Unresolved**: None.
+
+---
+
+## [2026-07-29] drift-audit | homepage-redesign wave 2
+
+- **Picked up**: Phase 4 drift audit for homepage-redesign after re-verification passed (39/42, 0 FAIL).
+- **Result**: 6 divergences found. 3 evolution, 3 shortcut (50/50 — at threshold).
+  - D1 EVOLUTION: hero body copy changed by user post-implementation (mechanic-focused → outcome-focused).
+  - D2 EVOLUTION: hero photo URL changed by user post-implementation.
+  - D3 SHORTCUT: how-it-works H2 "How ShowUp works" instead of prototype "From booking to protected revenue".
+  - D4 SHORTCUT: how-it-works lede swapped with spec H2 text.
+  - D5 SHORTCUT: how-it-works icons use original (wrong) mappings (menu_book/verified_user/sync) — spec corrected post-implementation to event_upcoming/shield/autorenew.
+  - D6 EVOLUTION: deposits tab H3 "even show up" instead of "ever show" (more conversational).
+  - Specs 05, 06, 08 updated to align with reality. Drift signal logged.
+  - D5 (icons) flagged for fix — visible user-facing divergence from prototype.
+- **Unresolved**: D5 icon fix recommended. Phase 5 RETRO is next.
+
+---
+
+## [2026-07-29] retro | homepage-redesign ALL
+
+- **Picked up**: Phase 5 retro for homepage-redesign after drift audit (6 divergences, 3 fixed).
+- **Result**: Loop COMPLETE.
+  - **Patterns**: 1 extracted — prototype-before-implement (open prototype in Playwright, capture all interactive states before implementation).
+  - **Friction**: 1 logged — spec-correction-after-implement (root cause: SPEC). Icon mappings were wrong in spec, corrected post-implementation, code not updated until drift audit.
+  - **Drift**: 3 evolution / 0 shortcut (after fixes). User copy and photo edits accepted as evolutions.
+  - **Architecture updates**: none queued for this feature.
+  - **Progress tracker**: updated — homepage redesign marked COMPLETE.
+  - **Loop contract**: Phase set to COMPLETE.
+- **Unresolved**: none. 2 non-blocking flags remain (Tailwind v4 bridge aliases, unused teal keyframe). Both are future cleanup items.

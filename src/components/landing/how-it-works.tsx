@@ -1,12 +1,10 @@
 "use client";
 
 import { motion, useReducedMotion } from "framer-motion";
-import { BookOpen, RefreshCw, ShieldCheck } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
 
 type Step = {
   number: string;
-  Icon: LucideIcon;
+  Icon: string;
   title: string;
   description: string;
 };
@@ -14,21 +12,21 @@ type Step = {
 const steps: Step[] = [
   {
     number: "01",
-    Icon: BookOpen,
+    Icon: "event_upcoming",
     title: "Clients book and pay a deposit",
     description:
       "Share your booking link. Clients pick a time, pay a deposit upfront, and get an instant SMS confirmation.",
   },
   {
     number: "02",
-    Icon: ShieldCheck,
+    Icon: "shield",
     title: "ShowUp protects your schedule",
     description:
       "Risk clients are flagged automatically. Late cancellations keep your deposit - your time is never wasted.",
   },
   {
     number: "03",
-    Icon: RefreshCw,
+    Icon: "autorenew",
     title: "Cancelled slots fill themselves",
     description:
       "When someone cancels, ShowUp offers the slot to your best available clients. Your calendar stays full without you lifting a finger.",
@@ -42,15 +40,15 @@ export default function HowItWorks() {
     reducedMotion ? { duration: 0 } : { duration: 0.5, delay: index * 0.15 };
 
   return (
-    <section id="how-it-works" className="scroll-mt-20 bg-bg-dark-secondary py-24">
+    <section id="how-it-works" aria-label="How it works" className="scroll-mt-20 py-24" style={{ background: "var(--al-surface-container)" }}>
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-3xl text-center">
-          <span className="rounded-full bg-primary/15 px-3 py-1 text-xs font-semibold tracking-widest text-primary uppercase">
+          <span className="text-[11px] font-[800] tracking-[.2em] uppercase" style={{ color: "var(--al-on-surface-variant)", opacity: 0.55 }}>
             How it works
           </span>
-          <h2 className="mt-4 mb-4 text-4xl font-bold text-white">How ShowUp works</h2>
-          <p className="mx-auto max-w-2xl text-lg text-text-muted">
-            From booking to protected revenue - completely automated.
+          <h2 className="mt-4 mb-4 text-[44px] font-[800] leading-[1.1] tracking-[-0.02em]" style={{ color: "var(--al-on-surface)" }}>From booking to protected revenue</h2>
+          <p className="mx-auto max-w-2xl text-lg" style={{ color: "var(--al-on-surface-variant)" }}>
+            Three steps, then it runs without you.
           </p>
         </div>
 
@@ -65,16 +63,17 @@ export default function HowItWorks() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.2 }}
                 transition={getTransition(index)}
-                className="relative rounded-2xl border border-white/5 bg-bg-dark p-8"
+                className="relative rounded-2xl border border-[var(--al-outline-variant)] p-8"
+                style={{ background: "var(--al-surface)" }}
               >
-                <div className="mb-2 text-7xl leading-none font-black text-primary/20">
+                <div className="mb-2 text-7xl leading-none font-black font-mono text-primary/20">
                   {step.number}
                 </div>
                 <div className="mb-4">
-                  <step.Icon className="h-8 w-8 text-primary" />
+                  <span className="material-symbols-outlined text-primary" style={{ fontSize: "32px" }} aria-hidden="true">{step.Icon}</span>
                 </div>
-                <h3 className="mb-2 text-xl font-semibold text-white">{step.title}</h3>
-                <p className="text-base leading-relaxed text-text-muted">{step.description}</p>
+                <h3 className="mb-2 text-[18px] font-[800]" style={{ color: "var(--al-on-surface)" }}>{step.title}</h3>
+                <p className="text-[16px] leading-relaxed" style={{ color: "var(--al-on-surface-variant)" }}>{step.description}</p>
               </motion.div>
             ))}
           </div>

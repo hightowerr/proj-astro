@@ -95,7 +95,7 @@ A light-only, warm-neutral editorial admin UI: off-white canvas (`#f9f9f7`), dee
 /* BREAKPOINTS — NONE defined. No media queries anywhere (see §12). */
 ```
 
-**Fonts:** loaded in `colors_and_type.css` via local `@font-face` (Manrope, 8 explicit weights + a variable axis 200–800) and a Google Fonts `@import` for **Material Symbols Outlined**. JetBrains Mono is referenced in `code/kbd/pre` and inline `fontFamily` strings but **is never actually loaded** — it falls back to `ui-monospace` (see §4, §13).
+**Fonts:** loaded via `next/font/google` in `layout.tsx` — Manrope (weights 300–800) and JetBrains Mono (weights 400–700). CSS variable classes (`--font-manrope-raw`, `--font-jetbrains-mono`) are on `<html>` (not `<body>`) so they're available at `:root` scope where `--al-font` / `--al-font-mono` reference them. **Material Symbols Outlined** loaded via `<link>` in `layout.tsx` `<head>`. Tailwind's `--font-sans` in `@theme inline` points to Manrope.
 
 ---
 
@@ -145,15 +145,24 @@ Light contexts only — **there is no dark theme** (no `.dark`, no `prefers-colo
 **Fixed, not fluid:** every size is a fixed px (inline) or rem (CSS). **No `clamp()`/fluid type anywhere** — consistent with the no-breakpoints finding (§12).
 
 ### Font loading (actual)
-```css
-/* colors_and_type.css */
-@import url('…Material+Symbols+Outlined:opsz,wght,FILL,GRAD@…');   /* icons */
-@font-face { font-family:'Manrope'; src:url('fonts/Manrope-VariableFont_wght.ttf')…; font-weight:200 800; }
-/* + 8 explicit static weights 200/300/400/500/600/700/800 from fonts/ */
+```tsx
+/* layout.tsx */
+const manrope = Manrope({ subsets: ["latin"], weight: ["300","400","500","600","700","800"], variable: "--font-manrope-raw" });
+const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], weight: ["400","500","600","700"], variable: "--font-jetbrains-mono" });
+// Both variable classes on <html>, NOT <body> — required for :root scope resolution
 ```
-- **Manrope** — fully self-hosted, all weights present.
-- **Material Symbols Outlined** — Google Fonts `@import`, axis `opsz 20..48, wght 100..700, FILL 0..1, GRAD -50..200`.
-- **JetBrains Mono** — declared in `code,kbd,samp,pre` and in ~40 inline `fontFamily` strings but **no `@font-face` / link**. Renders as the OS mono fallback. *Stated convention violated: the mono motif is unenforced.*
+```css
+/* globals.css — @theme inline */
+--font-sans: var(--font-manrope-raw), 'Manrope', system-ui, sans-serif;
+--font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, monospace;
+/* :root block */
+--al-font:      var(--font-manrope-raw), 'Manrope', system-ui, sans-serif;
+--al-font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, 'SFMono-Regular', monospace;
+```
+- **Manrope** — loaded via `next/font/google`, all weights 300–800. Consumed as `--al-font`.
+- **JetBrains Mono** — loaded via `next/font/google`, weights 400–700. Consumed as `--al-font-mono`.
+- **Material Symbols Outlined** — `<link>` in `layout.tsx` `<head>`, axis `opsz 20..48, wght 100..700, FILL 0..1, GRAD -50..200`.
+- **Scope rule:** font variable classes MUST be on `<html>`, not `<body>`. If placed on `<body>`, `--al-font` on `:root` can't resolve `var(--font-manrope-raw)` and the entire property becomes invalid — all text falls back to system `ui-sans-serif`.
 
 ### Pairing rule
 **One family for everything (Manrope), mono for numerics only.** The rule in practice: any number a user reads as data (time, money, counts, capacity `X/3`, slot length, cents) gets `fontFamily: JetBrains Mono` + `fontVariantNumeric: tabular-nums`; everything else is Manrope. Violations: several numerals use only `tabular-nums` *without* the mono family (e.g. `pageSub` counts, KPI `outcomeCount` is Manrope by design) — inconsistent application, though arguably intentional for display figures.
@@ -362,9 +371,9 @@ RecoveryStatus // icon + label, tinted bg : open #c97a2a / filled #0e7a55 / expi
 7. **Hairlines, not boxes.** Dividers/borders are `rgba(195,198,209,.2–.55)`, 1px. First table row never gets a top border.
 8. **Radius ladder:** 24 for sheets, 10–12 for controls, 9999 for pills/dots. No sharp corners.
 9. **Weight 800 for emphasis, not size jumps or color.** Titles, labels, numbers all lean on 800.
-10. **Icons are Material Symbols Outlined**, fill 0→1 to signal active. No emoji, no bespoke SVG glyphs.
+10. **Icons are Material Symbols Outlined**, fill 0→1 to signal active. No emoji, no bespoke SVG glyphs. **Photography:** App surfaces are photo-free. Marketing surfaces (landing page, campaign pages) may use lifestyle photography alongside product vignettes (see ADR-0002).
 11. **Status = navy / `#0e7a55` green / `#c97a2a` amber / `#a8294a` rose**, shown as small tinted pills or dots — never as fills or full-width banners (except the dedicated conflict banner).
-12. **Motion stays under ~0.3s and uses default easing.** No scroll animation, no decorative loops.
+12. **Motion stays under ~0.3s and uses default easing.** No scroll animation, no decorative loops. **Marketing surfaces:** ceiling relaxed to 0.5s, easing at designer's discretion, scroll-triggered entrances allowed. No spring physics, no infinite loops. `prefers-reduced-motion` is non-negotiable on all surfaces.
 
 ---
 
@@ -381,7 +390,7 @@ RecoveryStatus // icon + label, tinted bg : open #c97a2a / filled #0e7a55 / expi
 | **Interaction consistency** | **2** | Hover is ad-hoc JS `useState` on some elements (nav, rows) and absent on others (buttons, pills). Focus exists only for inputs, defined in HTML shells not the system. No unified state model. |
 | **Animation restraint** | **4** | Restraint is real and on-brand — nothing is excessive. Docked only because "restraint" is achieved by omission and uses scattered inline durations rather than a deliberate, tokenized motion language. |
 | **Accessibility baseline** | **2** | `:focus-visible` on inputs only; buttons/nav/pills have no focus ring; hover-only affordances (row arrows) are invisible to keyboard. Color contrast is mostly strong (navy on white), but `#43474f` @ .55 opacity for eyebrows and `outline:none` resets are risk areas. Semantic `<h2>/<h3>` used in some sheets, but most structure is `<div>`. |
-| **Dead code / drift** | **2** | Notable dead tokens (`-lg` shadow, tertiary family, inverse-*, `--color-*` layer, `.al-card-glass`), a **declared-but-unloaded JetBrains Mono**, 4 duplicate `Icon` components, and a `reminders-app.v1.jsx.bak` orphan. Token alpha drift: float shadow is `.04` in code vs `.06` in the token. |
+| **Dead code / drift** | **2** | Notable dead tokens (`-lg` shadow, tertiary family, inverse-*, `.al-card-glass`), 4 duplicate `Icon` components, and a `reminders-app.v1.jsx.bak` orphan. Token alpha drift: float shadow is `.04` in code vs `.06` in the token. JetBrains Mono now loaded via `next/font/google` (previously unloaded). |
 
 ### Top 3 risks
 1. **Tokens are decorative, not load-bearing.** Change `--al-primary` and only Reminders updates; the other 5 pages keep their inline `#001e40`. The system can't be themed or rebranded without a find-and-replace across thousands of inline literals.

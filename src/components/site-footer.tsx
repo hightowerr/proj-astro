@@ -14,10 +14,10 @@ export function SiteFooter() {
   return (
     <footer
       className="py-12"
-      style={{ background: "var(--color-surface-base)", borderTop: "1px solid var(--color-border-default)" }}
+      style={{ background: "var(--al-surface)", borderTop: "1px solid var(--al-outline)" }}
     >
       <div className="mx-auto flex max-w-7xl flex-col items-center gap-6 px-4">
-        <Link href="/" className="text-xl font-bold" style={{ color: "var(--color-text-primary)" }}>
+        <Link href="/" className="text-xl font-bold" style={{ color: "var(--al-on-surface)" }}>
           ShowUp
         </Link>
 
@@ -26,15 +26,15 @@ export function SiteFooter() {
             <Link
               key={link.label}
               href={link.href}
-              className="text-sm transition-colors duration-200 hover:text-[var(--color-text-primary)]"
-              style={{ color: "var(--color-text-tertiary)" }}
+              className="text-sm transition-colors duration-200 hover:text-[var(--al-on-surface)]"
+              style={{ color: "var(--al-on-surface-variant)" }}
             >
               {link.label}
             </Link>
           ))}
         </div>
 
-        <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>© {new Date().getFullYear()} ShowUp. All rights reserved.</p>
+        <p className="text-sm" style={{ color: "var(--al-on-surface-variant)" }}>© {new Date().getFullYear()} ShowUp. All rights reserved.</p>
       </div>
     </footer>
   );

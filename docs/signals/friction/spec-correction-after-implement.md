@@ -1,0 +1,5 @@
+- **Date:** 2026-07-29
+- **Spec:** 06-migrate-how-it-works
+- **Description:** Spec had wrong icon mappings (menu_book/verified_user/sync). Spec corrected post-implementation to match prototype (event_upcoming/shield/autorenew). Code was not updated until drift audit.
+- **Root cause:** SPEC
+- **Suggested fix:** Review the prototype-before-implement pattern. Correct specs before implementation, not after.

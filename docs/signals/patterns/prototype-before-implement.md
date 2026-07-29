@@ -1,0 +1,5 @@
+- **Pattern name:** prototype-before-implement
+- **Problem it solves:** Specs written without reviewing the design prototype contain placeholder or incorrect content (wrong icons, missing copy, absent sections).
+- **Solution:** Open the design prototype in Playwright MCP and capture all interactive states (tabs, toggles, accordions) BEFORE implementation begins. Update specs with exact prototype content.
+- **First used in:** homepage-redesign spec update (2026-07-28)
+- **Reusable?** YES
