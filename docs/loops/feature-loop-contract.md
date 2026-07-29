@@ -1,9 +1,97 @@
 # Feature Loop Contract
 
 ## Goal
-Polar subscription lifecycle: 4-state subscription enum, Polar Better Auth plugin, webhook handler with dedup, trial initialization, dashboard auth gating via `requireShopAuth()`, booking soft lock, paywall page, checkout interstitial, past-due banner, onboarding drip (8 emails), reconciliation, grace period emails. 14 implementation specs, 5 waves.
+Homepage redesign (D2): migrate all landing page components from Deep Ledger to Atelier Light design system. Remove 14 legacy `--color-*` tokens, fix ARIA accessibility (tab pattern, toggle, heading wrappers, nested main), replace spring physics with tween, swap Lucide icons to Material Symbols, replace coral CTAs with navy gradient, update content to v2 prototype. 13 implementation specs, 2 waves.
 
 ## Current state
+- Feature: homepage-redesign
+- Surface: frontend
+- Wave: 2 of 2
+- Phase: COMPLETE
+- Specs in scope: docs/shaping/homepage-redesign/specs/ (01–13 implementation, 14 verification)
+- Build order: docs/shaping/homepage-redesign/build-order.md
+- Shape: docs/shaping/homepage-redesign/shape/homepage-redesign-shape.md
+- Slices: docs/shaping/homepage-redesign/shape/homepage-redesign-slices.md
+- Design prototype: docs/shaping/homepage-redesign/ShowUp Homepage (2).html
+
+## Backlog
+- Waves remaining: none (all implemented)
+- Blocked specs: none
+- Next: Phase 3 VERIFY in separate fresh session
+
+## Timeline
+| Date | Wave | Phase | Duration | Notes |
+|------|------|-------|----------|-------|
+| 2026-07-28 | — | SHAPE | — | 14 specs + build order pre-written. 1 design prototype. Shape doc, slices doc, 13 slice plans created. No spikes needed. 2 waves: foundation (spec 01) + component migration (specs 02–13). |
+| 2026-07-28 | 1 | IMPLEMENT | — | 1 slice: spec 01 (globals.css — removed 14 Deep Ledger tokens + DEFERRED block, added prefers-reduced-motion rule). `pnpm check` clean. 0 deviations. |
+| 2026-07-28 | 2 | IMPLEMENT | — | 12 slices: specs 02–13. All parallel. Token migrations, Lucide→Material Symbols swaps, ARIA patterns (tabs, radiogroup, h3 wrappers), spring→tween, content updates, 2 new components, 2 deleted components. `pnpm check` clean. 0 deviations. 4 TS fixes (framer-motion exactOptionalPropertyTypes — {} not undefined). |
+| 2026-07-28 | — | SPEC UPDATE | — | Reviewed design prototype in Playwright MCP. Updated specs 02, 03, 05, 06, 08, 11, 12, 14 with exact content from prototype. Added: H1/body copy (spec 05), step copy + fixed icon mappings (spec 06: event_upcoming/shield/autorenew not menu_book/sync/verified_user), full content for all 4 carousel tabs (spec 08), pricing section header + plan name + annual pricing (spec 11), all 6 FAQ Q&A items (spec 12), logo icon note (specs 02, 03). Expanded verification checklist (spec 14) to cover all new content items. |
+| 2026-07-28 | 2 | VERIFY FIX | — | 3 fixes from wave-2-verify.md: F1 page.tsx `<main>` → `<div>` (nested landmark), F2 hero "Risk" → "At risk", F3 three-protections photo URL replaced (404 → 200). `pnpm check` clean. |
+| 2026-07-28 | 2 | RE-VERIFY | — | 39/42 PASS, 0 FAIL, 2 FLAG, 1 BLOCKED. Verdict: PASS WITH FLAGS. |
+| 2026-07-29 | 2 | DRIFT AUDIT | — | 6 divergences: 3 EVOLUTION (hero body copy user edit, hero photo user edit, deposits tab H3 wording), 3 SHORTCUT (how-it-works H2/lede swap, 3 wrong icon mappings). 3 shortcuts fixed in code. Effective ratio: 3/0 (100% evolution). Specs updated. |
+| 2026-07-29 | ALL | RETRO | — | 1 pattern (prototype-before-implement). 1 friction (spec-correction-after-implement, root cause: SPEC). 0 architecture updates queued. Progress tracker updated. Loop COMPLETE. |
+
+## Dependency graph
+```
+Spec 01 (globals.css)
+├── Spec 02 (site-header)
+├── Spec 03 (site-footer)
+├── Spec 04 (page.tsx) ← also needs Spec 07's new components
+├── Spec 05 (hero-section)
+├── Spec 06 (how-it-works)
+├── Spec 07 (feature-section → integration-bar + three-protections)
+├── Spec 08 (features-carousel) — highest complexity
+├── Spec 09 (float-card) ← verify after Spec 07 deletes feature-section
+├── Spec 10 (phone-mockup)
+├── Spec 11 (pricing-section)
+├── Spec 12 (faq-section)
+└── Spec 13 (cta-section)
+        └── ALL → Spec 14 (Playwright verification — Phase 3)
+```
+
+## Waves
+| Wave | Specs | Strategy | Files |
+|------|-------|----------|-------|
+| 1 | 01 | Sequential (foundation) | `globals.css` |
+| 2 | 02–13 | All parallel (all depend only on spec 01) | `site-header.tsx`, `site-footer.tsx`, `page.tsx`, `hero-section.tsx`, `how-it-works.tsx`, `feature-section.tsx` (delete), `integration-bar.tsx` (new), `three-protections.tsx` (new), `features-carousel.tsx`, `float-card.tsx` (delete), `phone-mockup.tsx`, `pricing-section.tsx`, `faq-section.tsx`, `cta-section.tsx` |
+
+## Critical path
+```
+Spec 01 (globals.css) → Spec 08 (features-carousel — 430 lines, ARIA tabs, spring removal) → Spec 14 (verification)
+```
+
+## Document updates (apply in RETRO)
+1. progress-tracker.md: add homepage redesign as active feature
+2. ui-context.md: update Design System Quality Assessment (token consistency score)
+3. current-issues.md: mark "Deep Ledger @theme inline block" as RESOLVED
+
+## References
+- Specs: docs/shaping/homepage-redesign/specs/ (01–14)
+- Build order: docs/shaping/homepage-redesign/build-order.md
+- Shape: docs/shaping/homepage-redesign/shape/homepage-redesign-shape.md
+- Slices: docs/shaping/homepage-redesign/shape/homepage-redesign-slices.md
+- Design prototype: docs/shaping/homepage-redesign/ShowUp Homepage (2).html
+- Architecture: docs/context/architecture-context.md
+- Design system: docs/context/ui-context.md
+- Progress: docs/context/progress-tracker.md
+- Issues: docs/context/current-issues.md
+- Signals: docs/signals/
+- Work log: docs/loops/work-log.md
+
+---
+
+## Prior features
+
+### polar-subscription — COMPLETE
+Polar subscription lifecycle. 14 specs, 5 waves.
+
+### launch-truth-audit — COMPLETE
+Remove false claims from landing page. 6 specs, 1 wave.
+
+## OLD — polar-subscription detail
+Polar subscription lifecycle: 4-state subscription enum, Polar Better Auth plugin, webhook handler with dedup, trial initialization, dashboard auth gating via `requireShopAuth()`, booking soft lock, paywall page, checkout interstitial, past-due banner, onboarding drip (8 emails), reconciliation, grace period emails. 14 implementation specs, 5 waves.
+
+## OLD state
 - Feature: polar-subscription
 - Surface: fullstack
 - Wave: 5 of 5

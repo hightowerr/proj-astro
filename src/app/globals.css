@@ -2,34 +2,9 @@
 
 @theme inline {
   /* --- Typography --- */
+  --font-sans:     var(--font-manrope-raw), 'Manrope', system-ui, sans-serif;
   --font-mono:     var(--font-jetbrains-mono), 'JetBrains Mono', ui-monospace, monospace;
   --font-manrope:  var(--font-manrope-raw), 'Manrope', system-ui, sans-serif;
-
-  /* ── DEFERRED — Landing page redesign ──────────────────────────────
-   * These Deep Ledger tokens are still referenced by site-header.tsx,
-   * site-footer.tsx, and landing/ components. Remove after landing page
-   * is migrated to Atelier Light in a separate spec.
-   * ─────────────────────────────────────────────────────────────────── */
-  --color-surface-base:     #0e1420;
-  --color-surface-raised:   #161e2c;
-
-  --color-text-primary:     #edf2f7;
-  --color-text-secondary:   #8aa2bc;
-  --color-text-tertiary:    #485f74;
-  --color-text-inverse:     #070a0f;
-  --color-text-light-muted: #8aa2bc;
-
-  /* Brand set kept complete for landing page redesign */
-  --color-brand:        #3dd4c8;
-  --color-brand-hover:  #2abfb3;
-  --color-brand-dim:    #1a9990;
-  --color-brand-subtle: rgba(61, 212, 200, 0.08);
-  --color-brand-border: rgba(61, 212, 200, 0.22);
-  --color-brand-glow:   rgba(61, 212, 200, 0.14);
-
-  --color-border-hairline: rgba(255, 255, 255, 0.04);
-  --color-border-default:  rgba(255, 255, 255, 0.11);
-  /* ── END DEFERRED ──────────────────────────────────────────────── */
 
   /* --- Animation Tokens --- */
   --duration-instant: 80ms;
@@ -202,6 +177,14 @@
   40%     { opacity: 1; }
 }
 
+/* ================================================================
+   Reduced Motion
+   ================================================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float { animation: none; }
+}
+
 /* Checkout interstitial — spinner ring + animated ellipsis */
 .al-spinner {
   width: 100%;
@@ -318,6 +301,7 @@
 
   /* Error */
   --al-error:                         #ba1a1a;
+  --al-error-soft:                    #a8294a;
   --al-error-container:               #ffdad6;
   --al-on-error:                      #ffffff;
   --al-on-error-container:            #93000a;
