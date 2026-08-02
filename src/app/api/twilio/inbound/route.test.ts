@@ -162,6 +162,12 @@ const seedOpenOffer = async () => {
     slug: `inbound-${userId.slice(0, 8)}`,
   });
 
+  // Slot recovery booking needs payments enabled — requires Stripe onboarding complete
+  await db
+    .update(shops)
+    .set({ stripeOnboardingStatus: "complete" })
+    .where(eq(shops.id, shop.id));
+
   const startsAt = tomorrowAt(10);
   const endsAt = new Date(startsAt.getTime() + 60 * 60 * 1000);
 

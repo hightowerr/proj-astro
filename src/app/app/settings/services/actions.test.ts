@@ -79,6 +79,7 @@ const baseValues = {
   durationMinutes: 120,
   bufferMinutes: null,
   depositAmountCents: 2500,
+  isVirtual: false,
   isHidden: false,
   isActive: true,
 };
@@ -133,6 +134,7 @@ describe("service actions", () => {
       durationMinutes: 120,
       bufferMinutes: null,
       depositAmountCents: 2500,
+      isVirtual: false,
       isHidden: false,
       isActive: true,
       isDefault: false,
@@ -144,13 +146,13 @@ describe("service actions", () => {
   it("rejects create durations above the maximum", async () => {
     const result = await createEventType({
       ...baseValues,
-      durationMinutes: 300,
+      durationMinutes: 500,
     });
 
     expect(result).toEqual({
       ok: false,
       fieldErrors: {
-        durationMinutes: "Duration must be 240 minutes or less",
+        durationMinutes: "Duration must be 480 minutes or less",
       },
     });
     expect(mockInsertValues).not.toHaveBeenCalled();

@@ -23,6 +23,18 @@ const tokenRefreshResponseSchema = z.object({
 
 const createEventResponseSchema = z.object({
   id: z.string().min(1).optional(),
+  conferenceData: z
+    .object({
+      entryPoints: z
+        .array(
+          z.object({
+            entryPointType: z.string(),
+            uri: z.string().url(),
+          })
+        )
+        .optional(),
+    })
+    .optional(),
 });
 
 export type CalendarConnectionWithTokens = {
@@ -246,21 +258,26 @@ export async function createCalendarEvent(input: {
   endsAt: Date;
   shopName?: string;
   bookingUrl?: string | null;
-}): Promise<string> {
+  isVirtual?: boolean;
+  customerEmail?: string;
+}): Promise<{ eventId: string; meetLink?: string }> {
   const connection = await getCalendarConnection(input.shopId);
   if (!connection) {
     throw new NoCalendarConnectionError(input.shopId);
   }
 
-  const createEventUrl = `${GOOGLE_CALENDAR_API_BASE_URL}/calendars/${encodeURIComponent(
+  const baseUrl = `${GOOGLE_CALENDAR_API_BASE_URL}/calendars/${encodeURIComponent(
     connection.calendarId
   )}/events`;
-  const eventBody = {
+  const createEventUrl = input.isVirtual
+    ? `${baseUrl}?conferenceDataVersion=1`
+    : baseUrl;
+
+  const eventBody: Record<string, unknown> = {
     summary: `Appointment: ${input.customerName}`,
     description: input.bookingUrl
       ? `Booking details: ${input.bookingUrl}`
       : "Appointment booked via booking system",
-    location: input.shopName,
     start: {
       dateTime: input.startsAt.toISOString(),
       timeZone: "UTC",
@@ -270,6 +287,17 @@ export async function createCalendarEvent(input: {
       timeZone: "UTC",
     },
   };
+
+  if (input.isVirtual) {
+    eventBody.conferenceData = {
+      createRequest: { requestId: crypto.randomUUID() },
+    };
+    if (input.customerEmail) {
+      eventBody.attendees = [{ email: input.customerEmail }];
+    }
+  } else {
+    eventBody.location = input.shopName;
+  }
 
   const tryCreate = async (accessToken: string) => {
     return await fetchWithTimeout(createEventUrl, {
@@ -311,13 +339,20 @@ export async function createCalendarEvent(input: {
       throw new CalendarEventCreationError("Invalid calendar event response");
     }
 
+    const meetLink = parsed.data.conferenceData?.entryPoints?.find(
+      (ep) => ep.entryPointType === "video"
+    )?.uri;
+
     console.warn("[calendar] Event created", {
       shopId: input.shopId,
       connectionId: connection.id,
       eventId: parsed.data.id,
+      ...(meetLink && { meetLink }),
     });
 
-    return parsed.data.id;
+    return meetLink
+      ? { eventId: parsed.data.id, meetLink }
+      : { eventId: parsed.data.id };
   } catch (error) {
     if (error instanceof CalendarEventCreationError) {
       throw error;

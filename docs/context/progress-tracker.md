@@ -6,17 +6,19 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-**Homepage Redesign (D2)** — Phase 5 RETRO complete. Loop COMPLETE.
+No active feature. Virtual Services loop complete.
 
 ---
 
 ## Current Goal
 
-Homepage redesign complete. All landing page components migrated to Atelier Light. Zero Deep Ledger tokens remain in codebase.
+No active goal.
 
 ---
 
 ## Completed
+
+- **Virtual Services (Google Meet)** — 10 specs, 2 waves. Feature loop COMPLETE (2026-08-02). Wave 1: schema migration (`isVirtual` + `meetLink`, migration 0044), calendar `conferenceData` + attendee, transactional booking flow, service settings UI with OAuth gate, booking page guard + "Virtual" indicator. Wave 2: confirmation SMS, reminder SMS, reminder email, manage page "Join call" (4 states), slot recovery virtual copy + offer loop guard. DEF-1/DEF-2 found in verify (reminder cron jobs not passing virtual fields) — fixed. Drift: 12 divergences, 7 evolution / 5 shortcut (42%). 5 shortcuts: service name truncation (06), null meetLink fallback (07), manage page state polish (09 x3). Shaping: `docs/shaping/virtual-services/`.
 
 - Shaping: requirements, 3 shapes evaluated, fit check, Shape C selected
 - Spikes: RouteChrome exclusion (clean), mixed styling coexistence (safe)

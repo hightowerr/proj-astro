@@ -24,6 +24,7 @@ const VALID_SERVICE_FIELDS = new Set<string>([
   "durationMinutes",
   "bufferMinutes",
   "depositAmountCents",
+  "isVirtual",
   "isHidden",
   "isActive",
 ]);
@@ -48,6 +49,7 @@ const serviceEditorSchema = z.object({
     .int()
     .positive("Deposit must be a positive amount")
     .nullable(),
+  isVirtual: z.boolean(),
   isHidden: z.boolean(),
   isActive: z.boolean(),
 });
@@ -105,6 +107,7 @@ function formDataToValues(formData: FormData): ServiceEditorValues {
       parsedDeposit === null || Number.isNaN(parsedDeposit)
         ? null
         : Math.round(parsedDeposit * 100),
+    isVirtual: getFormString(formData, "isVirtual") === "on",
     isHidden: getFormString(formData, "isHidden") === "on",
     isActive: getFormString(formData, "isActive") !== "off",
   };
@@ -144,6 +147,7 @@ async function runCreateEventType(
       durationMinutes: values.durationMinutes,
       bufferMinutes: values.bufferMinutes,
       depositAmountCents: values.depositAmountCents,
+      isVirtual: values.isVirtual,
       isHidden: values.isHidden,
       isActive: values.isActive,
       isDefault: false,
@@ -224,6 +228,7 @@ export async function updateEventType(
       durationMinutes: values.durationMinutes,
       bufferMinutes: values.bufferMinutes,
       depositAmountCents: values.depositAmountCents,
+      isVirtual: values.isVirtual,
       isHidden: values.isHidden,
       isActive: values.isActive,
       updatedAt: new Date(),

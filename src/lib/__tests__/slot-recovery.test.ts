@@ -49,6 +49,7 @@ const makeAppointment = (
     bookingUrl: null,
     reminderTimingsSnapshot: ["24h"],
     calendarEventId: null,
+    meetLink: null,
     depositSkipped: null,
     createdAt: now,
     updatedAt: now,

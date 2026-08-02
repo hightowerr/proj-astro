@@ -21,6 +21,7 @@ import type {
 type ServicesEditorShellProps = {
   services: ServiceRow[];
   shopContext: ShopContext;
+  hasCalendarConnection: boolean;
 };
 
 function valuesToRow(
@@ -35,6 +36,7 @@ function valuesToRow(
     durationMinutes: values.durationMinutes,
     bufferMinutes: values.bufferMinutes as 0 | 5 | 10 | null,
     depositAmountCents: values.depositAmountCents,
+    isVirtual: values.isVirtual,
     isHidden: values.isHidden,
     isActive: values.isActive,
     isDefault: previous?.isDefault ?? false,
@@ -48,6 +50,7 @@ function rowToValues(row: ServiceRow): ServiceEditorValues {
     durationMinutes: row.durationMinutes,
     bufferMinutes: row.bufferMinutes,
     depositAmountCents: row.depositAmountCents,
+    isVirtual: row.isVirtual,
     isHidden: row.isHidden,
     isActive: row.isActive,
   };
@@ -60,6 +63,7 @@ function isDirtyValues(draft: ServiceEditorValues, baseline: ServiceEditorValues
     draft.durationMinutes !== baseline.durationMinutes ||
     draft.bufferMinutes !== baseline.bufferMinutes ||
     draft.depositAmountCents !== baseline.depositAmountCents ||
+    draft.isVirtual !== baseline.isVirtual ||
     draft.isHidden !== baseline.isHidden ||
     draft.isActive !== baseline.isActive
   );
@@ -100,7 +104,7 @@ function getDefaultCreateDuration(services: ServiceRow[], fallbackDurationMinute
   return selectedDuration;
 }
 
-export function ServicesEditorShell({ services, shopContext }: ServicesEditorShellProps) {
+export function ServicesEditorShell({ services, shopContext, hasCalendarConnection }: ServicesEditorShellProps) {
   const emptyModeHint = "Select a service to edit, or click Add New.";
   const router = useRouter();
   const [awaitingServerSync, setAwaitingServerSync] = useState(false);
@@ -190,6 +194,7 @@ export function ServicesEditorShell({ services, shopContext }: ServicesEditorShe
       durationMinutes: getDefaultCreateDuration(serviceRows, shopContext.slotMinutes),
       bufferMinutes: null,
       depositAmountCents: null,
+      isVirtual: false,
       isHidden: false,
       isActive: true,
     };
@@ -485,6 +490,8 @@ export function ServicesEditorShell({ services, shopContext }: ServicesEditorShe
     },
     { total: 0, active: 0, hidden: 0, inactive: 0 }
   );
+  const virtualServiceCount = serviceRows.filter((s) => s.isVirtual).length;
+  const showCalendarBanner = !hasCalendarConnection && virtualServiceCount > 0;
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -544,6 +551,32 @@ export function ServicesEditorShell({ services, shopContext }: ServicesEditorShe
         ) : null}
 
         <div className="flex flex-col gap-4">
+          {showCalendarBanner ? (
+            <div className="rounded-2xl border border-amber-200/60 bg-amber-50 px-6 py-4 dark:border-amber-700/40 dark:bg-amber-950/30">
+              <div className="flex items-start gap-3">
+                <span
+                  aria-hidden="true"
+                  className="material-symbols-outlined mt-0.5 text-[18px] text-amber-600 dark:text-amber-400"
+                >
+                  warning
+                </span>
+                <div className="space-y-1">
+                  <p className="text-[11px] font-extrabold uppercase tracking-widest text-amber-800 dark:text-amber-300">
+                    Calendar disconnected
+                  </p>
+                  <p className="text-sm text-amber-700 dark:text-amber-400">
+                    {virtualServiceCount} virtual {virtualServiceCount === 1 ? "service is" : "services are"} hidden from your booking page — reconnect Google Calendar to restore them.
+                  </p>
+                  <a
+                    href="/app/settings/calendar"
+                    className="mt-1 inline-block text-[11px] font-extrabold uppercase tracking-widest text-al-primary underline underline-offset-4 transition-opacity hover:opacity-70"
+                  >
+                    Reconnect Google Calendar
+                  </a>
+                </div>
+              </div>
+            </div>
+          ) : null}
           {restoreError ? (
             <p
               className="rounded-2xl px-6 py-4 text-sm font-medium bg-al-error-container text-al-on-error-container"
@@ -574,6 +607,7 @@ export function ServicesEditorShell({ services, shopContext }: ServicesEditorShe
                     onRestore={handleRestoreIntent}
                     restorePending={restorePendingId === service.id}
                     savePending={savePending}
+                    hasCalendarConnection={hasCalendarConnection}
                   />
                 </motion.div>
               ))}
@@ -688,6 +722,7 @@ export function ServicesEditorShell({ services, shopContext }: ServicesEditorShe
                     savePending={savePending}
                     saveSuccess={saveSuccess}
                     saveSuccessLabel={saveSuccessLabel}
+                    hasCalendarConnection={hasCalendarConnection}
                   />
                 </div>
               </motion.div>

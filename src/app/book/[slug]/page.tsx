@@ -121,6 +121,7 @@ export default async function BookingPage({
   const eventTypes = await getEventTypesForShop(shop.id, {
     isActive: true,
     isHidden: false,
+    excludeVirtualIfNoCalendar: true,
   });
 
   if (eventTypes.length === 1) {

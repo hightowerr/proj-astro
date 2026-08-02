@@ -55,6 +55,8 @@ export default async function ManagePage({
       paymentRefundedAmountCents: payments.refundedAmountCents,
       paymentStripeRefundId: payments.stripeRefundId,
       eventTypeName: eventTypes.name,
+      isVirtual: eventTypes.isVirtual,
+      meetLink: appointments.meetLink,
     })
     .from(appointments)
     .innerJoin(customers, eq(customers.id, appointments.customerId))
@@ -98,6 +100,8 @@ export default async function ManagePage({
         paymentRequired: row.paymentRequired,
         financialOutcome: row.financialOutcome,
         eventTypeName: row.eventTypeName ?? null,
+        isVirtual: row.isVirtual ?? false,
+        meetLink: row.meetLink ?? null,
       }}
       customer={{
         fullName: row.customerName,

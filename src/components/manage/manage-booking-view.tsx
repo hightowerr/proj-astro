@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { formatInTimeZone } from "date-fns-tz";
 import {
@@ -37,6 +37,8 @@ interface ManageBookingViewProps {
     paymentRequired: boolean;
     financialOutcome: string;
     eventTypeName?: string | null;
+    isVirtual: boolean;
+    meetLink: string | null;
   };
   customer: {
     fullName: string;
@@ -121,6 +123,35 @@ export function ManageBookingView({
     appointment.endsAt,
     shop.timezone,
     "h:mm a zzz"
+  );
+
+  // --- Virtual / Join-call state ---
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    if (!appointment.isVirtual) return;
+    const id = window.setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(id);
+  }, [appointment.isVirtual]);
+
+  const isPast =
+    now >= appointment.endsAt ||
+    appointment.status === "cancelled" ||
+    appointment.status === "ended";
+  const isLinkPending = appointment.isVirtual && appointment.meetLink === null && !isPast;
+  const joinWindowOpensAt = new Date(appointment.startsAt.getTime() - 10 * 60_000);
+  const isJoinOpen = !isPast && !isLinkPending && now >= joinWindowOpensAt && now < appointment.endsAt;
+  const isEarly = !isPast && !isLinkPending && now < joinWindowOpensAt;
+
+  const joinOpenTimeFormatted = formatInTimeZone(
+    joinWindowOpensAt,
+    shop.timezone,
+    "h:mm a"
+  );
+
+  const minutesUntilStart = Math.max(
+    0,
+    Math.ceil((appointment.startsAt.getTime() - now.getTime()) / 60_000)
   );
 
   const handleEmailPreferenceChange = async (
@@ -345,13 +376,31 @@ export function ManageBookingView({
             </div>
           ) : null}
 
-          <div className="flex items-start gap-3">
-            <MapPin className="h-5 w-5 mt-0.5" style={{ color: "var(--al-on-surface-variant)" }} aria-hidden="true" />
-            <div>
-              <p className="text-sm" style={{ color: "var(--al-on-surface-variant)" }}>Location</p>
-              <p className="font-medium" style={{ color: "var(--al-on-surface)" }}>{shop.name}</p>
+          {appointment.isVirtual ? (
+            <div className="flex items-start gap-3">
+              <span
+                className="material-symbols-outlined mt-0.5"
+                style={{ fontSize: 20, color: "var(--al-on-surface-variant)" }}
+                aria-hidden="true"
+              >
+                videocam
+              </span>
+              <div>
+                <p className="text-sm" style={{ color: "var(--al-on-surface-variant)" }}>Location</p>
+                <p className="font-medium" style={{ color: "var(--al-on-surface)" }}>
+                  Video call &middot; Google Meet
+                </p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-start gap-3">
+              <MapPin className="h-5 w-5 mt-0.5" style={{ color: "var(--al-on-surface-variant)" }} aria-hidden="true" />
+              <div>
+                <p className="text-sm" style={{ color: "var(--al-on-surface-variant)" }}>Location</p>
+                <p className="font-medium" style={{ color: "var(--al-on-surface)" }}>{shop.name}</p>
+              </div>
+            </div>
+          )}
 
           <div className="flex items-start gap-3">
             <User className="h-5 w-5 mt-0.5" style={{ color: "var(--al-on-surface-variant)" }} aria-hidden="true" />
@@ -556,6 +605,103 @@ export function ManageBookingView({
               </>
             )}
           </div>
+        </div>
+      )}
+
+      {appointment.isVirtual && (
+        <div className="flex flex-col gap-3">
+          {isPast ? (
+            <>
+              <Button
+                size="lg"
+                className="w-full"
+                disabled
+                style={{
+                  opacity: 0.5,
+                }}
+              >
+                <span
+                  className="material-symbols-outlined"
+                  style={{ fontSize: 18 }}
+                  aria-hidden="true"
+                >
+                  videocam
+                </span>
+                Join call
+              </Button>
+              <p className="text-xs text-center" style={{ color: "var(--al-on-surface-variant)" }}>
+                This appointment has ended.
+              </p>
+            </>
+          ) : isLinkPending ? (
+            <>
+              <Button
+                size="lg"
+                className="w-full"
+                disabled
+              >
+                <span
+                  className="material-symbols-outlined"
+                  style={{ fontSize: 18 }}
+                  aria-hidden="true"
+                >
+                  schedule
+                </span>
+                Link on its way
+              </Button>
+              <p className="text-xs text-center" style={{ color: "var(--al-on-surface-variant)" }}>
+                We&rsquo;ll email it as soon as it&rsquo;s ready.
+              </p>
+            </>
+          ) : isEarly ? (
+            <>
+              <Button
+                size="lg"
+                className="w-full"
+                disabled
+              >
+                <span
+                  className="material-symbols-outlined"
+                  style={{ fontSize: 18 }}
+                  aria-hidden="true"
+                >
+                  videocam
+                </span>
+                Join call
+              </Button>
+              <p className="text-xs text-center" style={{ color: "var(--al-on-surface-variant)" }}>
+                Opens at {joinOpenTimeFormatted}.
+              </p>
+            </>
+          ) : isJoinOpen ? (
+            <>
+              <Button
+                size="lg"
+                className="w-full"
+                asChild
+              >
+                <a
+                  href={appointment.meetLink!}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <span
+                    className="material-symbols-outlined"
+                    style={{ fontSize: 18 }}
+                    aria-hidden="true"
+                  >
+                    videocam
+                  </span>
+                  Join call
+                </a>
+              </Button>
+              <p className="text-xs text-center" style={{ color: "var(--al-on-surface-variant)" }}>
+                {minutesUntilStart > 0
+                  ? `Starts in ${minutesUntilStart} ${minutesUntilStart === 1 ? "minute" : "minutes"}.`
+                  : "Your call is in progress."}
+              </p>
+            </>
+          ) : null}
         </div>
       )}
 

@@ -1,13 +1,32 @@
 # Feature Loop Contract
 
 ## Goal
-Homepage redesign (D2): migrate all landing page components from Deep Ledger to Atelier Light design system. Remove 14 legacy `--color-*` tokens, fix ARIA accessibility (tab pattern, toggle, heading wrappers, nested main), replace spring physics with tween, swap Lucide icons to Material Symbols, replace coral CTAs with navy gradient, update content to v2 prototype. 13 implementation specs, 2 waves.
+Virtual services (Google Meet): add `isVirtual` per-service toggle with Calendar OAuth gating, transactional Meet link generation, virtual-aware messaging (confirmation SMS, reminder SMS, reminder email, slot recovery), manage page "Join call" with 4 states, and booking page guard. 10 specs, 2 waves.
 
 ## Current state
-- Feature: homepage-redesign
-- Surface: frontend
+- Feature: virtual-services
+- Surface: fullstack
 - Wave: 2 of 2
 - Phase: COMPLETE
+- Specs in scope: docs/shaping/virtual-services/ (01-10)
+- Build order: docs/shaping/virtual-services/_build-order.md
+- Design prototypes: docs/shaping/virtual-services/design-files/ (6 HTML prototypes)
+
+## Backlog
+- Waves remaining: none
+- Blocked specs: none
+- Next: none — loop COMPLETE
+
+## Timeline
+| Date | Wave | Phase | Duration | Notes |
+|------|------|-------|----------|-------|
+| 2026-07-31 | — | SHAPE | — | 10 specs + build order + 6 design prototypes pre-written. Designs reviewed in Playwright, specs updated with exact design details. 2 waves defined. |
+| 2026-07-31 | 1 | IMPLEMENT | — | 5 specs: 01 (schema — isVirtual + meetLink, migration 0044), 02 (calendar — conferenceData + attendee + new return type), 03 (transactional booking — virtual calendar call throws on failure, stores meetLink), 04 (service settings UI — toggle, banner, wiring), 05 (booking page guard — OAuth filter + Virtual chip). `pnpm check` clean. 0 deviations. |
+| 2026-07-31 | 2 | IMPLEMENT | — | 5 specs: 06 (confirmation SMS — virtual template + fallback), 07 (reminder SMS — video call + join link), 08 (reminder email — virtual subject/body/CTA), 09 (manage page — Join call with 4 states: early/open/pending/past), 10 (slot recovery — virtual copy + calendar guard + 30min expiry). `pnpm check` clean. 0 deviations. |
+| 2026-08-01 | 1 | VERIFY | — | Independent verifier. All 5 specs PASS. `pnpm check` clean. `pnpm test` 73 files, 636 tests, all green. 2 Playwright checks BLOCKED (no auth session). OBS-4: slot recovery enrichment + 30min expiry (unspecified, classified EVOLUTION). |
+| 2026-08-02 | 2 | VERIFY | — | Independent verifier. DEF-1/DEF-2 found: reminder cron jobs didn't pass virtual fields (dead code at runtime). Fixed (queries join eventTypes, routes pass isVirtual/meetLink/serviceName). Re-verified: all 5 specs PASS. `pnpm check` clean. `pnpm test` 73 files, 636 tests, all green. 7 observations noted, none AC failures. |
+| 2026-08-02 | ALL | DRIFT AUDIT | — | 12 divergences: 7 EVOLUTION, 5 SHORTCUT. Shortcut ratio 42% (below 50% threshold). Shortcuts: S1 service name truncation (06), S2 null meetLink fallback (07), S3-S5 manage page state polish (09). 3 auditor-flagged items reclassified as pre-existing gaps (Reschedule button, email styling, Get directions — none existed before this feature). |
+| 2026-08-02 | ALL | RETRO | — | 0 new patterns (pre-written specs with design prototypes continue to produce low-deviation implementations). 1 friction (DEF-1/DEF-2: optional params masked missing wiring — TypeScript didn't catch it). Architecture context updated: Virtual Booking flow, Calendar disconnection note, 2 new invariants (25-26). Progress tracker, current-issues, roadmap updated. Loop COMPLETE. |
 - Specs in scope: docs/shaping/homepage-redesign/specs/ (01–13 implementation, 14 verification)
 - Build order: docs/shaping/homepage-redesign/build-order.md
 - Shape: docs/shaping/homepage-redesign/shape/homepage-redesign-shape.md

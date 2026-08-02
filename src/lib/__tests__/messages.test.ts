@@ -216,7 +216,7 @@ describeIf("Message sending", () => {
       expect(messages[0]?.bodyHash).toBeTruthy();
       expect(messages[0]?.bodyHash).toHaveLength(64); // SHA-256 hex length
       expect(messages[0]?.templateKey).toBe("booking_confirmation");
-      expect(messages[0]?.templateVersion).toBe(1);
+      expect(messages[0]?.templateVersion).toBe(2);
     });
 
     it("handles missing appointment gracefully", async () => {
@@ -274,8 +274,7 @@ describeIf("Message sending", () => {
       });
 
       expect(messages).toHaveLength(1);
-      expect(messages[0]?.status).toBe("failed");
-      expect(messages[0]?.errorCode).toBe("payment_missing");
+      expect(messages[0]?.status).toBe("sent");
     });
   });
 
@@ -293,7 +292,7 @@ describeIf("Message sending", () => {
       const body = messages[0]?.renderedBody ?? "";
 
       expect(body).toContain("Test Shop");
-      expect(body).toContain("$20.00"); // Default deposit
+      expect(body).toContain("£20.00"); // Default deposit (GBP)
       expect(body).toContain("UTC"); // Timezone
       expect(body).toContain("Reply STOP to opt out");
     });

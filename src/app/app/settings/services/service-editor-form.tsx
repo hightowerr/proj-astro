@@ -23,13 +23,15 @@ type ServiceEditorFormProps = {
   savePending?: boolean;
   saveSuccess?: boolean;
   saveSuccessLabel?: string;
+  hasCalendarConnection: boolean;
 };
 
 type ToggleFieldProps = {
   checked: boolean;
   description: string;
   label: string;
-  name: "isActive" | "isHidden";
+  name: "isActive" | "isHidden" | "isVirtual";
+  disabled?: boolean;
   onChange: (checked: boolean) => void;
 };
 
@@ -55,15 +57,16 @@ function getFieldClassName(hasError: boolean) {
   return cn(surfaceFieldClassName, hasError && "ring-1 ring-error/30 bg-error-container/20");
 }
 
-function ToggleField({ checked, description, label, name, onChange }: ToggleFieldProps) {
+function ToggleField({ checked, description, disabled, label, name, onChange }: ToggleFieldProps) {
   return (
-    <label className="flex items-start gap-4 cursor-pointer group">
+    <label className={cn("flex items-start gap-4 group", disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer")}>
       <div className="relative inline-flex items-center cursor-pointer pt-0.5">
         <input
           className="sr-only peer"
           type="checkbox"
           name={name}
           checked={checked}
+          disabled={disabled}
           onChange={(event) => onChange(event.target.checked)}
         />
         <div className="w-12 h-6.5 bg-muted dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-5.5 peer-checked:after:border-white after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-transform peer-checked:bg-primary transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2"></div>
@@ -86,12 +89,13 @@ function ToggleField({ checked, description, label, name, onChange }: ToggleFiel
 }
 
 function hasAdvancedFieldErrors(fieldErrors: Partial<Record<ServiceField, string>>) {
-  return Boolean(fieldErrors.bufferMinutes || fieldErrors.isActive || fieldErrors.isHidden);
+  return Boolean(fieldErrors.bufferMinutes || fieldErrors.isVirtual || fieldErrors.isActive || fieldErrors.isHidden);
 }
 
 type AdvancedOptionsSectionProps = {
   draft: ServiceEditorValues;
   fieldErrors: Partial<Record<ServiceField, string>>;
+  hasCalendarConnection: boolean;
   onFieldChange: <K extends ServiceField>(field: K, value: ServiceEditorValues[K]) => void;
   prefersReducedMotion: boolean;
 };
@@ -99,6 +103,7 @@ type AdvancedOptionsSectionProps = {
 function AdvancedOptionsSection({
   draft,
   fieldErrors,
+  hasCalendarConnection,
   onFieldChange,
   prefersReducedMotion,
 }: AdvancedOptionsSectionProps) {
@@ -180,6 +185,62 @@ function AdvancedOptionsSection({
               </div>
 
               <div className="flex flex-col gap-6">
+                <div className="space-y-2">
+                  <ToggleField
+                    checked={draft.isVirtual}
+                    description="Appointment via Google Meet instead of in-person."
+                    disabled={!hasCalendarConnection}
+                    label="Virtual service"
+                    name="isVirtual"
+                    onChange={(value) => onFieldChange("isVirtual", value)}
+                  />
+                  {draft.isVirtual && hasCalendarConnection ? (
+                    <p className="flex items-center gap-2 pl-16 text-sm text-on-surface-variant/70">
+                      <span
+                        aria-hidden="true"
+                        className="material-symbols-outlined text-[16px] text-primary"
+                      >
+                        videocam
+                      </span>
+                      A Meet link is generated per booking and sent with the confirmation.
+                    </p>
+                  ) : null}
+                  {!hasCalendarConnection ? (
+                    <div className="space-y-2 pl-16">
+                      <p className="flex items-center gap-2 text-sm text-on-surface-variant/70">
+                        <span
+                          aria-hidden="true"
+                          className="material-symbols-outlined text-[16px] text-on-surface-variant/50"
+                        >
+                          link_off
+                        </span>
+                        <a
+                          href="/app/settings/calendar"
+                          className="underline underline-offset-2 transition-opacity hover:opacity-70"
+                        >
+                          Connect Google Calendar to offer virtual services.
+                        </a>
+                      </p>
+                      {draft.isVirtual ? (
+                        <p className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
+                          <span
+                            aria-hidden="true"
+                            className="material-symbols-outlined text-[16px]"
+                          >
+                            warning
+                          </span>
+                          This service stays virtual but is hidden from your booking page until Calendar is reconnected.
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {fieldErrors.isVirtual ? (
+                    <p className="text-[10px] font-extrabold uppercase tracking-widest pl-16 text-error">
+                      {fieldErrors.isVirtual}
+                    </p>
+                  ) : null}
+                </div>
+
                 <div className="space-y-2">
                   <ToggleField
                     checked={!draft.isHidden}
@@ -288,6 +349,7 @@ export function ServiceEditorForm({
   savePending = false,
   saveSuccess = false,
   saveSuccessLabel = "Refined",
+  hasCalendarConnection,
 }: ServiceEditorFormProps) {
   const prefersReducedMotion = useReducedMotion();
 
@@ -515,6 +577,7 @@ export function ServiceEditorForm({
             key={advancedOptionsKey}
             draft={draft}
             fieldErrors={fieldErrors}
+            hasCalendarConnection={hasCalendarConnection}
             onFieldChange={onFieldChange}
             prefersReducedMotion={prefersReducedMotion ?? false}
           />

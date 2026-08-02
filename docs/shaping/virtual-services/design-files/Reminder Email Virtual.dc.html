@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <template id="__bundler_thumbnail" data-bg-color="#ecece8">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#001e40"/>
+      <rect x="16" y="26" width="68" height="48" rx="8" fill="#fff"/>
+      <path d="M16 34 L50 56 L84 34" fill="none" stroke="#001e40" stroke-width="5"/>
+      <rect x="30" y="60" width="40" height="9" rx="4.5" fill="#fdd8cb"/>
+    </svg>
+  </template>
+  <link rel="stylesheet" href="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/tokens/fonts.css">
+  <link rel="stylesheet" href="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/tokens/colors.css">
+  <link rel="stylesheet" href="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/tokens/typography.css">
+  <link rel="stylesheet" href="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/tokens/spacing.css">
+  <link rel="stylesheet" href="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/tokens/effects.css">
+  <link rel="stylesheet" href="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/tokens/base.css">
+  <link rel="stylesheet" href="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/styles.css">
+  <script src="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/_ds_bundle.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: #ecece8; font-family: 'Manrope', sans-serif; }
+    a { color: #001e40; }
+    a:hover { opacity: .8; }
+    .material-symbols-outlined { font-family: 'Material Symbols Outlined'; font-weight: normal; font-style: normal; line-height: 1; letter-spacing: normal; text-transform: none; display: inline-block; white-space: nowrap; direction: ltr; -webkit-font-smoothing: antialiased; font-feature-settings: 'liga'; }
+    .em-cta { transition: opacity .15s ease; }
+    .em-cta:hover { opacity: .92; }
+  </style>
+</helmet>
+
+<div style="min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:40px 24px 72px; background:#ecece8;">
+
+  <div style="display:flex; align-items:center; gap:20px; flex-wrap:wrap; justify-content:center; margin-bottom:32px;">
+    <div style="display:flex; flex-direction:column; gap:3px;">
+      <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:#8d9199;">Spec 08 · Email · 3 of 4</span>
+      <span style="font-size:13px; font-weight:700; color:#001e40;">24-hour reminder — virtual variant</span>
+    </div>
+    <div style="width:1px; height:30px; background:rgba(195,198,209,.7);"></div>
+    <div style="display:inline-flex; gap:2px; background:#e2e2de; border-radius:9px; padding:3px;">
+      <button onClick="{{ setVirtual }}" style="{{ segVirtual }}">Virtual</button>
+      <button onClick="{{ setPhysical }}" style="{{ segPhysical }}">In-person</button>
+    </div>
+  </div>
+
+  <div style="width:100%; max-width:680px; border-radius:18px; overflow:hidden; background:#fff; box-shadow:0 30px 70px rgba(26,28,27,.16); border:1px solid rgba(195,198,209,.5);">
+
+    <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 22px; background:#f4f4f2; border-bottom:1px solid rgba(195,198,209,.45);">
+      <div style="display:flex; align-items:center; gap:9px;">
+        <span class="material-symbols-outlined" style="font-size:19px; color:#43474f;">inbox</span>
+        <span style="font-size:12.5px; font-weight:600; color:#43474f;">Inbox</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:16px;">
+        <span class="material-symbols-outlined" style="font-size:19px; color:#a4a8af;">archive</span>
+        <span class="material-symbols-outlined" style="font-size:19px; color:#a4a8af;">delete</span>
+        <span class="material-symbols-outlined" style="font-size:19px; color:#a4a8af;">more_horiz</span>
+      </div>
+    </div>
+
+    <div style="padding:24px 32px 20px; border-bottom:1px solid rgba(195,198,209,.45);">
+      <div style="display:flex; flex-direction:column; gap:6px; margin-bottom:16px;">
+        <span style="font-size:9.5px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:#8d9199;">Subject</span>
+        <sc-if value="{{ virtual }}" hint-placeholder-val="{{ true }}">
+          <h1 style="font-size:20px; font-weight:800; letter-spacing:-0.015em; color:#001e40; margin:0; line-height:1.3;">Reminder: your <span style="background:rgba(253,216,203,.75); border-radius:4px; padding:1px 4px;">video call</span> tomorrow with Northgate Services</h1>
+        </sc-if>
+        <sc-if value="{{ physical }}" hint-placeholder-val="{{ false }}">
+          <h1 style="font-size:20px; font-weight:800; letter-spacing:-0.015em; color:#001e40; margin:0; line-height:1.3;">Reminder: your appointment tomorrow at Northgate Services</h1>
+        </sc-if>
+      </div>
+      <div style="display:flex; align-items:center; gap:13px;">
+        <div style="width:42px; height:42px; border-radius:11px; background:var(--al-gradient-cta, linear-gradient(135deg,#001e40,#003366)); display:flex; align-items:center; justify-content:center; flex:none; box-shadow:0 6px 14px rgba(0,30,64,.28);">
+          <span class="material-symbols-outlined" data-fill="1" style="font-size:23px; color:#fff;">dashboard_customize</span>
+        </div>
+        <div style="flex:1; min-width:0;">
+          <div style="display:flex; align-items:baseline; gap:8px;">
+            <span style="font-size:14px; font-weight:700; color:#001e40;">Northgate Services</span>
+            <span style="font-size:12px; color:#8d9199;">bookings@showup.app</span>
+          </div>
+          <div style="font-size:12.5px; color:#43474f; margin-top:2px;">to Priya</div>
+        </div>
+        <div style="font-size:12px; color:#8d9199; flex:none;">09:00</div>
+      </div>
+    </div>
+
+    <div style="padding:38px 40px 34px; background:#fff;">
+
+      <p style="font-size:16px; color:#001e40; margin:0 0 18px; font-weight:600;">Hi Priya,</p>
+
+      <sc-if value="{{ virtual }}" hint-placeholder-val="{{ true }}">
+        <div>
+          <p style="font-size:21px; line-height:1.4; font-weight:800; letter-spacing:-0.015em; color:#001e40; margin:0 0 16px; text-wrap:pretty;">Your video call is tomorrow.</p>
+          <p style="font-size:15.5px; line-height:1.65; color:#43474f; margin:0 0 30px; max-width:48ch; text-wrap:pretty;">Nothing to travel to — join from wherever you are. The link below opens the call and works on phone or laptop.</p>
+        </div>
+      </sc-if>
+      <sc-if value="{{ physical }}" hint-placeholder-val="{{ false }}">
+        <div>
+          <p style="font-size:21px; line-height:1.4; font-weight:800; letter-spacing:-0.015em; color:#001e40; margin:0 0 16px; text-wrap:pretty;">Your appointment is tomorrow.</p>
+          <p style="font-size:15.5px; line-height:1.65; color:#43474f; margin:0 0 30px; max-width:48ch; text-wrap:pretty;">Here are the details. If anything has changed, you can move or cancel from the link at the bottom.</p>
+        </div>
+      </sc-if>
+
+      <div style="border-radius:16px; background:#f9f9f7; padding:24px 26px; display:flex; flex-direction:column; gap:20px;">
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:#43474f; opacity:.6;">Service</span>
+          <span style="font-size:15px; font-weight:800; color:#001e40;">Pre-quote consultation · 20 min</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:#43474f; opacity:.6;">When</span>
+          <span style="font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-variant-numeric:tabular-nums; font-size:15px; font-weight:700; color:#001e40;">Thu 6 Aug · 09:00 – 09:20</span>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:6px;">
+          <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:#43474f; opacity:.6;">Where</span>
+          <sc-if value="{{ virtual }}" hint-placeholder-val="{{ true }}">
+            <span style="display:inline-flex; align-items:center; gap:7px; font-size:15px; font-weight:800; color:#001e40;">
+              <span class="material-symbols-outlined" style="font-size:19px;">videocam</span>
+              Video call · Google Meet
+            </span>
+          </sc-if>
+          <sc-if value="{{ physical }}" hint-placeholder-val="{{ false }}">
+            <span style="display:inline-flex; align-items:center; gap:7px; font-size:15px; font-weight:800; color:#001e40;">
+              <span class="material-symbols-outlined" style="font-size:19px;">place</span>
+              14 Northgate Row, Chester CH1 2HT
+            </span>
+          </sc-if>
+        </div>
+      </div>
+
+      <div style="margin-top:28px; display:flex; flex-direction:column; gap:14px; align-items:flex-start;">
+        <sc-if value="{{ virtual }}" hint-placeholder-val="{{ true }}">
+          <div style="display:flex; flex-direction:column; gap:12px; align-items:flex-start;">
+            <a href="#" class="em-cta" style="display:inline-flex; align-items:center; gap:9px; padding:15px 30px; border-radius:12px; background:var(--al-gradient-cta, linear-gradient(135deg,#001e40,#003366)); color:#fff; text-decoration:none; font-size:15px; font-weight:800; letter-spacing:.01em; box-shadow:0 14px 28px rgba(0,30,64,.2);">
+              <span class="material-symbols-outlined" data-fill="1" style="font-size:19px;">videocam</span>
+              Join call
+            </a>
+            <span style="font-size:12.5px; line-height:1.55; color:#43474f; font-family:var(--al-font-mono,'JetBrains Mono',monospace);">{{ meetUrl }}</span>
+          </div>
+        </sc-if>
+        <sc-if value="{{ physical }}" hint-placeholder-val="{{ false }}">
+          <a href="#" class="em-cta" style="display:inline-flex; align-items:center; gap:9px; padding:15px 30px; border-radius:12px; background:var(--al-gradient-cta, linear-gradient(135deg,#001e40,#003366)); color:#fff; text-decoration:none; font-size:15px; font-weight:800; letter-spacing:.01em; box-shadow:0 14px 28px rgba(0,30,64,.2);">
+            <span class="material-symbols-outlined" data-fill="1" style="font-size:19px;">place</span>
+            Get directions
+          </a>
+        </sc-if>
+        <a href="#" style="font-size:13.5px; font-weight:700; color:#43474f; text-decoration:underline;">Move or cancel this booking</a>
+      </div>
+
+      <div style="height:1px; background:rgba(195,198,209,.45); margin:34px 0 22px;"></div>
+
+      <p style="font-size:15px; color:#001e40; margin:0; font-weight:600;">— Northgate Services</p>
+
+      <div style="margin-top:36px; padding-top:20px; border-top:1px solid rgba(195,198,209,.45);">
+        <p style="font-size:11.5px; line-height:1.6; color:#8d9199; margin:0;">You're receiving this because you have a booking with Northgate Services tomorrow. Reminders are part of your booking — they stop once the appointment is over.</p>
+        <div style="display:flex; align-items:center; gap:8px; margin-top:12px;">
+          <span style="font-size:10px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:#8d9199;">SHOWUP</span>
+          <span style="font-size:11px; color:#8d9199;">Sent for Northgate Services</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex; align-items:center; gap:12px; margin-top:20px; font-family:var(--al-font-mono,'JetBrains Mono',monospace);">
+    <span style="font-size:11px; color:#8d9199;">templateKey: appointment-reminder</span>
+    <span style="width:3px; height:3px; border-radius:50%; background:#8d9199;"></span>
+    <span style="font-size:11px; color:#8d9199;">branch: eventType.isVirtual</span>
+    <span style="width:3px; height:3px; border-radius:50%; background:#8d9199;"></span>
+    <span style="font-size:11px; color:#8d9199;">sent T-24h</span>
+  </div>
+
+  <div style="width:100%; max-width:680px; margin-top:34px; border-radius:24px; background:#fff; box-shadow:0 20px 40px rgba(26,28,27,.04); padding:28px 30px;">
+    <span style="display:block; font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:#43474f; opacity:.6; margin-bottom:16px;">What changes when isVirtual</span>
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      <div style="display:flex; gap:12px; align-items:flex-start;">
+        <span class="material-symbols-outlined" style="font-size:19px; color:#001e40; margin-top:1px;">subject</span>
+        <p style="margin:0; font-size:13.5px; line-height:1.55; color:#1a1c1b; text-wrap:pretty;"><strong>Subject swaps “appointment tomorrow at” for “video call tomorrow with”.</strong> “With” not “at” — there is no place to be at, and the shop name still earns its spot for inbox recognition.</p>
+      </div>
+      <div style="display:flex; gap:12px; align-items:flex-start;">
+        <span class="material-symbols-outlined" style="font-size:19px; color:#001e40; margin-top:1px;">videocam</span>
+        <p style="margin:0; font-size:13.5px; line-height:1.55; color:#1a1c1b; text-wrap:pretty;"><strong>WHERE becomes “Video call · Google Meet”</strong> and the street address is removed entirely — never both.</p>
+      </div>
+      <div style="display:flex; gap:12px; align-items:flex-start;">
+        <span class="material-symbols-outlined" style="font-size:19px; color:#001e40; margin-top:1px;">ads_click</span>
+        <p style="margin:0; font-size:13.5px; line-height:1.55; color:#1a1c1b; text-wrap:pretty;"><strong>“Join call” takes the primary CTA slot from “Get directions”</strong>, with the raw Meet URL printed beneath it — clients that strip buttons still show a joinable link, and a customer can paste it into a second device.</p>
+      </div>
+      <div style="display:flex; gap:12px; align-items:flex-start;">
+        <span class="material-symbols-outlined" style="font-size:19px; color:#001e40; margin-top:1px;">link_off</span>
+        <p style="margin:0; font-size:13.5px; line-height:1.55; color:#1a1c1b; text-wrap:pretty;"><strong>No Meet link yet?</strong> Suppress the CTA and lead with “Move or cancel this booking”; the reminder still sends. Don't render an empty button.</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:800,&quot;height&quot;:1500},&quot;meetUrl&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;meet.google.com/xzt-kqvb-nsa&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Sample data&quot;}}">
+class Component extends DCLogic {
+  state = { virtual: true };
+  seg(active) {
+    return `border:0; cursor:pointer; padding:7px 15px; border-radius:7px; font-family:inherit; font-size:12px; font-weight:800; letter-spacing:.04em; transition:background .15s ease, color .15s ease; background:${active ? "#001e40" : "transparent"}; color:${active ? "#fff" : "#43474f"};`;
+  }
+  renderVals() {
+    const v = this.state.virtual;
+    return {
+      virtual: v,
+      physical: !v,
+      meetUrl: this.props.meetUrl ?? "meet.google.com/xzt-kqvb-nsa",
+      setVirtual: () => this.setState({ virtual: true }),
+      setPhysical: () => this.setState({ virtual: false }),
+      segVirtual: this.seg(v),
+      segPhysical: this.seg(!v)
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -340,6 +340,7 @@ export const eventTypes = pgTable(
     durationMinutes: integer("duration_minutes").notNull(),
     bufferMinutes: integer("buffer_minutes"),
     depositAmountCents: integer("deposit_amount_cents"),
+    isVirtual: boolean("is_virtual").notNull().default(false),
     isHidden: boolean("is_hidden").notNull().default(false),
     isActive: boolean("is_active").notNull().default(true),
     isDefault: boolean("is_default").notNull().default(false),
@@ -612,6 +613,7 @@ export const appointments = pgTable(
       .notNull()
       .default(sql`ARRAY['24h']::text[]`),
     calendarEventId: text("calendar_event_id"),
+    meetLink: text("meet_link"),
     depositSkipped: text("deposit_skipped").$type<
       "connect_not_complete" | "policy_none"
     >(),

@@ -309,6 +309,13 @@
       "when": 1784881715479,
       "tag": "0043_backfill_trial_ends_at",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1785509505427,
+      "tag": "0044_powerful_archangel",
+      "breakpoints": true
     }
   ]
 }

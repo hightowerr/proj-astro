@@ -5,6 +5,7 @@ export type ServiceRow = {
   durationMinutes: number;
   bufferMinutes: 0 | 5 | 10 | null;
   depositAmountCents: number | null;
+  isVirtual: boolean;
   isHidden: boolean;
   isActive: boolean;
   isDefault: boolean;
@@ -23,6 +24,7 @@ export type ServiceEditorValues = {
   durationMinutes: number;
   bufferMinutes: number | null;
   depositAmountCents: number | null;
+  isVirtual: boolean;
   isHidden: boolean;
   isActive: boolean;
 };

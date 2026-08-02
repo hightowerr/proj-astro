@@ -8,14 +8,21 @@ import type { ServiceRow, ShopContext } from "./types";
 export default async function ServicesPage() {
   const { shop } = await requireShopAuth();
 
-  const [eventTypeRows, settings, policy] = await Promise.all([
+  const [eventTypeRows, settings, policy, calendarConnection] = await Promise.all([
     getEventTypesForShop(shop.id),
     getBookingSettingsForShop(shop.id),
     db.query.shopPolicies.findFirst({
       where: (table, { eq }) => eq(table.shopId, shop.id),
       columns: { depositAmountCents: true },
     }),
+    db.query.calendarConnections.findFirst({
+      where: (table, { and, eq, isNull }) =>
+        and(eq(table.shopId, shop.id), isNull(table.deletedAt)),
+      columns: { id: true },
+    }),
   ]);
+
+  const hasCalendarConnection = Boolean(calendarConnection);
 
   const shopContext: ShopContext = {
     slotMinutes: settings?.slotMinutes ?? 60,
@@ -31,6 +38,7 @@ export default async function ServicesPage() {
     durationMinutes: eventType.durationMinutes,
     bufferMinutes: eventType.bufferMinutes as 0 | 5 | 10 | null,
     depositAmountCents: eventType.depositAmountCents,
+    isVirtual: eventType.isVirtual,
     isHidden: eventType.isHidden,
     isActive: eventType.isActive,
     isDefault: eventType.isDefault,
@@ -59,7 +67,11 @@ export default async function ServicesPage() {
           </p>
         </header>
 
-        <ServicesEditorShell services={services} shopContext={shopContext} />
+        <ServicesEditorShell
+          services={services}
+          shopContext={shopContext}
+          hasCalendarConnection={hasCalendarConnection}
+        />
       </div>
     </div>
   );

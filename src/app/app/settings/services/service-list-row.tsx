@@ -20,12 +20,13 @@ type ServiceListRowProps = {
   onRestore: (id: string) => void;
   restorePending: boolean;
   savePending: boolean;
+  hasCalendarConnection: boolean;
 };
 
 type ServiceBadgeProps = {
   icon: string;
   label: string;
-  tone: "default" | "hidden" | "inactive";
+  tone: "default" | "hidden" | "inactive" | "virtual";
 };
 
 const currencyFormatter = new Intl.NumberFormat("en-US", {
@@ -43,6 +44,7 @@ function ServiceBadge({ icon, label, tone }: ServiceBadgeProps) {
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[9px] font-extrabold uppercase tracking-[0.18em]",
         tone === "default" && "bg-secondary/20 text-secondary-foreground shadow-sm",
+        tone === "virtual" && "bg-primary/10 text-primary shadow-sm",
         tone === "hidden" &&
           "border border-on-surface-variant/10 bg-al-surface-high text-on-surface-variant",
         tone === "inactive" && "bg-al-error-container text-al-on-error-container",
@@ -67,6 +69,7 @@ export function ServiceListRow({
   onRestore,
   restorePending,
   savePending,
+  hasCalendarConnection,
 }: ServiceListRowProps) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
 
@@ -77,7 +80,8 @@ export function ServiceListRow({
         ? `Policy default (${formatCents(shopContext.defaultDepositCents)})`
         : "Policy default";
 
-  const hasAttentionState = service.isHidden || !service.isActive;
+  const isVirtualDisconnected = service.isVirtual && !hasCalendarConnection;
+  const hasAttentionState = service.isHidden || !service.isActive || isVirtualDisconnected;
   const showCopyLink = service.isActive;
 
   const setCopyStateWithReset = (nextState: "copied" | "error", durationMs: number) => {
@@ -110,7 +114,7 @@ export function ServiceListRow({
   );
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className={cn("flex flex-col gap-2", isVirtualDisconnected && !isSelected && "opacity-[0.72]")}>
       <article className={cn(rowClasses, "flex items-start gap-3")}>
         <motion.button
           type="button"
@@ -135,6 +139,13 @@ export function ServiceListRow({
                     icon="star"
                     label="Default"
                     tone="default"
+                  />
+                ) : null}
+                {service.isVirtual ? (
+                  <ServiceBadge
+                    icon="videocam"
+                    label={isVirtualDisconnected ? "Hidden" : "Virtual"}
+                    tone={isVirtualDisconnected ? "hidden" : "virtual"}
                   />
                 ) : null}
               </div>

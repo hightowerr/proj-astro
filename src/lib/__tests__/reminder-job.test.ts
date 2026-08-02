@@ -33,7 +33,7 @@ const [
     import("@/lib/schema"),
   ]);
 
-const { appointments, customerContactPrefs, customers, messageLog, shops, user } = schema;
+const { appointments, customerContactPrefs, customers, eventTypes, messageLog, shops, user } = schema;
 
 let userId: string;
 
@@ -57,6 +57,19 @@ const makeAppointmentFixture = async (input?: {
     slug: `reminder-${randomUUID().slice(0, 8)}`,
     status: "active",
   });
+
+  const [eventType] = await db
+    .insert(eventTypes)
+    .values({
+      shopId: shop.id,
+      name: "Reminder Test Service",
+      durationMinutes: 60,
+    })
+    .returning();
+
+  if (!eventType) {
+    throw new Error("Failed to create event type");
+  }
 
   const [customer] = await db
     .insert(customers)
@@ -87,6 +100,7 @@ const makeAppointmentFixture = async (input?: {
     .values({
       shopId: shop.id,
       customerId: customer.id,
+      eventTypeId: eventType.id,
       startsAt,
       endsAt,
       status,

@@ -15,6 +15,7 @@ import { createAppointment, getBookingSettingsForShop } from "@/lib/queries/appo
 import { acquireLock, isInCooldown, releaseLock, setCooldown } from "@/lib/redis";
 import {
   appointments,
+  calendarConnections,
   customerContactPrefs,
   customerNoShowStats,
   customerScores,
@@ -156,6 +157,35 @@ export function getEffectiveScore(score: number | null): number {
 export async function getEligibleCustomers(
   slotOpening: typeof slotOpenings.$inferSelect
 ): Promise<EligibleCustomer[]> {
+  // Calendar OAuth guard: virtual services require an active calendar connection
+  if (slotOpening.eventTypeId) {
+    const [et] = await db
+      .select({ isVirtual: eventTypes.isVirtual, name: eventTypes.name })
+      .from(eventTypes)
+      .where(eq(eventTypes.id, slotOpening.eventTypeId))
+      .limit(1);
+
+    if (et?.isVirtual) {
+      const [calConn] = await db
+        .select({ id: calendarConnections.id })
+        .from(calendarConnections)
+        .where(
+          and(
+            eq(calendarConnections.shopId, slotOpening.shopId),
+            isNull(calendarConnections.deletedAt)
+          )
+        )
+        .limit(1);
+
+      if (!calConn) {
+        console.warn(
+          `[slot-recovery] skip opening ${slotOpening.id} · ${et.name} · virtual · no calendar connection`
+        );
+        return [];
+      }
+    }
+  }
+
   const [shopPolicy] = await db
     .select({
       excludeRiskFromOffers: shopPolicies.excludeRiskFromOffers,
@@ -332,13 +362,13 @@ export async function getEligibleCustomers(
 /**
  * Send an offer SMS to a customer for a slot opening.
  *
- * Creates a slot_offer record with status='sent' and a 15-minute expiry.
+ * Creates a slot_offer record with status='sent' and a 30-minute expiry.
  */
 export async function sendOffer(
   slotOpening: typeof slotOpenings.$inferSelect,
   customer: EligibleCustomer
 ): Promise<void> {
-  const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
   const timeStr = new Intl.DateTimeFormat("en-US", {
     weekday: "short",
     month: "short",
@@ -348,7 +378,34 @@ export async function sendOffer(
     timeZoneName: "short",
   }).format(slotOpening.startsAt);
 
-  const message = `A slot opened: ${timeStr}. Reply YES to book. Deposit required.`;
+  const customerFirstName = customer.fullName.split(" ")[0];
+
+  let serviceName = "";
+  let isVirtual = false;
+  if (slotOpening.eventTypeId) {
+    const [et] = await db
+      .select({ name: eventTypes.name, isVirtual: eventTypes.isVirtual })
+      .from(eventTypes)
+      .where(eq(eventTypes.id, slotOpening.eventTypeId))
+      .limit(1);
+    serviceName = et?.name ?? "";
+    isVirtual = et?.isVirtual ?? false;
+  }
+
+  let shopName = "";
+  {
+    const [shop] = await db
+      .select({ name: shops.name })
+      .from(shops)
+      .where(eq(shops.id, slotOpening.shopId))
+      .limit(1);
+    shopName = shop?.name ?? "";
+  }
+
+  const message = isVirtual
+    ? `${customerFirstName}, a ${timeStr} ${serviceName} video call just opened. Reply YES in the next 30 min to claim it. Join link follows.`
+    : `${customerFirstName}, a ${timeStr} ${serviceName} at ${shopName} just opened. Reply YES in the next 30 min to claim it.`;
+
   await sendTwilioSms({
     to: customer.phone,
     body: message,

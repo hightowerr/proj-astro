@@ -328,6 +328,9 @@ export type HighRiskReminderCandidate = {
   shopName: string;
   shopTimezone: string;
   reminderInterval: string;
+  isVirtual: boolean;
+  meetLink: string | null;
+  serviceName: string;
 };
 
 export type EmailReminderCandidate = {
@@ -342,6 +345,8 @@ export type EmailReminderCandidate = {
   shopName: string;
   shopTimezone: string;
   reminderInterval: string;
+  isVirtual: boolean;
+  meetLink: string | null;
 };
 
 /**
@@ -375,6 +380,9 @@ export const findHighRiskAppointments = async (): Promise<
         bookingUrl: appointments.bookingUrl,
         shopName: shops.name,
         shopTimezone: bookingSettings.timezone,
+        isVirtual: eventTypes.isVirtual,
+        meetLink: appointments.meetLink,
+        serviceName: eventTypes.name,
       })
       .from(appointments)
       .innerJoin(customers, eq(appointments.customerId, customers.id))
@@ -383,6 +391,7 @@ export const findHighRiskAppointments = async (): Promise<
         eq(appointments.customerId, customerContactPrefs.customerId)
       )
       .innerJoin(shops, eq(appointments.shopId, shops.id))
+      .innerJoin(eventTypes, eq(appointments.eventTypeId, eventTypes.id))
       .leftJoin(bookingSettings, eq(appointments.shopId, bookingSettings.shopId))
       .where(
         and(
@@ -412,6 +421,9 @@ export const findHighRiskAppointments = async (): Promise<
         shopName: row.shopName,
         shopTimezone: row.shopTimezone ?? "UTC",
         reminderInterval: interval,
+        isVirtual: row.isVirtual,
+        meetLink: row.meetLink,
+        serviceName: row.serviceName,
       });
     }
   }
@@ -451,10 +463,13 @@ export const findAppointmentsForEmailReminder = async (): Promise<
         bookingUrl: appointments.bookingUrl,
         shopName: shops.name,
         shopTimezone: bookingSettings.timezone,
+        isVirtual: eventTypes.isVirtual,
+        meetLink: appointments.meetLink,
       })
       .from(appointments)
       .innerJoin(customers, eq(appointments.customerId, customers.id))
       .innerJoin(shops, eq(appointments.shopId, shops.id))
+      .innerJoin(eventTypes, eq(appointments.eventTypeId, eventTypes.id))
       .leftJoin(
         customerContactPrefs,
         eq(appointments.customerId, customerContactPrefs.customerId)
@@ -492,6 +507,8 @@ export const findAppointmentsForEmailReminder = async (): Promise<
         shopName: row.shopName,
         shopTimezone: row.shopTimezone ?? "UTC",
         reminderInterval: interval,
+        isVirtual: row.isVirtual,
+        meetLink: row.meetLink,
       });
     }
   }
@@ -993,7 +1010,18 @@ export const createAppointment = async (input: {
         appointmentWithBookingUrl = updatedAppointment;
       }
 
+      // Query event type for isVirtual flag
+      let isVirtual = false;
+      if (input.eventTypeId) {
+        const eventType = await tx.query.eventTypes.findFirst({
+          where: (table, { eq }) => eq(table.id, input.eventTypeId!),
+          columns: { isVirtual: true },
+        });
+        isVirtual = eventType?.isVirtual ?? false;
+      }
+
       let calendarEventId: string | null = null;
+      let meetLink: string | null = null;
       if (!paymentRequired) {
         // BOUNDARY: calendar-sync-buffer-v2 limits this slice to the initial sync path in createAppointment().
         try {
@@ -1011,13 +1039,21 @@ export const createAppointment = async (input: {
                 appointmentWithBookingUrl.effectiveBufferAfterMinutes * 60_000
             ),
             bookingUrl,
+            isVirtual,
+            ...(isVirtual ? { customerEmail: input.customer.email } : {}),
           };
           if (shop?.name) {
             calendarEventInput.shopName = shop.name;
           }
 
-          calendarEventId = await createCalendarEvent(calendarEventInput);
+          const calendarResult = await createCalendarEvent(calendarEventInput);
+          calendarEventId = calendarResult.eventId;
+          meetLink = calendarResult.meetLink ?? null;
         } catch (error) {
+          if (isVirtual) {
+            // Virtual booking fails if calendar call fails — the Meet link IS the appointment
+            throw new Error("Unable to create video call — please try again");
+          }
           if (error instanceof NoCalendarConnectionError) {
             console.warn("[booking] No active calendar connection, skipping sync", {
               shopId: input.shopId,
@@ -1041,6 +1077,7 @@ export const createAppointment = async (input: {
           .update(appointments)
           .set({
             calendarEventId,
+            meetLink,
             updatedAt: new Date(),
           })
           .where(eq(appointments.id, appointment.id))
@@ -1318,6 +1355,7 @@ export const syncAppointmentCalendarEvent = async (appointmentId: string) => {
       paymentRequired: true,
       bookingUrl: true,
       calendarEventId: true,
+      eventTypeId: true,
     },
   });
 
@@ -1333,6 +1371,16 @@ export const syncAppointmentCalendarEvent = async (appointmentId: string) => {
     return false;
   }
 
+  // Query event type for isVirtual flag
+  let isVirtual = false;
+  if (appointment.eventTypeId) {
+    const eventType = await db.query.eventTypes.findFirst({
+      where: (table, { eq }) => eq(table.id, appointment.eventTypeId!),
+      columns: { isVirtual: true },
+    });
+    isVirtual = eventType?.isVirtual ?? false;
+  }
+
   const [shop, customer, settings] = await Promise.all([
     db.query.shops.findFirst({
       where: (table, { eq }) => eq(table.id, appointment.shopId),
@@ -1340,7 +1388,7 @@ export const syncAppointmentCalendarEvent = async (appointmentId: string) => {
     }),
     db.query.customers.findFirst({
       where: (table, { eq }) => eq(table.id, appointment.customerId),
-      columns: { fullName: true },
+      columns: { fullName: true, email: true },
     }),
     db.query.bookingSettings.findFirst({
       where: (table, { eq }) => eq(table.shopId, appointment.shopId),
@@ -1357,6 +1405,7 @@ export const syncAppointmentCalendarEvent = async (appointmentId: string) => {
   }
 
   let calendarEventId: string;
+  let meetLink: string | null = null;
   try {
     const calendarEventInput: Parameters<typeof createCalendarEvent>[0] = {
       shopId: appointment.shopId,
@@ -1367,12 +1416,16 @@ export const syncAppointmentCalendarEvent = async (appointmentId: string) => {
           appointment.effectiveBufferAfterMinutes * 60_000
       ),
       bookingUrl: appointment.bookingUrl ?? null,
+      isVirtual,
+      ...(isVirtual ? { customerEmail: customer.email } : {}),
     };
     if (shop?.name) {
       calendarEventInput.shopName = shop.name;
     }
 
-    calendarEventId = await createCalendarEvent(calendarEventInput);
+    const calendarResult = await createCalendarEvent(calendarEventInput);
+    calendarEventId = calendarResult.eventId;
+    meetLink = calendarResult.meetLink ?? null;
   } catch (error) {
     if (error instanceof NoCalendarConnectionError) {
       console.warn("[calendar] No active calendar connection, skipping sync", {
@@ -1403,6 +1456,7 @@ export const syncAppointmentCalendarEvent = async (appointmentId: string) => {
     .update(appointments)
     .set({
       calendarEventId,
+      meetLink,
       updatedAt: new Date(),
     })
     .where(

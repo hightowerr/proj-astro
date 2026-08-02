@@ -56,6 +56,12 @@ _Avoid_: Stripe Billing (that's a different product, not used)
 Handles appointment deposit payments between end-customers and merchants. Express accounts, GBP, card payments + transfers. Stays active even when merchant is soft-locked — existing deposits settle normally, refunds still work. New payment intents blocked by soft lock (no new bookings).
 _Avoid_: Stripe (too generic — Stripe is also the parent company of Connect)
 
+## Service Delivery
+
+**Virtual Service**:
+An event type with `isVirtual = true`. Delivered via Google Meet instead of at the merchant's physical location. Requires active Google Calendar OAuth — without it, the service is hidden from the booking page, the settings toggle is disabled, and slot recovery skips it. A Meet link is generated per appointment at booking time and stored on the appointment row. Existing virtual appointments are unaffected by Calendar disconnection (links are denormalized). Not a separate market — a value-add for existing physical-service merchants who also offer virtual consultations.
+_Avoid_: Online appointment, video call (those describe the medium, not the service type), consultation (implies a business vertical, not a delivery mode)
+
 ## Messaging
 
 **Onboarding Drip**:
