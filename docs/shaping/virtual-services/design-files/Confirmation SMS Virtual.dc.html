@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+  <template id="__bundler_thumbnail" data-bg-color="#f9f9f7">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+      <rect width="100" height="100" fill="#001e40"/>
+      <rect x="18" y="26" width="64" height="40" rx="10" fill="#fff"/>
+      <rect x="26" y="36" width="34" height="5" rx="2.5" fill="#001e40"/>
+      <rect x="26" y="47" width="48" height="5" rx="2.5" fill="#fdd8cb"/>
+      <path d="M18 66 L18 80 L32 66 Z" fill="#fff"/>
+    </svg>
+  </template>
+  <link rel="stylesheet" href="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/tokens/fonts.css">
+  <link rel="stylesheet" href="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/tokens/colors.css">
+  <link rel="stylesheet" href="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/tokens/typography.css">
+  <link rel="stylesheet" href="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/tokens/spacing.css">
+  <link rel="stylesheet" href="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/tokens/effects.css">
+  <link rel="stylesheet" href="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/tokens/base.css">
+  <link rel="stylesheet" href="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/styles.css">
+  <script src="_ds/astro-design-system-424d7f82-cc62-459b-b6dc-4930b8de69f0/_ds_bundle.js"></script>
+  <meta name="design_doc_mode" content="canvas">
+  <style>
+    body { margin: 0; background: var(--al-surface, #f9f9f7); font-family: 'Manrope', sans-serif; }
+    a { color: var(--al-primary, #001e40); }
+    a:hover { opacity: .8; }
+  </style>
+</helmet>
+
+<section style="padding:48px 40px 64px; display:flex; flex-direction:column; gap:32px;">
+
+  <div id="3a" style="display:flex; flex-direction:column; gap:32px; padding-bottom:44px; border-bottom:1px solid var(--al-hairline); margin-bottom:12px;">
+
+    <div style="max-width:760px; display:flex; flex-direction:column; gap:10px;">
+      <span style="display:flex; align-items:center; gap:10px; font-size:11px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">
+        <span style="display:inline-flex; align-items:center; height:20px; padding:0 8px; border-radius:9999px; background:var(--al-primary); color:#fff; letter-spacing:.14em; opacity:1;">3a</span>
+        Virtual message set · 3 of 4 · Spec 10 · SMS, no page
+      </span>
+      <h1 style="margin:0; font-size:26px; font-weight:800; letter-spacing:-0.01em; color:var(--al-primary);">Slot recovery offer SMS — virtual variant</h1>
+      <p style="margin:0; font-size:14.5px; line-height:1.55; color:var(--al-on-surface-variant); text-wrap:pretty;">No link in this one — the Meet link doesn't exist until someone claims the slot. So the change is copy only: “video call” replaces the shop clause, and one short sentence promises the link. Reply YES stays the last instruction in the in-person template and the first thing after it here.</p>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:24px; align-items:stretch;">
+
+      <div style="flex:1 1 460px; min-width:420px; display:flex; flex-direction:column; gap:14px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--al-primary);">In-person</span>
+          <span style="display:inline-flex; align-items:center; height:20px; padding:0 9px; border-radius:9999px; background:var(--al-surface-container, #eeeeec); font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:var(--al-on-surface-variant);">Unchanged</span>
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column; gap:22px; border-radius:24px; background:var(--al-surface-container-lowest,#fff); box-shadow:var(--al-shadow-float); padding:28px 30px 26px;">
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">Template</span>
+            <div style="border-radius:12px; background:var(--al-surface-container-low, #f4f4f2); padding:16px 18px; font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-size:12.5px; line-height:1.85; color:var(--al-on-surface);">
+              <span style="color:#a8294a;">{{ tFirst }}</span>, a <span style="color:#a8294a;">{{ tTime }}</span> <span style="color:#a8294a;">{{ tService }}</span> at <span style="color:#a8294a;">{{ tShop }}</span> just opened on <span style="color:#a8294a;">{{ tDate }}</span>. Reply YES in the next 30 min to claim it.
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">Renders as</span>
+            <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-start;">
+              <span style="font-size:11px; font-weight:800; letter-spacing:.06em; color:var(--al-on-surface-variant); opacity:.7;">Northgate Services</span>
+              <div style="max-width:340px; border-radius:18px; border-top-left-radius:5px; background:var(--al-surface-container, #eeeeec); padding:13px 16px; font-size:14px; line-height:1.55; color:var(--al-on-surface);">Priya, a 14:00 Pre-quote consultation at <span style="font-weight:800; color:var(--al-primary);">Northgate Services</span> just opened on Tue 4 Aug. Reply <span style="font-weight:800; color:var(--al-primary);">YES</span> in the next 30 min to claim it.</div>
+            </div>
+          </div>
+          <div style="margin-top:auto; padding-top:16px; border-top:1px solid var(--al-hairline); display:flex; gap:18px; font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-variant-numeric:tabular-nums; font-size:12px; font-weight:700; color:var(--al-on-surface-variant);">
+            <span>{{ recPersonChars }} chars</span>
+            <span>1 segment</span>
+            <span>GSM-7</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="flex:1 1 460px; min-width:420px; display:flex; flex-direction:column; gap:14px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--al-primary);">Virtual</span>
+          <span style="display:inline-flex; align-items:center; height:20px; padding:0 9px; border-radius:9999px; background:#fdd8cb; font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:#001e40;">New</span>
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column; gap:22px; border-radius:24px; background:var(--al-surface-container-lowest,#fff); box-shadow:var(--al-shadow-float); padding:28px 30px 26px;">
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">Template</span>
+            <div style="border-radius:12px; background:var(--al-surface-container-low, #f4f4f2); padding:16px 18px; font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-size:12.5px; line-height:1.85; color:var(--al-on-surface);">
+              <span style="color:#a8294a;">{{ tFirst }}</span>, a <span style="color:#a8294a;">{{ tTime }}</span> <span style="color:#a8294a;">{{ tService }}</span><span style="background:rgba(253,216,203,.75); border-radius:4px; padding:2px 3px;"> video call</span> just opened on <span style="color:#a8294a;">{{ tDate }}</span>. Reply YES in the next 30 min to claim it.<span style="background:rgba(253,216,203,.75); border-radius:4px; padding:2px 3px;"> Join link follows.</span>
+            </div>
+            <span style="font-size:12px; line-height:1.5; color:var(--al-on-surface-variant);">“video call” replaces <span style="font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-size:11.5px;">at {{ tShop }}</span>; the claim instruction is untouched.</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">Renders as</span>
+            <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-start;">
+              <span style="font-size:11px; font-weight:800; letter-spacing:.06em; color:var(--al-on-surface-variant); opacity:.7;">Northgate Services</span>
+              <div style="max-width:340px; border-radius:18px; border-top-left-radius:5px; background:var(--al-surface-container, #eeeeec); padding:13px 16px; font-size:14px; line-height:1.55; color:var(--al-on-surface);">Priya, a 14:00 Pre-quote consultation <span style="font-weight:800; color:var(--al-primary);">video call</span> just opened on Tue 4 Aug. Reply <span style="font-weight:800; color:var(--al-primary);">YES</span> in the next 30 min to claim it. Join link follows.</div>
+            </div>
+          </div>
+          <div style="margin-top:auto; padding-top:16px; border-top:1px solid var(--al-hairline); display:flex; gap:18px; font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-variant-numeric:tabular-nums; font-size:12px; font-weight:700; color:var(--al-on-surface-variant);">
+            <span>{{ recVirtualChars }} chars</span>
+            <span>{{ recVirtualSegments }} segment</span>
+            <span>GSM-7</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div style="max-width:760px; border-radius:24px; background:var(--al-surface-container-lowest,#fff); box-shadow:var(--al-shadow-float); padding:28px 30px; display:flex; flex-direction:column; gap:18px;">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">Offer loop guard</span>
+        <span style="display:inline-flex; align-items:center; height:20px; padding:0 9px; border-radius:9999px; background:rgba(201,122,42,.14); font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:#c97a2a;">Calendar disconnected</span>
+      </div>
+      <p style="margin:0; font-size:13.5px; line-height:1.6; color:var(--al-on-surface); max-width:60ch; text-wrap:pretty;">A virtual opening that can't produce a Meet link is a promise the product can't keep, so it is never offered. The loop skips it, logs the reason, and carries on with in-person openings in the same run — one bad connection doesn't stall recovery.</p>
+      <div style="border-radius:12px; background:var(--al-surface-container-low, #f4f4f2); padding:16px 18px; display:flex; flex-direction:column; gap:8px; font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-size:11.5px; line-height:1.7; color:var(--al-on-surface-variant);">
+        <span><span style="color:#c97a2a; font-weight:700;">skip</span>  opening 4f21 · Pre-quote consultation · virtual · no calendar connection</span>
+        <span><span style="color:#0e7a55; font-weight:700;">offer</span> opening 4f22 · Boiler service · in-person · sent to 1 of 3 eligible</span>
+        <span><span style="color:#0e7a55; font-weight:700;">offer</span> opening 4f23 · Mobile valet · in-person · sent to 1 of 5 eligible</span>
+      </div>
+      <p style="margin:0; font-size:13px; line-height:1.6; color:var(--al-on-surface-variant); max-width:60ch; text-wrap:pretty;">The owner already sees the disconnection banner on Services; recovery doesn't raise a second alarm. Claiming a virtual slot mints a fresh Meet link — the cancelled booking's link is never reused.</p>
+    </div>
+
+  </div>
+
+  <div id="2a" style="display:flex; flex-direction:column; gap:32px; padding-bottom:44px; border-bottom:1px solid var(--al-hairline); margin-bottom:12px;">
+
+    <div style="max-width:760px; display:flex; flex-direction:column; gap:10px;">
+      <span style="display:flex; align-items:center; gap:10px; font-size:11px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">
+        <span style="display:inline-flex; align-items:center; height:20px; padding:0 8px; border-radius:9999px; background:var(--al-primary); color:#fff; letter-spacing:.14em; opacity:1;">2a</span>
+        Virtual message set · 2 of 4 · SMS, no page
+      </span>
+      <h1 style="margin:0; font-size:26px; font-weight:800; letter-spacing:-0.01em; color:var(--al-primary);">Reminder SMS — virtual variant</h1>
+      <p style="margin:0; font-size:14.5px; line-height:1.55; color:var(--al-on-surface-variant); text-wrap:pretty;">Two changes: the appointment is named a <em>video call</em>, and the Meet link replaces the address clause. At 24 hours out the link is the payload — it moves ahead of the manage link so a glance at the notification is enough to join.</p>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:24px; align-items:stretch;">
+
+      <div style="flex:1 1 460px; min-width:420px; display:flex; flex-direction:column; gap:14px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--al-primary);">In-person</span>
+          <span style="display:inline-flex; align-items:center; height:20px; padding:0 9px; border-radius:9999px; background:var(--al-surface-container, #eeeeec); font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:var(--al-on-surface-variant);">Unchanged</span>
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column; gap:22px; border-radius:24px; background:var(--al-surface-container-lowest,#fff); box-shadow:var(--al-shadow-float); padding:28px 30px 26px;">
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">Template</span>
+            <div style="border-radius:12px; background:var(--al-surface-container-low, #f4f4f2); padding:16px 18px; font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-size:12.5px; line-height:1.85; color:var(--al-on-surface);">
+              <span style="color:#a8294a;">{{ tFirst }}</span>, reminder: <span style="color:#a8294a;">{{ tService }}</span> tomorrow at <span style="color:#a8294a;">{{ tTime }}</span> at <span style="color:#a8294a;">{{ tShop }}</span>. Manage: <span style="color:#a8294a;">{{ tManage }}</span>
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">Renders as</span>
+            <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-start;">
+              <span style="font-size:11px; font-weight:800; letter-spacing:.06em; color:var(--al-on-surface-variant); opacity:.7;">Northgate Services</span>
+              <div style="max-width:340px; border-radius:18px; border-top-left-radius:5px; background:var(--al-surface-container, #eeeeec); padding:13px 16px; font-size:14px; line-height:1.55; color:var(--al-on-surface);">Priya, reminder: Pre-quote consultation tomorrow at 09:00 at <span style="font-weight:800; color:var(--al-primary);">Northgate Services</span>. Manage: showup.uk/b/7Q2F</div>
+            </div>
+          </div>
+          <div style="margin-top:auto; padding-top:16px; border-top:1px solid var(--al-hairline); display:flex; gap:18px; font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-variant-numeric:tabular-nums; font-size:12px; font-weight:700; color:var(--al-on-surface-variant);">
+            <span>{{ remPersonChars }} chars</span>
+            <span>1 segment</span>
+            <span>GSM-7</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="flex:1 1 460px; min-width:420px; display:flex; flex-direction:column; gap:14px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--al-primary);">Virtual</span>
+          <span style="display:inline-flex; align-items:center; height:20px; padding:0 9px; border-radius:9999px; background:#fdd8cb; font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:#001e40;">New</span>
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column; gap:22px; border-radius:24px; background:var(--al-surface-container-lowest,#fff); box-shadow:var(--al-shadow-float); padding:28px 30px 26px;">
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">Template</span>
+            <div style="border-radius:12px; background:var(--al-surface-container-low, #f4f4f2); padding:16px 18px; font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-size:12.5px; line-height:1.85; color:var(--al-on-surface);">
+              <span style="color:#a8294a;">{{ tFirst }}</span>, reminder: your <span style="color:#a8294a;">{{ tService }}</span><span style="background:rgba(253,216,203,.75); border-radius:4px; padding:2px 3px;"> video call</span> is tomorrow at <span style="color:#a8294a;">{{ tTime }}</span><span style="background:rgba(253,216,203,.75); border-radius:4px; padding:2px 3px;">. Join: <span style="color:#a8294a;">{{ tMeet }}</span></span>. Manage: <span style="color:#a8294a;">{{ tManage }}</span>
+            </div>
+            <span style="font-size:12px; line-height:1.5; color:var(--al-on-surface-variant);">Two highlighted spans: “video call” names the format, and the Join clause replaces <span style="font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-size:11.5px;">at {{ tShop }}</span>.</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">Renders as</span>
+            <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-start;">
+              <span style="font-size:11px; font-weight:800; letter-spacing:.06em; color:var(--al-on-surface-variant); opacity:.7;">Northgate Services</span>
+              <div style="max-width:340px; border-radius:18px; border-top-left-radius:5px; background:var(--al-surface-container, #eeeeec); padding:13px 16px; font-size:14px; line-height:1.55; color:var(--al-on-surface);">Priya, reminder: your Pre-quote consultation <span style="font-weight:800; color:var(--al-primary);">video call</span> is tomorrow at 09:00. Join: <span style="font-weight:800; color:var(--al-primary); text-decoration:underline;">{{ meetUrl }}</span>. Manage: showup.uk/b/7Q2F</div>
+            </div>
+          </div>
+          <div style="margin-top:auto; padding-top:16px; border-top:1px solid var(--al-hairline); display:flex; gap:18px; font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-variant-numeric:tabular-nums; font-size:12px; font-weight:700; color:var(--al-on-surface-variant);">
+            <span>{{ remVirtualChars }} chars</span>
+            <span>{{ remVirtualSegments }} segment</span>
+            <span>GSM-7</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <div style="max-width:760px; border-radius:24px; background:var(--al-surface-container-lowest,#fff); box-shadow:var(--al-shadow-float); padding:28px 30px;">
+      <span style="display:block; font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55; margin-bottom:16px;">Rules</span>
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <span class="material-symbols-outlined" style="font-size:19px; color:var(--al-primary); margin-top:1px;">videocam</span>
+          <p style="margin:0; font-size:13.5px; line-height:1.55; color:var(--al-on-surface); text-wrap:pretty;"><strong>Say “video call”, never “virtual”, “online” or “Meet”.</strong> One phrase across SMS, email and the booking page — it tells the customer they don't need to travel, which is the whole job of this message.</p>
+        </div>
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <span class="material-symbols-outlined" style="font-size:19px; color:var(--al-primary); margin-top:1px;">bolt</span>
+          <p style="margin:0; font-size:13.5px; line-height:1.55; color:var(--al-on-surface); text-wrap:pretty;"><strong>Join link before manage link.</strong> Many phones truncate the notification after ~100 characters; the join URL has to survive that cut.</p>
+        </div>
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <span class="material-symbols-outlined" style="font-size:19px; color:var(--al-primary); margin-top:1px;">sync_problem</span>
+          <p style="margin:0; font-size:13.5px; line-height:1.55; color:var(--al-on-surface); text-wrap:pretty;"><strong>Re-read the Meet link at send time.</strong> It can be reissued after booking — the reminder uses the current link, not the one stored with the confirmation.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div id="1a" style="display:flex; flex-direction:column; gap:32px;">
+
+    <div style="max-width:760px; display:flex; flex-direction:column; gap:10px;">
+      <span style="display:flex; align-items:center; gap:10px; font-size:11px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">
+        <span style="display:inline-flex; align-items:center; height:20px; padding:0 8px; border-radius:9999px; background:var(--al-primary); color:#fff; letter-spacing:.14em; opacity:1;">1a</span>
+        Virtual message set · 1 of 4 · SMS, no page
+      </span>
+      <h1 style="margin:0; font-size:26px; font-weight:800; letter-spacing:-0.01em; color:var(--al-primary);">Confirmation SMS — virtual variant</h1>
+      <p style="margin:0; font-size:14.5px; line-height:1.55; color:var(--al-on-surface-variant); text-wrap:pretty;">One clause changes. The Meet link takes the place the shop name held — it <em>is</em> the where. Everything before and after is the existing in-person template, byte for byte, so the two variants stay one template with one swapped span.</p>
+    </div>
+
+    <div style="display:flex; flex-wrap:wrap; gap:24px; align-items:stretch;">
+
+      <div style="flex:1 1 460px; min-width:420px; display:flex; flex-direction:column; gap:14px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--al-primary);">In-person</span>
+          <span style="display:inline-flex; align-items:center; height:20px; padding:0 9px; border-radius:9999px; background:var(--al-surface-container, #eeeeec); font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:var(--al-on-surface-variant);">Unchanged</span>
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column; gap:22px; border-radius:24px; background:var(--al-surface-container-lowest,#fff); box-shadow:var(--al-shadow-float); padding:28px 30px 26px;">
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">Template</span>
+            <div style="border-radius:12px; background:var(--al-surface-container-low, #f4f4f2); padding:16px 18px; font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-size:12.5px; line-height:1.85; color:var(--al-on-surface);">
+              <span style="color:#a8294a;">{{ tFirst }}</span>, you're booked for <span style="color:#a8294a;">{{ tService }}</span> on <span style="color:#a8294a;">{{ tDate }}</span> at <span style="color:#a8294a;">{{ tTime }}</span> at <span style="color:#a8294a;">{{ tShop }}</span>. Manage: <span style="color:#a8294a;">{{ tManage }}</span>
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">Renders as</span>
+            <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-start;">
+              <span style="font-size:11px; font-weight:800; letter-spacing:.06em; color:var(--al-on-surface-variant); opacity:.7;">Northgate Services</span>
+              <div style="max-width:340px; border-radius:18px; border-top-left-radius:5px; background:var(--al-surface-container, #eeeeec); padding:13px 16px; font-size:14px; line-height:1.55; color:var(--al-on-surface);">Priya, you're booked for Pre-quote consultation on Thu 6 Aug at 09:00 at <span style="font-weight:800; color:var(--al-primary);">Northgate Services</span>. Manage: showup.uk/b/7Q2F</div>
+            </div>
+          </div>
+          <div style="margin-top:auto; padding-top:16px; border-top:1px solid var(--al-hairline); display:flex; gap:18px; font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-variant-numeric:tabular-nums; font-size:12px; font-weight:700; color:var(--al-on-surface-variant);">
+            <span>{{ personChars }} chars</span>
+            <span>1 segment</span>
+            <span>GSM-7</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="flex:1 1 460px; min-width:420px; display:flex; flex-direction:column; gap:14px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--al-primary);">Virtual</span>
+          <span style="display:inline-flex; align-items:center; height:20px; padding:0 9px; border-radius:9999px; background:#fdd8cb; font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:#001e40;">New</span>
+        </div>
+        <div style="flex:1; display:flex; flex-direction:column; gap:22px; border-radius:24px; background:var(--al-surface-container-lowest,#fff); box-shadow:var(--al-shadow-float); padding:28px 30px 26px;">
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">Template</span>
+            <div style="border-radius:12px; background:var(--al-surface-container-low, #f4f4f2); padding:16px 18px; font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-size:12.5px; line-height:1.85; color:var(--al-on-surface);">
+              <span style="color:#a8294a;">{{ tFirst }}</span>, you're booked for <span style="color:#a8294a;">{{ tService }}</span> on <span style="color:#a8294a;">{{ tDate }}</span> at <span style="color:#a8294a;">{{ tTime }}</span><span style="background:rgba(253,216,203,.75); border-radius:4px; padding:2px 3px;">. Video call: <span style="color:#a8294a;">{{ tMeet }}</span></span>. Manage: <span style="color:#a8294a;">{{ tManage }}</span>
+            </div>
+            <span style="font-size:12px; line-height:1.5; color:var(--al-on-surface-variant);">Highlighted span replaces <span style="font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-size:11.5px;">&#8201;at {{ tShop }}</span> — nothing else moves.</span>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <span style="font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55;">Renders as</span>
+            <div style="display:flex; flex-direction:column; gap:6px; align-items:flex-start;">
+              <span style="font-size:11px; font-weight:800; letter-spacing:.06em; color:var(--al-on-surface-variant); opacity:.7;">Northgate Services</span>
+              <div style="max-width:340px; border-radius:18px; border-top-left-radius:5px; background:var(--al-surface-container, #eeeeec); padding:13px 16px; font-size:14px; line-height:1.55; color:var(--al-on-surface);">Priya, you're booked for Pre-quote consultation on Thu 6 Aug at 09:00. Video call: <span style="font-weight:800; color:var(--al-primary); text-decoration:underline;">{{ meetUrl }}</span>. Manage: showup.uk/b/7Q2F</div>
+            </div>
+          </div>
+          <div style="margin-top:auto; padding-top:16px; border-top:1px solid var(--al-hairline); display:flex; gap:18px; font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-variant-numeric:tabular-nums; font-size:12px; font-weight:700; color:var(--al-on-surface-variant);">
+            <span>{{ virtualChars }} chars</span>
+            <span>{{ virtualSegments }} segment</span>
+            <span>GSM-7</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <sc-if value="{{ showFallback }}" hint-placeholder-val="{{ true }}">
+      <div style="max-width:520px; display:flex; flex-direction:column; gap:14px;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--al-primary);">Virtual · link not yet issued</span>
+          <span style="display:inline-flex; align-items:center; height:20px; padding:0 9px; border-radius:9999px; background:rgba(201,122,42,.14); font-size:10px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:#c97a2a;">Fallback</span>
+        </div>
+        <div style="border-radius:24px; background:var(--al-surface-container-lowest,#fff); box-shadow:var(--al-shadow-float); padding:28px 30px 26px; display:flex; flex-direction:column; gap:16px;">
+          <div style="border-radius:12px; background:var(--al-surface-container-low, #f4f4f2); padding:16px 18px; font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-size:12.5px; line-height:1.85; color:var(--al-on-surface);">
+            <span style="color:#a8294a;">{{ tFirst }}</span>, you're booked for <span style="color:#a8294a;">{{ tService }}</span> on <span style="color:#a8294a;">{{ tDate }}</span> at <span style="color:#a8294a;">{{ tTime }}</span><span style="background:rgba(253,216,203,.75); border-radius:4px; padding:2px 3px;">. Video call. Link: <span style="color:#a8294a;">{{ tManage }}</span></span>
+          </div>
+          <p style="margin:0; font-size:13px; line-height:1.6; color:var(--al-on-surface-variant); text-wrap:pretty;">If Calendar hasn't returned a Meet link by send time, point at the manage page instead of holding the message — the link appears there the moment it exists. The Manage clause is dropped so the URL is never repeated.</p>
+        </div>
+      </div>
+    </sc-if>
+
+    <div style="max-width:760px; border-radius:24px; background:var(--al-surface-container-lowest,#fff); box-shadow:var(--al-shadow-float); padding:28px 30px;">
+      <span style="display:block; font-size:10px; font-weight:800; letter-spacing:.2em; text-transform:uppercase; color:var(--al-on-surface-variant); opacity:.55; margin-bottom:16px;">Rules</span>
+      <div style="display:flex; flex-direction:column; gap:14px;">
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <span class="material-symbols-outlined" style="font-size:19px; color:var(--al-primary); margin-top:1px;">swap_horiz</span>
+          <p style="margin:0; font-size:13.5px; line-height:1.55; color:var(--al-on-surface); text-wrap:pretty;"><strong>Shop name never appears alongside the Meet link.</strong> For a virtual booking the shop isn't the place; the sender ID already carries the name.</p>
+        </div>
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <span class="material-symbols-outlined" style="font-size:19px; color:var(--al-primary); margin-top:1px;">link</span>
+          <p style="margin:0; font-size:13.5px; line-height:1.55; color:var(--al-on-surface); text-wrap:pretty;"><strong>Send the raw Meet URL, unshortened.</strong> A recognisable meet.google.com host is what makes the message trustworthy; a shortener reads as spam and can break click-to-join.</p>
+        </div>
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <span class="material-symbols-outlined" style="font-size:19px; color:var(--al-primary); margin-top:1px;">straighten</span>
+          <p style="margin:0; font-size:13.5px; line-height:1.55; color:var(--al-on-surface); text-wrap:pretty;"><strong>One segment, GSM-7 only.</strong> The link costs ~28 characters, so long service names are the risk — truncate <span style="font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-size:12px;">service</span> at 40 chars. No em dashes, curly quotes or emoji: each one forces UCS-2 and halves the segment to 70.</p>
+        </div>
+        <div style="display:flex; gap:12px; align-items:flex-start;">
+          <span class="material-symbols-outlined" style="font-size:19px; color:var(--al-primary); margin-top:1px;">schedule</span>
+          <p style="margin:0; font-size:13.5px; line-height:1.55; color:var(--al-on-surface); text-wrap:pretty;"><strong>Time is local to the customer's booking, not the shop.</strong> Virtual bookings cross time zones; render <span style="font-family:var(--al-font-mono,'JetBrains Mono',monospace); font-size:12px;">time</span> with the zone suffix when it differs from the shop's.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</section>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;meetUrl&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;meet.google.com/xzt-kqvb-nsa&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Sample data&quot;},&quot;showFallback&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Sections&quot;}}">
+class Component extends DCLogic {
+  renderVals() {
+    const T = { tFirst: "{{first_name}}", tService: "{{service}}", tDate: "{{date}}", tTime: "{{time}}", tShop: "{{shop_name}}", tManage: "{{manage_url}}", tMeet: "{{meet_url}}" };
+    const meetUrl = this.props.meetUrl ?? "meet.google.com/xzt-kqvb-nsa";
+    const person = "Priya, you're booked for Pre-quote consultation on Thu 6 Aug at 09:00 at Northgate Services. Manage: showup.uk/b/7Q2F";
+    const virtual = `Priya, you're booked for Pre-quote consultation on Thu 6 Aug at 09:00. Video call: ${meetUrl}. Manage: showup.uk/b/7Q2F`;
+    const remPerson = "Priya, reminder: Pre-quote consultation tomorrow at 09:00 at Northgate Services. Manage: showup.uk/b/7Q2F";
+    const remVirtual = `Priya, reminder: your Pre-quote consultation video call is tomorrow at 09:00. Join: ${meetUrl}. Manage: showup.uk/b/7Q2F`;
+    const recPerson = "Priya, a 14:00 Pre-quote consultation at Northgate Services just opened on Tue 4 Aug. Reply YES in the next 30 min to claim it.";
+    const recVirtual = "Priya, a 14:00 Pre-quote consultation video call just opened on Tue 4 Aug. Reply YES in the next 30 min to claim it. Join link follows.";
+    const seg = n => (n <= 160 ? 1 : Math.ceil(n / 153));
+    return {
+      ...T,
+      meetUrl,
+      personChars: person.length,
+      virtualChars: virtual.length,
+      virtualSegments: seg(virtual.length),
+      remPersonChars: remPerson.length,
+      remVirtualChars: remVirtual.length,
+      remVirtualSegments: seg(remVirtual.length),
+      recPersonChars: recPerson.length,
+      recVirtualChars: recVirtual.length,
+      recVirtualSegments: seg(recVirtual.length),
+      showFallback: this.props.showFallback ?? true
+    };
+  }
+}
+</script>
+</body>
+</html>

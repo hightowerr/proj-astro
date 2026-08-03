@@ -3,7 +3,7 @@ import { BookingForm } from "@/components/booking/booking-form";
 import { ServiceSelector } from "@/components/booking/service-selector";
 import { formatDateInTimeZone } from "@/lib/booking";
 import { getBookingSettingsForShop } from "@/lib/queries/appointments";
-import { getEventTypeById, getEventTypesForShop } from "@/lib/queries/event-types";
+import { getEventTypeById, getEventTypesForShop, hasActiveCalendarConnection } from "@/lib/queries/event-types";
 import { getShopBySlug } from "@/lib/queries/shops";
 import { isBookingBlocked } from "@/lib/subscription";
 
@@ -94,6 +94,10 @@ export default async function BookingPage({
       notFound();
     }
 
+    if (eventType.isVirtual && !(await hasActiveCalendarConnection(shop.id))) {
+      notFound();
+    }
+
     return (
       <div className="bg-al-surface min-h-screen">
         <BookingHeader
@@ -121,6 +125,7 @@ export default async function BookingPage({
   const eventTypes = await getEventTypesForShop(shop.id, {
     isActive: true,
     isHidden: false,
+    excludeVirtualIfNoCalendar: true,
   });
 
   if (eventTypes.length === 1) {

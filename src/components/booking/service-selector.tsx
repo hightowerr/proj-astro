@@ -9,6 +9,7 @@ type EventType = {
   description: string | null;
   durationMinutes: number;
   bufferMinutes: number | null;
+  isVirtual: boolean;
 };
 
 type ServiceSelectorProps = {
@@ -112,6 +113,21 @@ export function ServiceSelector({
                 {eventType.bufferMinutes != null && eventType.bufferMinutes > 0
                   ? ` \u00b7 ${eventType.bufferMinutes} min prep`
                   : ""}
+                {eventType.isVirtual && (
+                  <>
+                    {" \u00b7 "}
+                    <span className="inline-flex items-center gap-0.5 align-middle">
+                      <span
+                        className="material-symbols-outlined"
+                        style={{ fontSize: 14 }}
+                        aria-hidden="true"
+                      >
+                        videocam
+                      </span>
+                      Virtual
+                    </span>
+                  </>
+                )}
               </p>
               {eventType.description ? (
                 <p

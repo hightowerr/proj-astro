@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getBookingSettingsForShop } from "@/lib/queries/appointments";
 import { eventTypes } from "@/lib/schema";
+import { hasActiveCalendarConnection } from "@/lib/queries/event-types";
 import { requireShopAuth } from "@/lib/session";
 import { MAX_SERVICE_DURATION_MINUTES, MIN_SERVICE_DURATION_MINUTES } from "./constants";
 import type { ServiceEditorValues, ServiceField } from "./types";
@@ -24,6 +25,7 @@ const VALID_SERVICE_FIELDS = new Set<string>([
   "durationMinutes",
   "bufferMinutes",
   "depositAmountCents",
+  "isVirtual",
   "isHidden",
   "isActive",
 ]);
@@ -48,6 +50,7 @@ const serviceEditorSchema = z.object({
     .int()
     .positive("Deposit must be a positive amount")
     .nullable(),
+  isVirtual: z.boolean(),
   isHidden: z.boolean(),
   isActive: z.boolean(),
 });
@@ -105,6 +108,7 @@ function formDataToValues(formData: FormData): ServiceEditorValues {
       parsedDeposit === null || Number.isNaN(parsedDeposit)
         ? null
         : Math.round(parsedDeposit * 100),
+    isVirtual: getFormString(formData, "isVirtual") === "on",
     isHidden: getFormString(formData, "isHidden") === "on",
     isActive: getFormString(formData, "isActive") !== "off",
   };
@@ -128,6 +132,13 @@ async function runCreateEventType(
     return valuesError;
   }
 
+  if (values.isVirtual && !(await hasActiveCalendarConnection(shop.id))) {
+    return {
+      ok: false,
+      fieldErrors: { isVirtual: "Connect Google Calendar to offer virtual services" },
+    };
+  }
+
   const [lastEventType] = await db
     .select({ sortOrder: eventTypes.sortOrder })
     .from(eventTypes)
@@ -144,6 +155,7 @@ async function runCreateEventType(
       durationMinutes: values.durationMinutes,
       bufferMinutes: values.bufferMinutes,
       depositAmountCents: values.depositAmountCents,
+      isVirtual: values.isVirtual,
       isHidden: values.isHidden,
       isActive: values.isActive,
       isDefault: false,
@@ -216,6 +228,13 @@ export async function updateEventType(
     };
   }
 
+  if (values.isVirtual && !(await hasActiveCalendarConnection(shop.id))) {
+    return {
+      ok: false,
+      fieldErrors: { isVirtual: "Connect Google Calendar to offer virtual services" },
+    };
+  }
+
   await db
     .update(eventTypes)
     .set({
@@ -224,6 +243,7 @@ export async function updateEventType(
       durationMinutes: values.durationMinutes,
       bufferMinutes: values.bufferMinutes,
       depositAmountCents: values.depositAmountCents,
+      isVirtual: values.isVirtual,
       isHidden: values.isHidden,
       isActive: values.isActive,
       updatedAt: new Date(),

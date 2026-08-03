@@ -145,12 +145,12 @@ describe("dismissConflictAction", () => {
     expect(mockRevalidatePath).toHaveBeenCalledWith("/app/conflicts");
   });
 
-  it("returns error when shop not found", async () => {
-    mockGetShopByOwnerId.mockResolvedValue(null);
+  it("returns error when auth fails", async () => {
+    mockRequireShopAuth.mockRejectedValue(new Error("Unauthorized"));
 
     const result = await dismissConflictAction("alert-1");
 
-    expect(result).toEqual({ success: false, error: "Shop not found" });
+    expect(result).toEqual({ success: false, error: "Failed to dismiss conflict" });
   });
 
   it("returns error when alert not found", async () => {
@@ -221,12 +221,12 @@ describe("cancelAppointmentFromConflict", () => {
     expect(mockTransaction).toHaveBeenCalled();
   });
 
-  it("returns error when shop not found", async () => {
-    mockGetShopByOwnerId.mockResolvedValue(null);
+  it("returns error when auth fails", async () => {
+    mockRequireShopAuth.mockRejectedValue(new Error("Unauthorized"));
 
     const result = await cancelAppointmentFromConflict("appt-1");
 
-    expect(result).toEqual({ success: false, error: "Shop not found" });
+    expect(result).toEqual({ success: false, error: "Failed to cancel appointment" });
   });
 
   it("returns error when appointment not found", async () => {

@@ -50,6 +50,8 @@ export async function POST(req: Request) {
           shopName: appointment.shopName,
           shopTimezone: appointment.shopTimezone,
           reminderInterval: appointment.reminderInterval,
+          isVirtual: appointment.isVirtual,
+          meetLink: appointment.meetLink,
         });
 
         if (result === "sent") {

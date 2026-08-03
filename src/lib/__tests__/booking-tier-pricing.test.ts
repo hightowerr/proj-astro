@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { requirePostgresUrl } from "@/test/db-test-guard";
 
-const createCalendarEventMock = vi.fn(async () => `evt-${randomUUID()}`);
+const createCalendarEventMock = vi.fn(async () => ({ eventId: `evt-${randomUUID()}` }));
 const invalidateCalendarCacheMock = vi.fn(async () => {});
 
 vi.mock("@/lib/google-calendar", async (importOriginal) => {
@@ -62,7 +62,7 @@ beforeEach(async () => {
   }
 
   createCalendarEventMock.mockClear();
-  createCalendarEventMock.mockImplementation(async () => `evt-${randomUUID()}`);
+  createCalendarEventMock.mockImplementation(async () => ({ eventId: `evt-${randomUUID()}` }));
   invalidateCalendarCacheMock.mockClear();
 
   userId = randomUUID();

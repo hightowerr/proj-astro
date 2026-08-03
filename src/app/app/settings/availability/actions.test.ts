@@ -63,7 +63,7 @@ describe("updateAvailabilitySettings", () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    mockRequireShopAuth.mockResolvedValue({ session: { user: { id: "user-1" } }, shop: { id: "shop-1" }, isPastDue: false });
+    mockRequireShopAuth.mockResolvedValue({ session: { user: { id: "user-1" } }, shop: { id: "shop-1", slug: "demo-shop" }, isPastDue: false });
     mockGetShopByOwnerId.mockResolvedValue({ id: "shop-1", slug: "demo-shop" });
 
     mockOnConflictDoUpdate.mockResolvedValue(undefined);
@@ -157,7 +157,7 @@ describe("updateAvailabilitySettings", () => {
   });
 
   it("throws unauthorized when shop is not owned by session user", async () => {
-    mockGetShopByOwnerId.mockResolvedValue({ id: "shop-2", slug: "other-shop" });
+    mockRequireShopAuth.mockResolvedValue({ session: { user: { id: "user-1" } }, shop: { id: "shop-2", slug: "other-shop" }, isPastDue: false });
 
     await expect(
       updateAvailabilitySettings("shop-1", createFormData(5))

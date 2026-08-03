@@ -148,6 +148,7 @@ export async function POST(req: Request) {
     let effectiveDurationMinutes = bookingSettings.slotMinutes;
     let eventTypeDepositCents: number | null = null;
     let eventTypeBufferMinutes: number | null = null;
+    let eventTypeIsVirtual = false;
 
     if (parsed.data.eventTypeId) {
       const eventType = await getEventTypeById(parsed.data.eventTypeId);
@@ -157,6 +158,7 @@ export async function POST(req: Request) {
       effectiveDurationMinutes = eventType.durationMinutes;
       eventTypeDepositCents = eventType.depositAmountCents;
       eventTypeBufferMinutes = eventType.bufferMinutes;
+      eventTypeIsVirtual = eventType.isVirtual;
     }
 
     const endsAt = computeEndsAt({
@@ -184,6 +186,7 @@ export async function POST(req: Request) {
       customer: customerData,
       bookingBaseUrl,
       eventTypeId: parsed.data.eventTypeId ?? null,
+      eventTypeIsVirtual,
       eventTypeDepositCents,
       eventTypeBufferMinutes,
     });

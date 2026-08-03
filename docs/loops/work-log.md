@@ -4,6 +4,18 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-08-02] verify+drift+retro | virtual-services ALL waves
+
+- **Picked up**: Phases 3-5 for virtual-services (verify wave 2, drift audit all specs, retro).
+- **Result**: Loop COMPLETE.
+  - Verify (wave 1): ALL PASS. 2 Playwright BLOCKED (no auth session).
+  - Verify (wave 2): DEF-1/DEF-2 found — reminder cron jobs didn't pass `isVirtual`/`meetLink`/`serviceName` to message functions (optional params masked missing wiring). Fixed: added `INNER JOIN eventTypes` to both query functions, made fields required on candidate types, passed through in both routes. Test fixtures updated with `eventTypeId`. Re-verified: ALL PASS. 73 files, 636 tests, all green.
+  - Drift: 12 divergences — 7 EVOLUTION, 5 SHORTCUT. Ratio 42% (below 50% threshold). Shortcuts: S1 service name truncation at 40 chars (spec 06), S2 null meetLink renders "Join: ." in reminder SMS (spec 07), S3-S5 manage page state polish (spec 09: WHERE text invariance, "Book again" always visible, subtitle text). 7 auditor-flagged items reclassified (3 pre-existing gaps on manage page, 3 pre-existing gaps on email template, 1 infeasible spec requirement).
+  - Retro: 0 new patterns. 1 friction logged (optional-params-mask-missing-wiring). Architecture context updated: Virtual Booking flow, Calendar disconnection note, invariants 25-26. Progress tracker, current-issues (consultant use case → resolved), roadmap (Google Meet → shipped) updated. Loop COMPLETE.
+- **Unresolved**: none. Loop COMPLETE.
+
+---
+
 ## [2026-07-23] verify+drift+retro | polar-subscription ALL waves
 
 - **Picked up**: Phases 3-5 for polar-subscription waves 4-5, then final drift audit and retro for all waves.
@@ -778,3 +790,13 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   - **Progress tracker**: updated — homepage redesign marked COMPLETE.
   - **Loop contract**: Phase set to COMPLETE.
 - **Unresolved**: none. 2 non-blocking flags remain (Tailwind v4 bridge aliases, unused teal keyframe). Both are future cleanup items.
+
+---
+
+## [2026-07-31] implement | virtual-services waves 1+2
+
+- **Picked up**: Phase 2 IMPLEMENT for virtual-services feature. 10 specs across 2 waves.
+- **Result**: Both waves implemented. 24 files changed, 887 insertions, 278 deletions. `pnpm check` clean after each slice.
+  - Wave 1 (sequential chain + parallel UI): 01 schema migration (isVirtual + meetLink, migration 0044), 02 calendar conferenceData + attendee + return type change, 03 transactional booking for virtual (throws on calendar failure, stores meetLink), 04 service settings UI (toggle + banner + wiring), 05 booking page guard (OAuth filter + Virtual chip).
+  - Wave 2 (all parallel): 06 confirmation SMS virtual variant + fallback, 07 reminder SMS with video call copy, 08 reminder email with Join call CTA, 09 manage page Join call (4 states: early/open/pending/past), 10 slot recovery virtual copy + calendar guard + 30min expiry.
+- **Unresolved**: Phase 3 VERIFY must run in a separate fresh session.

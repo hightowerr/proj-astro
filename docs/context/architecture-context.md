@@ -105,7 +105,7 @@ A multi-tenant appointment booking and no-show risk management system for servic
 | Appointments | `appointments` table | Server Components + API | Yes (DB mutations via API) |
 | Customers | `customers` + `customerScores` + `customerNoShowStats` tables | Dashboard Server Components | Yes (scores recomputed by cron) |
 | Policies | `shopPolicies` + `policyVersions` tables | Applied at booking time | Yes (owner edits via settings UI) |
-| Event types | `eventTypes` table | Booking page + settings | Yes (owner CRUD via dashboard). `durationMinutes` is decoupled from `slotMinutes` — arbitrary values 5–480, not grid multiples. DB CHECK constraint enforces upper bound. |
+| Event types | `eventTypes` table | Booking page + settings | Yes (owner CRUD via dashboard). `durationMinutes` is decoupled from `slotMinutes` — arbitrary values 5–480, not grid multiples. DB CHECK constraint enforces upper bound. `isVirtual` boolean toggles Google Meet delivery mode. |
 | Shop config | `shops` + `bookingSettings` + `shopHours` tables | Booking page availability | Yes (owner settings) |
 | Message templates | `messageTemplates` table | Rendered at send time | Yes (DB-managed templates) |
 | Landing page | Hardcoded JSX in `src/app/page.tsx` | Static RSC | No — intentionally locked to code |
@@ -245,6 +245,20 @@ none ──→ pending (request sent) ──→ confirmed (customer responds)
 5. `charge.dispute.updated` → `console.warn` with status changes
 6. `charge.dispute.closed` → if won, revert to `financialOutcome: "settled"`; if lost, remains `"disputed"`
 
+### Virtual Booking
+
+1. Merchant creates a service with `isVirtual = true` (requires active Calendar OAuth)
+2. Customer selects virtual service on booking page (shown with "Virtual" indicator)
+3. Booking flow calls `createCalendarEvent()` with `conferenceData` — this is TRANSACTIONAL for virtual (booking fails if calendar call fails; physical keeps fire-and-forget)
+4. Calendar API returns Meet link in `conferenceData.entryPoints[0].uri`
+5. Meet link stored on appointment row as `meetLink`
+6. End-customer added as calendar event attendee → Google sends invite with Meet link
+7. Confirmation SMS includes Meet link (replacing location)
+8. Manage page shows "Join call" link (always visible)
+9. Reminders (SMS + email) include Meet link
+
+**Calendar disconnection:** When Calendar OAuth disconnects, virtual services are hidden from the booking page, the settings toggle is disabled, and slot recovery skips virtual openings. Existing virtual appointments are unaffected (Meet links are denormalized on the appointment row).
+
 ## 8. Authorization Model
 
 | Operation | Who | Enforcement | Location |
@@ -313,6 +327,8 @@ none ──→ pending (request sent) ──→ confirmed (customer responds)
 22. **Booking page fails closed on canceled subscription** — `book/[slug]/page.tsx` shows "temporarily unavailable" when `subscriptionStatus === 'canceled'`. No mention of billing to end-customers. `src/app/book/[slug]/page.tsx`.
 23. **Billing emails sent after DB commit** — `sendBillingEmail()` runs outside the DB transaction (same pattern as invariant 19). Dedup via `messageDedup` table. `src/lib/auth.ts`.
 24. **Paywall reconciliation checks Polar API before rendering** — if `shop.polarCustomerId` exists, the paywall page verifies with Polar that the merchant is actually canceled. If Polar says active, heals DB and redirects. API failure falls through to paywall. `src/app/app/billing/subscribe/page.tsx`.
+25. **Virtual bookings require Calendar OAuth at three entry points** — service settings toggle, booking page query, and slot recovery offer loop all check for active calendar connection before allowing virtual service creation/display/offering. `src/lib/google-calendar.ts`, `src/lib/queries/event-types.ts`, `src/lib/slot-recovery.ts`.
+26. **Calendar call is transactional for virtual, best-effort for physical** — when `isVirtual = true`, calendar event creation failure rolls back the booking. `src/lib/queries/appointments.ts`.
 
 ## 11. Codebase Quality Assessment
 

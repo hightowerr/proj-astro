@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<template id="__bundler_thumbnail" data-bg-color="#0f172a">
+  <svg viewBox="0 0 1200 800" xmlns="http://www.w3.org/2000/svg">
+    <rect width="1200" height="800" fill="#0f172a"/>
+    <rect x="480" y="180" width="240" height="440" rx="48" fill="#1f2937"/>
+    <rect x="496" y="196" width="208" height="408" rx="34" fill="#f9fafb"/>
+    <circle cx="540" cy="250" r="14" fill="none" stroke="#0f766e" stroke-width="6"/>
+    <rect x="520" y="300" width="150" height="70" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="3"/>
+    <rect x="520" y="400" width="160" height="120" rx="14" fill="#ffffff" stroke="#e5e7eb" stroke-width="3"/>
+    <rect x="520" y="548" width="160" height="30" rx="15" fill="#ccfbf1"/>
+  </svg>
+</template>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  a, a:hover { color: inherit; }
+</style>
+</helmet>
+<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;gap:64px;flex-wrap:wrap;background:#0f172a;font-family:Manrope,system-ui,sans-serif;padding:64px 24px;">
+
+  <!-- Copy column (mirrors the carousel text side, for context) -->
+  <div style="max-width:360px;color:#fff;">
+    <p style="margin:0 0 12px;font-size:12px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#2dd4bf;">Slot Recovery</p>
+    <h3 style="margin:0 0 16px;font-size:30px;line-height:1.15;font-weight:800;color:#fff;">Fill cancelled slots in minutes</h3>
+    <p style="margin:0 0 24px;font-size:16px;line-height:1.6;color:#94a3b8;">Cancelled bookings trigger automatic SMS offers to fill the gap — top-tier clients get first dibs.</p>
+    <ul style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;">
+      <li style="display:flex;align-items:flex-start;gap:12px;font-size:15px;color:#94a3b8;">
+        <span style="color:#2dd4bf;flex-shrink:0;margin-top:2px;">✓</span><span>SMS offers sent automatically on cancellation</span>
+      </li>
+      <li style="display:flex;align-items:flex-start;gap:12px;font-size:15px;color:#94a3b8;">
+        <span style="color:#2dd4bf;flex-shrink:0;margin-top:2px;">✓</span><span>Top-tier clients offered first, then neutral, then risk</span>
+      </li>
+      <li style="display:flex;align-items:flex-start;gap:12px;font-size:15px;color:#94a3b8;">
+        <span style="color:#2dd4bf;flex-shrink:0;margin-top:2px;">✓</span><span>Cooldowns prevent re-offering to the same client</span>
+      </li>
+    </ul>
+  </div>
+
+  <!-- Phone -->
+  <div style="position:relative;">
+    <div style="position:relative;margin:0 auto;height:560px;width:280px;overflow:hidden;border-radius:2.5rem;border:8px solid #1f2937;background:#111827;box-shadow:0 22px 55px rgba(0,0,0,0.5);">
+      <div style="position:absolute;top:0;left:50%;z-index:10;height:25px;width:120px;transform:translateX(-50%);border-bottom-left-radius:12px;border-bottom-right-radius:12px;background:#111827;"></div>
+      <div style="height:100%;width:100%;overflow:hidden;border-radius:2rem;background:#fff;">
+
+        <!-- SlotRecoveryScreen -->
+        <div style="display:flex;height:100%;flex-direction:column;background:#f9fafb;padding:16px;color:#111827;">
+
+          <!-- Header -->
+          <div style="margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;">
+            <div style="display:flex;align-items:center;gap:8px;color:#0f766e;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path>
+                <path d="M21 3v5h-5"></path>
+                <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path>
+                <path d="M8 16H3v5"></path>
+              </svg>
+              <span style="font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;">Slot recovery</span>
+            </div>
+            <span style="border-radius:9999px;background:#ccfbf1;padding:2px 8px;font-size:10px;font-weight:500;color:#0f766e;">Active</span>
+          </div>
+
+          <!-- SMS bubble -->
+          <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
+            <p style="margin:0;font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#6b7280;">Outgoing SMS</p>
+            <div style="max-width:88%;align-self:flex-start;border-radius:16px;border-top-left-radius:4px;background:#fff;border:1px solid #e5e7eb;padding:10px 12px;font-size:12px;line-height:1.55;color:#374151;">
+              Hi Sarah, a slot just opened tomorrow at 2pm for a Cut &amp; Finish. Reply <span style="font-weight:600;color:#0f766e;">YES</span> to book. Reply <span style="font-weight:600;">STOP</span> to opt out.
+            </div>
+          </div>
+
+          <!-- Offer status panel -->
+          <div style="border-radius:12px;border:1px solid #e5e7eb;background:#fff;padding:12px;">
+            <p style="margin:0 0 8px;font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#6b7280;">Offer status</p>
+            <div style="display:flex;flex-direction:column;gap:8px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;">
+                <span style="color:#6b7280;">Offered to</span>
+                <span style="font-weight:600;color:#374151;">1 of 3 eligible</span>
+              </div>
+              <div style="height:1px;background:#f3f4f6;"></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;">
+                <span style="color:#6b7280;">Status</span>
+                <span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;color:#c97a2a;">
+                  <span style="height:6px;width:6px;border-radius:9999px;background:#c97a2a;"></span>Awaiting reply
+                </span>
+              </div>
+              <div style="height:1px;background:#f3f4f6;"></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;">
+                <span style="color:#6b7280;">Expires</span>
+                <span style="font-weight:600;color:#374151;">30 min</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Eligibility queue -->
+          <div style="margin-top:12px;border-radius:12px;border:1px solid #e5e7eb;background:#fff;padding:12px;">
+            <p style="margin:0 0 8px;font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:#6b7280;">Offer queue</p>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;border-radius:8px;background:#f0fdfa;padding:6px 10px;">
+                <span style="font-size:11px;font-weight:600;color:#0f766e;">Sarah M.</span>
+                <span style="font-size:10px;font-weight:500;color:#0f766e;">Top · offered</span>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;border-radius:8px;background:#f9fafb;border:1px solid #e5e7eb;padding:6px 10px;">
+                <span style="font-size:11px;font-weight:500;color:#6b7280;">Nadia R.</span>
+                <span style="font-size:10px;color:#9ca3af;">Neutral · next</span>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;border-radius:8px;background:#f9fafb;border:1px solid #e5e7eb;padding:6px 10px;">
+                <span style="font-size:11px;font-weight:500;color:#6b7280;">Daniel P.</span>
+                <span style="font-size:10px;color:#9ca3af;">Risk · queued</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom badge -->
+          <div style="margin-top:auto;padding-top:12px;">
+            <div style="border-radius:9999px;background:#ccfbf1;padding:6px 12px;text-align:center;font-size:12px;font-weight:500;color:#0f766e;">
+              Top-tier clients get priority
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+</x-dc>
+</body>
+</html>

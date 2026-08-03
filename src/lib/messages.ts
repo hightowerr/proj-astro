@@ -9,6 +9,7 @@ import {
   messageTemplates,
   messageChannelEnum,
 } from "@/lib/schema";
+import { escapeHtml } from "@/lib/html";
 import { sendTwilioSms } from "@/lib/twilio";
 
 const BOOKING_TEMPLATE_KEY = "booking_confirmation";
@@ -241,23 +242,32 @@ export const sendBookingConfirmationSMS = async (appointmentId: string) => {
 
   if (!appointment) return;
 
-  const [customer, prefs, payment, shop, settings] = await Promise.all([
-    db.query.customers.findFirst({
-      where: (table, { eq }) => eq(table.id, appointment.customerId),
-    }),
-    db.query.customerContactPrefs.findFirst({
-      where: (table, { eq }) => eq(table.customerId, appointment.customerId),
-    }),
-    db.query.payments.findFirst({
-      where: (table, { eq }) => eq(table.appointmentId, appointment.id),
-    }),
-    db.query.shops.findFirst({
-      where: (table, { eq }) => eq(table.id, appointment.shopId),
-    }),
-    db.query.bookingSettings.findFirst({
-      where: (table, { eq }) => eq(table.shopId, appointment.shopId),
-    }),
-  ]);
+  const [customer, prefs, payment, shop, settings, eventType] =
+    await Promise.all([
+      db.query.customers.findFirst({
+        where: (table, { eq }) => eq(table.id, appointment.customerId),
+      }),
+      db.query.customerContactPrefs.findFirst({
+        where: (table, { eq }) =>
+          eq(table.customerId, appointment.customerId),
+      }),
+      db.query.payments.findFirst({
+        where: (table, { eq }) => eq(table.appointmentId, appointment.id),
+      }),
+      db.query.shops.findFirst({
+        where: (table, { eq }) => eq(table.id, appointment.shopId),
+      }),
+      db.query.bookingSettings.findFirst({
+        where: (table, { eq }) => eq(table.shopId, appointment.shopId),
+      }),
+      appointment.eventTypeId
+        ? db.query.eventTypes.findFirst({
+            where: (table, { eq }) =>
+              eq(table.id, appointment.eventTypeId!),
+            columns: { isVirtual: true, name: true },
+          })
+        : undefined,
+    ]);
 
   if (!customer) return;
 
@@ -272,11 +282,6 @@ export const sendBookingConfirmationSMS = async (appointmentId: string) => {
     return;
   }
 
-  const template = await ensureBookingTemplate();
-  if (!template) {
-    throw new Error("Failed to load or create message template");
-  }
-
   const timezone = settings?.timezone ?? "UTC";
   const dateFormatter = new Intl.DateTimeFormat("en-US", {
     timeZone: timezone,
@@ -287,19 +292,72 @@ export const sendBookingConfirmationSMS = async (appointmentId: string) => {
     timeStyle: "short",
   });
 
-  const paidLine = payment
-    ? `Paid ${formatCurrency(payment.amountCents, payment.currency)}. `
-    : "";
-  const renderedBody = renderTemplate(template.bodyTemplate, {
-    shop_name: shop?.name ?? "your shop",
-    date: dateFormatter.format(appointment.startsAt),
-    time: timeFormatter.format(appointment.startsAt),
-    timezone,
-    paid_line: paidLine,
-    manage_link: appointment.bookingUrl
-      ? `Manage: ${appointment.bookingUrl} `
-      : "",
-  }, { collapseWhitespace: true, missingValue: "" });
+  const isVirtual = eventType?.isVirtual ?? false;
+
+  let renderedBody: string;
+  let templateId: string | null;
+  let templateKey: string;
+  let templateVersion: number;
+
+  if (isVirtual) {
+    const manageUrl = appointment.bookingUrl ?? "";
+    const manageLink = manageUrl ? `Manage: ${manageUrl} ` : "";
+    const serviceName = eventType?.name ?? "your appointment";
+
+    renderedBody = appointment.meetLink
+      ? renderTemplate(
+          "Booked: {{service_name}} on {{date}} at {{time}}. Video call: {{meet_link}} Reply STOP to opt out.",
+          {
+            service_name: serviceName,
+            date: dateFormatter.format(appointment.startsAt),
+            time: timeFormatter.format(appointment.startsAt),
+            meet_link: appointment.meetLink,
+          },
+          { collapseWhitespace: true, missingValue: "" }
+        )
+      : renderTemplate(
+          "Booked: {{service_name}} on {{date}} at {{time}}. Video call. {{manage_link}}Reply STOP to opt out.",
+          {
+            service_name: serviceName,
+            date: dateFormatter.format(appointment.startsAt),
+            time: timeFormatter.format(appointment.startsAt),
+            manage_link: manageLink,
+          },
+          { collapseWhitespace: true, missingValue: "" }
+        );
+
+    templateId = null;
+    templateKey = BOOKING_TEMPLATE_KEY;
+    templateVersion = DEFAULT_TEMPLATE_VERSION;
+  } else {
+    const template = await ensureBookingTemplate();
+    if (!template) {
+      throw new Error("Failed to load or create message template");
+    }
+
+    const paidLine = payment
+      ? `Paid ${formatCurrency(payment.amountCents, payment.currency)}. `
+      : "";
+    renderedBody = renderTemplate(
+      template.bodyTemplate,
+      {
+        shop_name: shop?.name ?? "your shop",
+        date: dateFormatter.format(appointment.startsAt),
+        time: timeFormatter.format(appointment.startsAt),
+        timezone,
+        paid_line: paidLine,
+        manage_link: appointment.bookingUrl
+          ? `Manage: ${appointment.bookingUrl} `
+          : "",
+      },
+      { collapseWhitespace: true, missingValue: "" }
+    );
+
+    templateId = template.id;
+    templateKey = template.key;
+    templateVersion = template.version;
+  }
+
   const bodyHash = hashBody(renderedBody);
 
   const baseLog = {
@@ -311,9 +369,9 @@ export const sendBookingConfirmationSMS = async (appointmentId: string) => {
     toPhone: customer.phone,
     provider: "twilio",
     bodyHash,
-    templateId: template.id,
-    templateKey: template.key,
-    templateVersion: template.version,
+    templateId,
+    templateKey,
+    templateVersion,
     renderedBody,
     retryCount: 0,
   };
@@ -381,6 +439,8 @@ export const sendAppointmentReminderEmail = async (params: {
   shopName: string;
   shopTimezone: string;
   reminderInterval: string;
+  isVirtual?: boolean;
+  meetLink?: string | null;
 }): Promise<EmailReminderSendResult> => {
   const {
     appointmentId,
@@ -394,6 +454,8 @@ export const sendAppointmentReminderEmail = async (params: {
     shopName,
     shopTimezone,
     reminderInterval,
+    isVirtual,
+    meetLink,
   } = params;
 
   const purpose = `appointment_reminder_${reminderInterval}` as MessagePurpose;
@@ -409,16 +471,6 @@ export const sendAppointmentReminderEmail = async (params: {
     return "already_sent";
   }
 
-  const template = await getOrCreateTemplate(
-    REMINDER_TEMPLATE_KEY,
-    "email",
-    1,
-    {
-      subjectTemplate: DEFAULT_EMAIL_REMINDER_SUBJECT_TEMPLATE,
-      bodyTemplate: DEFAULT_EMAIL_REMINDER_BODY_TEMPLATE,
-    }
-  );
-
   const appointmentDate = new Intl.DateTimeFormat("en-US", {
     timeZone: shopTimezone,
     dateStyle: "full",
@@ -432,22 +484,69 @@ export const sendAppointmentReminderEmail = async (params: {
     timeStyle: "short",
   }).format(endsAt);
 
-  const templateData = {
-    customerName,
-    shopName,
-    appointmentDate,
-    appointmentTime: `${startTime} - ${endTime}`,
-    bookingUrl: bookingUrl ?? "",
-  };
+  let subject: string;
+  let renderedBody: string;
+  let templateId: string | null;
+  let templateKey: string;
+  let templateVersion: number;
 
-  const subject = renderTemplate(
-    template.subjectTemplate ?? DEFAULT_EMAIL_REMINDER_SUBJECT_TEMPLATE,
-    templateData,
-    { missingValue: "" }
-  );
-  const renderedBody = renderTemplate(template.bodyTemplate, templateData, {
-    missingValue: "",
-  });
+  if (isVirtual) {
+    subject = `Reminder: your video call tomorrow with ${escapeHtml(shopName)}`;
+
+    const safeMeetLink = meetLink ? escapeHtml(meetLink) : "";
+    const meetLinkHtml = safeMeetLink
+      ? `<p><a href="${safeMeetLink}">Join call</a></p>\n<p style="font-size:12px;color:#666;">${safeMeetLink}</p>`
+      : "";
+    const safeBookingUrl = escapeHtml(bookingUrl ?? "");
+
+    renderedBody = `<!DOCTYPE html>
+<html lang="en">
+  <body>
+    <p>Hi ${escapeHtml(customerName)},</p>
+    <p>Your video call is tomorrow. Nothing to travel to — join from wherever you are. The link below opens the call and works on phone or laptop.</p>
+    <p>Date: ${escapeHtml(appointmentDate)}</p>
+    <p>Time: ${escapeHtml(startTime)} - ${escapeHtml(endTime)}</p>
+    <p>Where: Video call · Google Meet</p>
+    ${meetLinkHtml}
+    <p><a href="${safeBookingUrl}">Move or cancel this booking</a></p>
+  </body>
+</html>`.trim();
+
+    templateId = null;
+    templateKey = REMINDER_TEMPLATE_KEY;
+    templateVersion = 1;
+  } else {
+    const template = await getOrCreateTemplate(
+      REMINDER_TEMPLATE_KEY,
+      "email",
+      1,
+      {
+        subjectTemplate: DEFAULT_EMAIL_REMINDER_SUBJECT_TEMPLATE,
+        bodyTemplate: DEFAULT_EMAIL_REMINDER_BODY_TEMPLATE,
+      }
+    );
+
+    const templateData = {
+      customerName,
+      shopName,
+      appointmentDate,
+      appointmentTime: `${startTime} - ${endTime}`,
+      bookingUrl: bookingUrl ?? "",
+    };
+
+    subject = renderTemplate(
+      template.subjectTemplate ?? DEFAULT_EMAIL_REMINDER_SUBJECT_TEMPLATE,
+      templateData,
+      { missingValue: "" }
+    );
+    renderedBody = renderTemplate(template.bodyTemplate, templateData, {
+      missingValue: "",
+    });
+
+    templateId = template.id;
+    templateKey = template.key;
+    templateVersion = template.version;
+  }
 
   const emailResult = await sendEmail({
     to: customerEmail,
@@ -465,9 +564,9 @@ export const sendAppointmentReminderEmail = async (params: {
       recipient: customerEmail,
       provider: "resend",
       status: "failed",
-      templateId: template.id,
-      templateKey: template.key,
-      templateVersion: template.version,
+      templateId,
+      templateKey,
+      templateVersion,
       renderedBody,
       retryCount: 1,
       errorMessage: emailResult.error ?? "Email send failed",
@@ -484,9 +583,9 @@ export const sendAppointmentReminderEmail = async (params: {
     recipient: customerEmail,
     provider: "resend",
     status: "sent",
-    templateId: template.id,
-    templateKey: template.key,
-    templateVersion: template.version,
+    templateId,
+    templateKey,
+    templateVersion,
     renderedBody,
     externalMessageId: emailResult.messageId ?? null,
     sentAt: new Date(),
@@ -506,6 +605,9 @@ export const sendAppointmentReminderSMS = async (params: {
   shopName: string;
   shopTimezone: string;
   reminderInterval: string;
+  isVirtual?: boolean;
+  meetLink?: string | null;
+  serviceName?: string;
 }): Promise<ReminderSendResult> => {
   const {
     appointmentId,
@@ -518,6 +620,9 @@ export const sendAppointmentReminderSMS = async (params: {
     shopName,
     shopTimezone,
     reminderInterval,
+    isVirtual,
+    meetLink,
+    serviceName,
   } = params;
 
   const alreadySent = await checkReminderAlreadySent(
@@ -535,23 +640,66 @@ export const sendAppointmentReminderSMS = async (params: {
     where: (table, { eq }) => eq(table.customerId, customerId),
   });
 
-  const template = await ensureReminderTemplate();
-  if (!template) {
-    throw new Error("Failed to load or create reminder template");
-  }
-
   const timeFormatter = new Intl.DateTimeFormat("en-US", {
     timeZone: shopTimezone,
     dateStyle: "short",
     timeStyle: "short",
   });
 
-  const renderedBody = renderTemplate(template.bodyTemplate, {
-    customer_name: customerName,
-    shop_name: shopName,
-    time: timeFormatter.format(startsAt),
-    manage_link: bookingUrl ? `Manage: ${bookingUrl} ` : "",
-  }, { collapseWhitespace: true, missingValue: "" });
+  let renderedBody: string;
+  let templateId: string | null;
+  let templateKey: string;
+  let templateVersion: number;
+
+  if (isVirtual) {
+    const manageLink = bookingUrl ? `Manage: ${bookingUrl} ` : "";
+    const service = serviceName ?? "your appointment";
+
+    renderedBody = meetLink
+      ? renderTemplate(
+          "Reminder: {{service_name}} video call tomorrow at {{time}}. Join: {{meet_link}} Reply STOP to opt out.",
+          {
+            service_name: service,
+            time: timeFormatter.format(startsAt),
+            meet_link: meetLink,
+          },
+          { collapseWhitespace: true, missingValue: "" }
+        )
+      : renderTemplate(
+          "Reminder: your {{service_name}} video call is tomorrow at {{time}}. {{manage_link}}Reply STOP to opt out.",
+          {
+            service_name: service,
+            time: timeFormatter.format(startsAt),
+            manage_link: manageLink,
+          },
+          { collapseWhitespace: true, missingValue: "" }
+        );
+
+    templateId = null;
+    templateKey = REMINDER_TEMPLATE_KEY;
+    templateVersion = DEFAULT_REMINDER_TEMPLATE_VERSION;
+  } else {
+    const template = await ensureReminderTemplate();
+    if (!template) {
+      throw new Error("Failed to load or create reminder template");
+    }
+
+    renderedBody = renderTemplate(
+      template.bodyTemplate,
+      {
+        customer_name: customerName,
+        shop_name: shopName,
+        time: timeFormatter.format(startsAt),
+        manage_link: bookingUrl ? `Manage: ${bookingUrl} ` : "",
+      },
+      { collapseWhitespace: true, missingValue: "" }
+    );
+
+    templateId = template.id;
+    templateKey = template.key;
+    templateVersion = template.version;
+  }
+
   const bodyHash = hashBody(renderedBody);
 
   const baseLog = {
@@ -563,9 +711,9 @@ export const sendAppointmentReminderSMS = async (params: {
     toPhone: customerPhone,
     provider: "twilio",
     bodyHash,
-    templateId: template.id,
-    templateKey: template.key,
-    templateVersion: template.version,
+    templateId,
+    templateKey,
+    templateVersion,
     renderedBody,
     retryCount: 0,
   };
