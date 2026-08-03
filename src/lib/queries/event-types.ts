@@ -49,3 +49,18 @@ export async function getEventTypeById(id: string) {
     where: (table, { eq }) => eq(table.id, id),
   });
 }
+
+export async function hasActiveCalendarConnection(shopId: string) {
+  const [connection] = await db
+    .select({ id: calendarConnections.id })
+    .from(calendarConnections)
+    .where(
+      and(
+        eq(calendarConnections.shopId, shopId),
+        isNull(calendarConnections.deletedAt)
+      )
+    )
+    .limit(1);
+
+  return !!connection;
+}

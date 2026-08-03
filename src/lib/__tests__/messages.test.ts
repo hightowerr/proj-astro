@@ -38,7 +38,7 @@ const [{ db }, { sendBookingConfirmationSMS }, { createAppointment }, { createSh
     import("@/lib/schema"),
   ]);
 
-const { customers, shops, user } = schema;
+const { appointments, customers, eventTypes, shops, user } = schema;
 
 let userId: string;
 
@@ -295,6 +295,113 @@ describeIf("Message sending", () => {
       expect(body).toContain("£20.00"); // Default deposit (GBP)
       expect(body).toContain("UTC"); // Timezone
       expect(body).toContain("Reply STOP to opt out");
+    });
+  });
+
+  describe("virtual SMS", () => {
+    const createVirtualAppointment = async (meetLink: string | null) => {
+      const shop = await createShop({
+        ownerUserId: userId,
+        name: "Virtual Shop",
+        slug: `test-shop-${userId.slice(0, 6)}-virt`,
+      });
+
+      const [et] = await db
+        .insert(eventTypes)
+        .values({
+          shopId: shop.id,
+          name: "Video Consult",
+          durationMinutes: 30,
+          isVirtual: true,
+          isActive: true,
+          isDefault: false,
+          sortOrder: 0,
+        })
+        .returning();
+
+      const dateStr = (() => {
+        const date = new Date();
+        date.setUTCDate(date.getUTCDate() + 1);
+        for (let i = 0; i < 7; i += 1) {
+          const day = date.getUTCDay();
+          if (day >= 1 && day <= 5) return date.toISOString().slice(0, 10);
+          date.setUTCDate(date.getUTCDate() + 1);
+        }
+        return date.toISOString().slice(0, 10);
+      })();
+
+      // Create appointment without virtual event type to skip calendar call,
+      // then update to set eventTypeId + meetLink for SMS rendering tests.
+      const startsAt = new Date(`${dateStr}T09:00:00.000Z`);
+      const result = await createAppointment({
+        shopId: shop.id,
+        startsAt,
+        customer: {
+          fullName: "Virtual Customer",
+          phone: "+12025550194",
+          email: "virtual@example.com",
+          smsOptIn: true,
+        },
+        paymentsEnabled: false,
+      });
+
+      await db
+        .update(appointments)
+        .set({ eventTypeId: et!.id, meetLink })
+        .where(eq(appointments.id, result.appointment.id));
+
+      return result;
+    };
+
+    it("includes Meet link in virtual confirmation SMS", async () => {
+      const result = await createVirtualAppointment("https://meet.google.com/abc-defg-hij");
+
+      await sendBookingConfirmationSMS(result.appointment.id);
+
+      const messages = await db.query.messageLog.findMany({
+        where: (table, { eq: whereEq }) =>
+          whereEq(table.appointmentId, result.appointment.id),
+      });
+
+      expect(messages).toHaveLength(1);
+      expect(messages[0]?.status).toBe("sent");
+      const body = messages[0]?.renderedBody ?? "";
+      expect(body).toContain("Video call:");
+      expect(body).toContain("https://meet.google.com/abc-defg-hij");
+      expect(body).toContain("Reply STOP to opt out");
+      expect(body).not.toContain("Virtual Shop"); // manage link dropped when meetLink present
+    });
+
+    it("omits Meet link text when meetLink is null", async () => {
+      const result = await createVirtualAppointment(null);
+
+      await sendBookingConfirmationSMS(result.appointment.id);
+
+      const messages = await db.query.messageLog.findMany({
+        where: (table, { eq: whereEq }) =>
+          whereEq(table.appointmentId, result.appointment.id),
+      });
+
+      expect(messages).toHaveLength(1);
+      const body = messages[0]?.renderedBody ?? "";
+      expect(body).toContain("Video call.");
+      expect(body).not.toContain("Join:");
+      expect(body).toContain("Reply STOP to opt out");
+    });
+
+    it("virtual SMS fits within 160 chars when meetLink present", async () => {
+      const result = await createVirtualAppointment("https://meet.google.com/abc-defg-hij");
+
+      await sendBookingConfirmationSMS(result.appointment.id);
+
+      const messages = await db.query.messageLog.findMany({
+        where: (table, { eq: whereEq }) =>
+          whereEq(table.appointmentId, result.appointment.id),
+      });
+
+      expect(messages).toHaveLength(1);
+      const body = messages[0]?.renderedBody ?? "";
+      expect(body.length).toBeLessThanOrEqual(160);
     });
   });
 });

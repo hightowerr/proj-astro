@@ -8,6 +8,7 @@ const {
   mockFindFirst,
   mockGetBookingSettingsForShop,
   mockGetShopByOwnerId,
+  mockHasActiveCalendarConnection,
   mockInsertReturning,
   mockInsertValues,
   mockRevalidatePath,
@@ -25,6 +26,7 @@ const {
   mockFindFirst: vi.fn(),
   mockGetBookingSettingsForShop: vi.fn(),
   mockGetShopByOwnerId: vi.fn(),
+  mockHasActiveCalendarConnection: vi.fn(),
   mockInsertReturning: vi.fn(),
   mockInsertValues: vi.fn(),
   mockRevalidatePath: vi.fn(),
@@ -56,6 +58,10 @@ vi.mock("@/lib/db", () => ({
 
 vi.mock("@/lib/queries/appointments", () => ({
   getBookingSettingsForShop: mockGetBookingSettingsForShop,
+}));
+
+vi.mock("@/lib/queries/event-types", () => ({
+  hasActiveCalendarConnection: mockHasActiveCalendarConnection,
 }));
 
 vi.mock("@/lib/queries/shops", () => ({
@@ -246,5 +252,102 @@ describe("createDefaultEventType", () => {
     await createDefaultEventType();
 
     expect(mockInsertValues).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("virtual service calendar guard", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    mockRequireShopAuth.mockResolvedValue({ session: { user: { id: "user-1" } }, shop: { id: "shop-1" }, isPastDue: false });
+
+    mockDbInsert.mockReturnValue({
+      values: mockInsertValues,
+    });
+    mockInsertValues.mockReturnValue({
+      returning: mockInsertReturning,
+    });
+    mockInsertReturning.mockResolvedValue([{ id: "event-type-3" }]);
+
+    mockDbSelect.mockReturnValue({
+      from: mockSelectFrom,
+    });
+    mockSelectFrom.mockReturnValue({
+      where: mockSelectWhere,
+    });
+    mockSelectWhere.mockReturnValue({
+      orderBy: mockSelectOrderBy,
+    });
+    mockSelectOrderBy.mockReturnValue({
+      limit: mockSelectLimit,
+    });
+    mockSelectLimit.mockResolvedValue([]);
+
+    mockDbUpdate.mockReturnValue({
+      set: mockUpdateSet,
+    });
+    mockUpdateSet.mockReturnValue({
+      where: mockUpdateWhere,
+    });
+    mockUpdateWhere.mockResolvedValue(undefined);
+  });
+
+  it("rejects creating a virtual service when calendar is not connected", async () => {
+    mockHasActiveCalendarConnection.mockResolvedValue(false);
+
+    const result = await createEventType({
+      ...baseValues,
+      isVirtual: true,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { isVirtual: "Connect Google Calendar to offer virtual services" },
+    });
+    expect(mockInsertValues).not.toHaveBeenCalled();
+  });
+
+  it("allows creating a virtual service when calendar is connected", async () => {
+    mockHasActiveCalendarConnection.mockResolvedValue(true);
+
+    const result = await createEventType({
+      ...baseValues,
+      isVirtual: true,
+    });
+
+    expect(result).toEqual({ ok: true, data: { id: "event-type-3" } });
+    expect(mockInsertValues).toHaveBeenCalledWith(
+      expect.objectContaining({ isVirtual: true })
+    );
+  });
+
+  it("rejects updating to virtual when calendar is not connected", async () => {
+    mockHasActiveCalendarConnection.mockResolvedValue(false);
+    mockFindFirst.mockResolvedValue({
+      id: "event-type-1",
+      shopId: "shop-1",
+      isDefault: false,
+    });
+
+    const result = await updateEventType("event-type-1", {
+      ...baseValues,
+      isVirtual: true,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      fieldErrors: { isVirtual: "Connect Google Calendar to offer virtual services" },
+    });
+    expect(mockUpdateWhere).not.toHaveBeenCalled();
+  });
+
+  it("skips calendar check for non-virtual services", async () => {
+    const result = await createEventType({
+      ...baseValues,
+      isVirtual: false,
+    });
+
+    expect(result).toEqual({ ok: true, data: { id: "event-type-3" } });
+    expect(mockHasActiveCalendarConnection).not.toHaveBeenCalled();
   });
 });

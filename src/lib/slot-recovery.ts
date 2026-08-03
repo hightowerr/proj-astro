@@ -511,17 +511,20 @@ export async function acceptOffer(
   try {
     let eventTypeDepositCents: number | null = null;
     let eventTypeBufferMinutes: number | null = null;
+    let eventTypeIsVirtual = false;
     if (slotOpening.eventTypeId) {
       const [eventType] = await db
         .select({
           depositAmountCents: eventTypes.depositAmountCents,
           bufferMinutes: eventTypes.bufferMinutes,
+          isVirtual: eventTypes.isVirtual,
         })
         .from(eventTypes)
         .where(eq(eventTypes.id, slotOpening.eventTypeId))
         .limit(1);
       eventTypeDepositCents = eventType?.depositAmountCents ?? null;
       eventTypeBufferMinutes = eventType?.bufferMinutes ?? null;
+      eventTypeIsVirtual = eventType?.isVirtual ?? false;
     }
 
     const [fresh] = await db
@@ -578,6 +581,7 @@ export async function acceptOffer(
       startsAt: slotOpening.startsAt,
       durationMinutes,
       eventTypeId: slotOpening.eventTypeId ?? null,
+      eventTypeIsVirtual,
       eventTypeDepositCents,
       eventTypeBufferMinutes,
       customer: {
@@ -643,9 +647,31 @@ export async function acceptOffer(
     const time = slotOpening.startsAt.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
     const shopName = shop.name ?? shop.slug;
 
-    const smsBody = booking.paymentRequired
-      ? `Booked with ${shopName}: ${date} at ${time}. Deposit: ${paymentUrl} Reply STOP to opt out.`
-      : `Booked with ${shopName}: ${date} at ${time}. Reply STOP to opt out.`;
+    let slotIsVirtual = false;
+    if (slotOpening.eventTypeId) {
+      const [et] = await db
+        .select({ isVirtual: eventTypes.isVirtual })
+        .from(eventTypes)
+        .where(eq(eventTypes.id, slotOpening.eventTypeId))
+        .limit(1);
+      slotIsVirtual = et?.isVirtual ?? false;
+    }
+
+    let smsBody: string;
+    if (slotIsVirtual) {
+      const meetLink = booking.appointment.meetLink;
+      if (booking.paymentRequired) {
+        smsBody = `Video call booked: ${date} at ${time}. Deposit: ${paymentUrl} Join link follows after payment. Reply STOP to opt out.`;
+      } else if (meetLink) {
+        smsBody = `Video call booked: ${date} at ${time}. Join: ${meetLink} Reply STOP to opt out.`;
+      } else {
+        smsBody = `Video call booked: ${date} at ${time}. Reply STOP to opt out.`;
+      }
+    } else {
+      smsBody = booking.paymentRequired
+        ? `Booked with ${shopName}: ${date} at ${time}. Deposit: ${paymentUrl} Reply STOP to opt out.`
+        : `Booked with ${shopName}: ${date} at ${time}. Reply STOP to opt out.`;
+    }
 
     try {
       await sendTwilioSms({

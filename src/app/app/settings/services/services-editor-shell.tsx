@@ -552,19 +552,29 @@ export function ServicesEditorShell({ services, shopContext, hasCalendarConnecti
 
         <div className="flex flex-col gap-4">
           {showCalendarBanner ? (
-            <div className="rounded-2xl border border-amber-200/60 bg-amber-50 px-6 py-4 dark:border-amber-700/40 dark:bg-amber-950/30">
+            <div
+              className="rounded-2xl px-6 py-4"
+              style={{
+                background: "var(--al-status-caution-bg)",
+                border: "1px solid var(--al-status-caution-border)",
+              }}
+            >
               <div className="flex items-start gap-3">
                 <span
                   aria-hidden="true"
-                  className="material-symbols-outlined mt-0.5 text-[18px] text-amber-600 dark:text-amber-400"
+                  className="material-symbols-outlined mt-0.5 text-[18px]"
+                  style={{ color: "var(--al-status-caution)" }}
                 >
                   warning
                 </span>
                 <div className="space-y-1">
-                  <p className="text-[11px] font-extrabold uppercase tracking-widest text-amber-800 dark:text-amber-300">
+                  <p
+                    className="text-[11px] font-extrabold uppercase tracking-widest"
+                    style={{ color: "var(--al-status-caution)" }}
+                  >
                     Calendar disconnected
                   </p>
-                  <p className="text-sm text-amber-700 dark:text-amber-400">
+                  <p className="text-sm" style={{ color: "var(--al-on-surface-variant)" }}>
                     {virtualServiceCount} virtual {virtualServiceCount === 1 ? "service is" : "services are"} hidden from your booking page — reconnect Google Calendar to restore them.
                   </p>
                   <a

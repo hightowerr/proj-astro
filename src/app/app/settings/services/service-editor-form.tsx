@@ -222,7 +222,7 @@ function AdvancedOptionsSection({
                         </a>
                       </p>
                       {draft.isVirtual ? (
-                        <p className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-400">
+                        <p className="flex items-center gap-2 text-sm" style={{ color: "var(--al-status-caution)" }}>
                           <span
                             aria-hidden="true"
                             className="material-symbols-outlined text-[16px]"
@@ -441,7 +441,7 @@ export function ServiceEditorForm({
               <button
                 type="button"
                 aria-label="Increase"
-                className="flex items-center justify-center w-6 h-5 rounded bg-[#e2f0ea] hover:bg-[#d0e6dc] transition-colors"
+                className="flex items-center justify-center w-6 h-5 rounded bg-al-surface-high hover:bg-al-surface-highest transition-colors"
                 onClick={() => {
                   const next = Math.min(draft.durationMinutes + 5, MAX_SERVICE_DURATION_MINUTES);
                   onFieldChange("durationMinutes", next);
@@ -452,7 +452,7 @@ export function ServiceEditorForm({
               <button
                 type="button"
                 aria-label="Decrease"
-                className="flex items-center justify-center w-6 h-5 rounded bg-[#e2f0ea] hover:bg-[#d0e6dc] transition-colors"
+                className="flex items-center justify-center w-6 h-5 rounded bg-al-surface-high hover:bg-al-surface-highest transition-colors"
                 onClick={() => {
                   const next = Math.max(draft.durationMinutes - 5, 5);
                   onFieldChange("durationMinutes", next);

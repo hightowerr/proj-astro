@@ -6,6 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getBookingSettingsForShop } from "@/lib/queries/appointments";
 import { eventTypes } from "@/lib/schema";
+import { hasActiveCalendarConnection } from "@/lib/queries/event-types";
 import { requireShopAuth } from "@/lib/session";
 import { MAX_SERVICE_DURATION_MINUTES, MIN_SERVICE_DURATION_MINUTES } from "./constants";
 import type { ServiceEditorValues, ServiceField } from "./types";
@@ -131,6 +132,13 @@ async function runCreateEventType(
     return valuesError;
   }
 
+  if (values.isVirtual && !(await hasActiveCalendarConnection(shop.id))) {
+    return {
+      ok: false,
+      fieldErrors: { isVirtual: "Connect Google Calendar to offer virtual services" },
+    };
+  }
+
   const [lastEventType] = await db
     .select({ sortOrder: eventTypes.sortOrder })
     .from(eventTypes)
@@ -217,6 +225,13 @@ export async function updateEventType(
     return {
       ok: false,
       fieldErrors: { isActive: "Cannot deactivate the default service" },
+    };
+  }
+
+  if (values.isVirtual && !(await hasActiveCalendarConnection(shop.id))) {
+    return {
+      ok: false,
+      fieldErrors: { isVirtual: "Connect Google Calendar to offer virtual services" },
     };
   }
 

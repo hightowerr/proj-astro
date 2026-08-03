@@ -12,6 +12,7 @@ import { db } from "@/lib/db";
 import {
   CalendarEventCreationError,
   createCalendarEvent,
+  deleteCalendarEvent,
   invalidateCalendarCache,
   NoCalendarConnectionError,
 } from "@/lib/google-calendar";
@@ -391,7 +392,7 @@ export const findHighRiskAppointments = async (): Promise<
         eq(appointments.customerId, customerContactPrefs.customerId)
       )
       .innerJoin(shops, eq(appointments.shopId, shops.id))
-      .innerJoin(eventTypes, eq(appointments.eventTypeId, eventTypes.id))
+      .leftJoin(eventTypes, eq(appointments.eventTypeId, eventTypes.id))
       .leftJoin(bookingSettings, eq(appointments.shopId, bookingSettings.shopId))
       .where(
         and(
@@ -421,9 +422,9 @@ export const findHighRiskAppointments = async (): Promise<
         shopName: row.shopName,
         shopTimezone: row.shopTimezone ?? "UTC",
         reminderInterval: interval,
-        isVirtual: row.isVirtual,
+        isVirtual: row.isVirtual ?? false,
         meetLink: row.meetLink,
-        serviceName: row.serviceName,
+        serviceName: row.serviceName ?? "your appointment",
       });
     }
   }
@@ -469,7 +470,7 @@ export const findAppointmentsForEmailReminder = async (): Promise<
       .from(appointments)
       .innerJoin(customers, eq(appointments.customerId, customers.id))
       .innerJoin(shops, eq(appointments.shopId, shops.id))
-      .innerJoin(eventTypes, eq(appointments.eventTypeId, eventTypes.id))
+      .leftJoin(eventTypes, eq(appointments.eventTypeId, eventTypes.id))
       .leftJoin(
         customerContactPrefs,
         eq(appointments.customerId, customerContactPrefs.customerId)
@@ -507,7 +508,7 @@ export const findAppointmentsForEmailReminder = async (): Promise<
         shopName: row.shopName,
         shopTimezone: row.shopTimezone ?? "UTC",
         reminderInterval: interval,
-        isVirtual: row.isVirtual,
+        isVirtual: row.isVirtual ?? false,
         meetLink: row.meetLink,
       });
     }
@@ -758,9 +759,15 @@ export const createAppointment = async (input: {
   source?: "web" | "slot_recovery";
   sourceSlotOpeningId?: string | null;
   eventTypeId?: string | null;
+  eventTypeIsVirtual?: boolean;
   eventTypeDepositCents?: number | null;
   eventTypeBufferMinutes?: number | null;
 }) => {
+  // Hoisted for compensation: if the calendar event is created but the transaction
+  // rolls back, we need the event ID outside the transaction to delete it.
+  let orphanableCalendarEventId: string | null = null;
+  const orphanableShopId: string = input.shopId;
+
   try {
     const created = await db.transaction(async (tx) => {
       if (input.startsAt.getTime() <= Date.now()) {
@@ -1010,15 +1017,7 @@ export const createAppointment = async (input: {
         appointmentWithBookingUrl = updatedAppointment;
       }
 
-      // Query event type for isVirtual flag
-      let isVirtual = false;
-      if (input.eventTypeId) {
-        const eventType = await tx.query.eventTypes.findFirst({
-          where: (table, { eq }) => eq(table.id, input.eventTypeId!),
-          columns: { isVirtual: true },
-        });
-        isVirtual = eventType?.isVirtual ?? false;
-      }
+      const isVirtual = input.eventTypeIsVirtual ?? false;
 
       let calendarEventId: string | null = null;
       let meetLink: string | null = null;
@@ -1049,6 +1048,10 @@ export const createAppointment = async (input: {
           const calendarResult = await createCalendarEvent(calendarEventInput);
           calendarEventId = calendarResult.eventId;
           meetLink = calendarResult.meetLink ?? null;
+          orphanableCalendarEventId = calendarEventId;
+          if (isVirtual && !meetLink) {
+            throw new Error("Unable to create video call — no Meet link returned");
+          }
         } catch (error) {
           if (isVirtual) {
             // Virtual booking fails if calendar call fails — the Meet link IS the appointment
@@ -1276,6 +1279,22 @@ export const createAppointment = async (input: {
       clientSecret: paymentIntent.client_secret,
     };
   } catch (error) {
+    // Compensate: delete the orphaned Google Calendar event if the transaction rolled back
+    if (orphanableCalendarEventId) {
+      try {
+        await deleteCalendarEvent({
+          shopId: orphanableShopId,
+          calendarEventId: orphanableCalendarEventId,
+        });
+      } catch (cleanupError) {
+        console.error("[booking] Failed to clean up orphaned calendar event", {
+          calendarEventId: orphanableCalendarEventId,
+          shopId: orphanableShopId,
+          error: cleanupError instanceof Error ? cleanupError.message : "Unknown error",
+        });
+      }
+    }
+
     if (error instanceof CalendarEventCreationError) {
       throw new Error("Failed to create booking - calendar sync error");
     }

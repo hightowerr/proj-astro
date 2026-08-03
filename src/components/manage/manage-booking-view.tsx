@@ -608,8 +608,8 @@ export function ManageBookingView({
         </div>
       )}
 
-      {appointment.isVirtual && (
-        <div className="flex flex-col gap-3">
+      {appointment.isVirtual && appointment.status !== "cancelled" && (
+        <div className="flex flex-col gap-3" aria-live="polite">
           {isPast ? (
             <>
               <Button

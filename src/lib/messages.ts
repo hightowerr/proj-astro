@@ -9,6 +9,7 @@ import {
   messageTemplates,
   messageChannelEnum,
 } from "@/lib/schema";
+import { escapeHtml } from "@/lib/html";
 import { sendTwilioSms } from "@/lib/twilio";
 
 const BOOKING_TEMPLATE_KEY = "booking_confirmation";
@@ -305,23 +306,22 @@ export const sendBookingConfirmationSMS = async (appointmentId: string) => {
 
     renderedBody = appointment.meetLink
       ? renderTemplate(
-          "Booked: {{service_name}} on {{date}} at {{time}}. Video call: {{meet_link}}. {{manage_link}}Reply STOP to opt out.",
+          "Booked: {{service_name}} on {{date}} at {{time}}. Video call: {{meet_link}} Reply STOP to opt out.",
           {
             service_name: serviceName,
             date: dateFormatter.format(appointment.startsAt),
             time: timeFormatter.format(appointment.startsAt),
             meet_link: appointment.meetLink,
-            manage_link: manageLink,
           },
           { collapseWhitespace: true, missingValue: "" }
         )
       : renderTemplate(
-          "Booked: {{service_name}} on {{date}} at {{time}}. Video call. Link: {{manage_link_url}}Reply STOP to opt out.",
+          "Booked: {{service_name}} on {{date}} at {{time}}. Video call. {{manage_link}}Reply STOP to opt out.",
           {
             service_name: serviceName,
             date: dateFormatter.format(appointment.startsAt),
             time: timeFormatter.format(appointment.startsAt),
-            manage_link_url: manageUrl ? `${manageUrl} ` : "",
+            manage_link: manageLink,
           },
           { collapseWhitespace: true, missingValue: "" }
         );
@@ -491,22 +491,24 @@ export const sendAppointmentReminderEmail = async (params: {
   let templateVersion: number;
 
   if (isVirtual) {
-    subject = `Reminder: your video call tomorrow with ${shopName}`;
+    subject = `Reminder: your video call tomorrow with ${escapeHtml(shopName)}`;
 
-    const meetLinkHtml = meetLink
-      ? `<p><a href="${meetLink}">Join call</a></p>\n<p style="font-size:12px;color:#666;">${meetLink}</p>`
+    const safeMeetLink = meetLink ? escapeHtml(meetLink) : "";
+    const meetLinkHtml = safeMeetLink
+      ? `<p><a href="${safeMeetLink}">Join call</a></p>\n<p style="font-size:12px;color:#666;">${safeMeetLink}</p>`
       : "";
+    const safeBookingUrl = escapeHtml(bookingUrl ?? "");
 
     renderedBody = `<!DOCTYPE html>
 <html lang="en">
   <body>
-    <p>Hi ${customerName},</p>
+    <p>Hi ${escapeHtml(customerName)},</p>
     <p>Your video call is tomorrow. Nothing to travel to — join from wherever you are. The link below opens the call and works on phone or laptop.</p>
-    <p>Date: ${appointmentDate}</p>
-    <p>Time: ${startTime} - ${endTime}</p>
+    <p>Date: ${escapeHtml(appointmentDate)}</p>
+    <p>Time: ${escapeHtml(startTime)} - ${escapeHtml(endTime)}</p>
     <p>Where: Video call · Google Meet</p>
     ${meetLinkHtml}
-    <p><a href="${bookingUrl ?? ""}">Move or cancel this booking</a></p>
+    <p><a href="${safeBookingUrl}">Move or cancel this booking</a></p>
   </body>
 </html>`.trim();
 
@@ -653,16 +655,25 @@ export const sendAppointmentReminderSMS = async (params: {
     const manageLink = bookingUrl ? `Manage: ${bookingUrl} ` : "";
     const service = serviceName ?? "your appointment";
 
-    renderedBody = renderTemplate(
-      "Reminder: your {{service_name}} video call is tomorrow at {{time}}. Join: {{meet_link}}. {{manage_link}}Reply STOP to opt out.",
-      {
-        service_name: service,
-        time: timeFormatter.format(startsAt),
-        meet_link: meetLink ?? "",
-        manage_link: manageLink,
-      },
-      { collapseWhitespace: true, missingValue: "" }
-    );
+    renderedBody = meetLink
+      ? renderTemplate(
+          "Reminder: {{service_name}} video call tomorrow at {{time}}. Join: {{meet_link}} Reply STOP to opt out.",
+          {
+            service_name: service,
+            time: timeFormatter.format(startsAt),
+            meet_link: meetLink,
+          },
+          { collapseWhitespace: true, missingValue: "" }
+        )
+      : renderTemplate(
+          "Reminder: your {{service_name}} video call is tomorrow at {{time}}. {{manage_link}}Reply STOP to opt out.",
+          {
+            service_name: service,
+            time: timeFormatter.format(startsAt),
+            manage_link: manageLink,
+          },
+          { collapseWhitespace: true, missingValue: "" }
+        );
 
     templateId = null;
     templateKey = REMINDER_TEMPLATE_KEY;
