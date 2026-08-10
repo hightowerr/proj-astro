@@ -3,12 +3,14 @@ import { notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { CustomerHistoryCard } from "@/components/appointments/customer-history-card";
 import { PaymentCard } from "@/components/appointments/payment-card";
+import { TimelineBlock } from "@/components/timeline-block";
+import type { TimelineEntry } from "@/components/timeline-block";
 import { db } from "@/lib/db";
 import {
   getBookingSettingsForShop,
   getCustomerAppointmentHistory,
 } from "@/lib/queries/appointments";
-import { appointments, customers, eventTypes, messageLog, payments } from "@/lib/schema";
+import { appointments, customers, eventTypes, messageLog, payments, soonerAlerts, slotOpenings } from "@/lib/schema";
 import { requireShopAuth } from "@/lib/session";
 
 export default async function AppointmentDetailPage({
@@ -33,6 +35,8 @@ export default async function AppointmentDetailPage({
       resolvedAt: appointments.resolvedAt,
       resolutionReason: appointments.resolutionReason,
       bookingUrl: appointments.bookingUrl,
+      source: appointments.source,
+      sourceSlotOpeningId: appointments.sourceSlotOpeningId,
       createdAt: appointments.createdAt,
       customerName: customers.fullName,
       customerEmail: customers.email,
@@ -55,7 +59,12 @@ export default async function AppointmentDetailPage({
   }
 
   const appointment = appointmentRows[0];
-  const [settings, messages, customerHistoryRows] = await Promise.all([
+
+  // Determine if this is a sooner swap appointment and fetch related data
+  const isSoonerSwapIn = appointment.source === "sooner_swap";
+  const isVacated = appointment.resolutionReason === "sooner_swap_vacated";
+
+  const [settings, messages, customerHistoryRows, swapData] = await Promise.all([
     getBookingSettingsForShop(shop.id),
     db
       .select({
@@ -78,6 +87,40 @@ export default async function AppointmentDetailPage({
       )
       .orderBy(desc(messageLog.createdAt)),
     getCustomerAppointmentHistory(appointment.customerId, shop.id, 6),
+    // Fetch sooner swap cross-reference data
+    isSoonerSwapIn && appointment.sourceSlotOpeningId
+      ? db
+          .select({
+            originalAppointmentId: soonerAlerts.appointmentId,
+            originalStartsAt: appointments.startsAt,
+            matchedAt: soonerAlerts.matchedAt,
+            acceptedAt: soonerAlerts.acceptedAt,
+          })
+          .from(soonerAlerts)
+          .innerJoin(appointments, eq(appointments.id, soonerAlerts.appointmentId))
+          .where(eq(soonerAlerts.matchedSlotOpeningId, appointment.sourceSlotOpeningId))
+          .limit(1)
+          .then((rows) => rows[0] ?? null)
+      : isVacated
+        ? db
+            .select({
+              newAppointmentId: appointments.id,
+              newStartsAt: appointments.startsAt,
+              matchedAt: soonerAlerts.matchedAt,
+            })
+            .from(soonerAlerts)
+            .innerJoin(
+              slotOpenings,
+              eq(slotOpenings.id, soonerAlerts.matchedSlotOpeningId)
+            )
+            .innerJoin(
+              appointments,
+              eq(appointments.sourceSlotOpeningId, slotOpenings.id)
+            )
+            .where(eq(soonerAlerts.appointmentId, id))
+            .limit(1)
+            .then((rows) => rows[0] ?? null)
+        : Promise.resolve(null),
   ]);
   const customerHistory = customerHistoryRows
     .filter((row) => row.id !== appointment.id)
@@ -100,9 +143,39 @@ export default async function AppointmentDetailPage({
           Back to appointments
         </Link>
         <h1 className="al-page-title">Appointment</h1>
-        <p className="al-lede">
-          {appointment.customerName}
-        </p>
+        <div className="flex items-center gap-3">
+          <p className="al-lede">
+            {appointment.customerName}
+          </p>
+          {isSoonerSwapIn && (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold"
+              style={{
+                background: "var(--al-status-positive-bg)",
+                color: "var(--al-status-positive)",
+                textTransform: "uppercase",
+                letterSpacing: "0.04em",
+              }}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: 14 }} aria-hidden="true">bolt</span>
+              Sooner Swap
+            </span>
+          )}
+          {isVacated && (
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold"
+              style={{
+                background: "var(--al-surface-container)",
+                color: "var(--al-on-surface-variant)",
+                border: "1px solid var(--al-outline-variant)",
+                textTransform: "uppercase",
+                letterSpacing: "0.04em",
+              }}
+            >
+              Vacated &middot; Swapped
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -115,7 +188,10 @@ export default async function AppointmentDetailPage({
             Ends {formatter.format(new Date(appointment.endsAt))} ({timezone})
           </p>
           <p className="text-sm">
-            Status: <span className="capitalize">{appointment.status}</span>
+            Status:{" "}
+            <span className="capitalize">
+              {isVacated ? "Cancelled \u00B7 swapped" : appointment.status}
+            </span>
           </p>
           {appointment.eventTypeName ? (
             <p className="text-sm">
@@ -135,6 +211,7 @@ export default async function AppointmentDetailPage({
           stripeOnboardingStatus={shop.stripeOnboardingStatus}
           isConnectPayment={Boolean(appointment.paymentMetadata?.connectedAccountId)}
           depositSkipped={appointment.depositSkipped ?? null}
+          soonerSwapVacated={isVacated}
         />
       </div>
 
@@ -151,6 +228,65 @@ export default async function AppointmentDetailPage({
         history={customerHistory}
         timezone={timezone}
       />
+
+      {/* Timeline block — Sooner Swap events */}
+      {(isSoonerSwapIn || isVacated) && swapData && (() => {
+        const entries: TimelineEntry[] = [];
+        const fmtTs = (d: Date | null) =>
+          d ? formatter.format(d) : "";
+
+        if (isSoonerSwapIn && "originalAppointmentId" in swapData) {
+          const originalDate = formatter.format(new Date(swapData.originalStartsAt));
+          entries.push({
+            text: `Customer swapped from ${originalDate} booking`,
+            timestamp: fmtTs(swapData.acceptedAt ? new Date(swapData.acceptedAt) : null),
+            link: {
+              href: `/app/appointments/${swapData.originalAppointmentId}`,
+              label: "View vacated appointment",
+            },
+            dotStyle: "filled",
+          });
+          entries.push({
+            text: "Earlier slot offered by SMS",
+            timestamp: fmtTs(swapData.matchedAt ? new Date(swapData.matchedAt) : null),
+            dotStyle: "filled",
+          });
+          entries.push({
+            text: "Deposit carried over \u2014 no new charge",
+            timestamp: fmtTs(swapData.acceptedAt ? new Date(swapData.acceptedAt) : null),
+            dotStyle: "unfilled",
+          });
+        }
+
+        if (isVacated && "newAppointmentId" in swapData) {
+          const newDate = formatter.format(new Date(swapData.newStartsAt));
+          entries.push({
+            text: `Customer swapped to earlier ${newDate} slot (Sooner Swap)`,
+            timestamp: fmtTs(swapData.matchedAt ? new Date(swapData.matchedAt) : null),
+            link: {
+              href: `/app/appointments/${swapData.newAppointmentId}`,
+              label: "View new appointment",
+            },
+            dotStyle: "filled",
+          });
+          entries.push({
+            text: "Slot reopened to the waitlist",
+            timestamp: fmtTs(swapData.matchedAt ? new Date(swapData.matchedAt) : null),
+            dotStyle: "unfilled",
+          });
+        }
+
+        if (entries.length === 0) return null;
+
+        return (
+          <div className="rounded-lg border p-4 space-y-3">
+            <h2 className="text-sm font-medium text-al-on-surface-variant" style={{ textTransform: "uppercase", letterSpacing: "0.2em", fontSize: 10, fontWeight: 800 }}>
+              Timeline
+            </h2>
+            <TimelineBlock entries={entries} />
+          </div>
+        );
+      })()}
 
       <div className="space-y-3">
         <h2 className="text-lg font-semibold">Messages</h2>

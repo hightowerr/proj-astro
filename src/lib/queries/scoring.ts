@@ -1,6 +1,6 @@
-import { and, eq, gte } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { appointments, customerScores } from "@/lib/schema";
+import { appointmentEvents, appointments, customerScores } from "@/lib/schema";
 import type { AppointmentCounts, RecencyData, ScoringStats, Tier } from "@/lib/scoring";
 
 const REFUNDED_REASON = "cancelled_refunded_before_cutoff";
@@ -44,7 +44,13 @@ export async function aggregateAppointmentCounts(
       and(
         eq(appointments.customerId, customerId),
         eq(appointments.shopId, shopId),
-        gte(appointments.createdAt, windowStart)
+        gte(appointments.createdAt, windowStart),
+        // Exclude sooner-swap-vacated appointments (score-neutral)
+        sql`NOT EXISTS (
+          SELECT 1 FROM ${appointmentEvents} ae
+          WHERE ae.appointment_id = ${appointments.id}
+          AND ae.type = 'sooner_swap_vacated'
+        )`
       )
     );
 

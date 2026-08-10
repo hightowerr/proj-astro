@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { ConflictAlertBanner } from "@/components/conflicts/conflict-alert-banner";
 import { ReconcilePaymentsButton } from "@/components/payments/reconcile-button";
 import { db } from "@/lib/db";
@@ -10,7 +10,7 @@ import {
   listAppointmentsForShop,
 } from "@/lib/queries/appointments";
 import { getConflictCount } from "@/lib/queries/calendar-conflicts";
-import { appointments } from "@/lib/schema";
+import { appointments, soonerAlerts, slotOffers, slotOpenings as slotOpeningsSchema } from "@/lib/schema";
 import { requireShopAuth } from "@/lib/session";
 import { AppointmentsTable } from "./appointments-table";
 import type { SerializedAppointment } from "./appointments-table";
@@ -95,7 +95,7 @@ const RECOVERY_STATUS = {
 export default async function AppointmentsPage() {
   const { shop } = await requireShopAuth();
 
-  const [settings, appointmentRows, outcomeSummary, slotOpenings, conflictCount, unprotectedResult] = await Promise.all([
+  const [settings, appointmentRows, outcomeSummary, slotOpenings, conflictCount, unprotectedResult, soonerSwapCountResult] = await Promise.all([
     getBookingSettingsForShop(shop.id),
     listAppointmentsForShop(shop.id),
     getOutcomeSummaryForShop(shop.id),
@@ -122,11 +122,51 @@ export default async function AppointmentsPage() {
             )
           )
       : Promise.resolve([{ count: 0 }]),
+    // Sooner swap count: accepted sooner alert offers for this shop
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(slotOffers)
+      .innerJoin(slotOpeningsSchema, eq(slotOpeningsSchema.id, slotOffers.slotOpeningId))
+      .where(
+        and(
+          eq(slotOpeningsSchema.shopId, shop.id),
+          eq(slotOffers.source, "sooner_alert"),
+          eq(slotOffers.status, "accepted")
+        )
+      ),
   ]);
 
   const unprotectedCount = unprotectedResult[0]?.count ?? 0;
+  const soonerSwapCount = soonerSwapCountResult[0]?.count ?? 0;
 
   const tz = settings?.timezone ?? "UTC";
+
+  // For vacated rows: find the new appointment IDs via sooner_alerts
+  const vacatedIds = appointmentRows
+    .filter((a) => a.resolutionReason === "sooner_swap_vacated")
+    .map((a) => a.id);
+
+  const swapLinks = new Map<string, string>();
+  if (vacatedIds.length > 0) {
+    const links = await db
+      .select({
+        vacatedId: soonerAlerts.appointmentId,
+        newAppointmentId: appointments.id,
+      })
+      .from(soonerAlerts)
+      .innerJoin(
+        slotOpeningsSchema,
+        eq(slotOpeningsSchema.id, soonerAlerts.matchedSlotOpeningId)
+      )
+      .innerJoin(
+        appointments,
+        eq(appointments.sourceSlotOpeningId, slotOpeningsSchema.id)
+      )
+      .where(inArray(soonerAlerts.appointmentId, vacatedIds));
+    for (const link of links) {
+      swapLinks.set(link.vacatedId, link.newAppointmentId);
+    }
+  }
 
   // Serialize appointments for client component
   const serializedRows: SerializedAppointment[] = appointmentRows.map((a) => ({
@@ -136,7 +176,9 @@ export default async function AppointmentsPage() {
     paymentRequired: a.paymentRequired,
     noShowRisk: mapNoShowRiskToTier(a.noShowRisk),
     financialOutcome: a.financialOutcome,
+    resolutionReason: a.resolutionReason ?? null,
     paymentStatus: a.paymentStatus,
+    swapNewAppointmentId: swapLinks.get(a.id) ?? null,
     customerName: a.customerName,
     customerInitials: getInitials(a.customerName),
     eventTypeName: a.eventTypeName ?? null,
@@ -267,8 +309,23 @@ export default async function AppointmentsPage() {
               Recently opened slots and their recovery progress.
             </div>
           </div>
-          <div className="text-[11px] font-bold text-al-on-surface-variant opacity-70 tabular-nums tracking-wide whitespace-nowrap">
-            {slotOpenings.length === 0 ? "\u2014" : `${recoveredCount} of ${slotOpenings.length} recovered`}
+          <div className="flex items-center gap-2">
+            <div className="text-[11px] font-bold text-al-on-surface-variant opacity-70 tabular-nums tracking-wide whitespace-nowrap">
+              {slotOpenings.length === 0 ? "\u2014" : `${recoveredCount} of ${slotOpenings.length} recovered`}
+            </div>
+            {soonerSwapCount > 0 && (
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold tabular-nums"
+                style={{
+                  background: "var(--al-status-positive-bg)",
+                  color: "var(--al-status-positive)",
+                  fontFamily: "var(--al-font-mono)",
+                }}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: 12 }} aria-hidden="true">bolt</span>
+                {soonerSwapCount} Sooner {soonerSwapCount === 1 ? "Swap" : "Swaps"}
+              </span>
+            )}
           </div>
         </div>
 

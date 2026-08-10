@@ -756,7 +756,7 @@ export const createAppointment = async (input: {
   };
   paymentsEnabled?: boolean;
   bookingBaseUrl?: string | null;
-  source?: "web" | "slot_recovery";
+  source?: "web" | "slot_recovery" | "sooner_swap";
   sourceSlotOpeningId?: string | null;
   eventTypeId?: string | null;
   eventTypeIsVirtual?: boolean;
@@ -1322,6 +1322,7 @@ export const listAppointmentsForShop = async (shopId: string) => {
       paymentStatus: appointments.paymentStatus,
       paymentRequired: appointments.paymentRequired,
       financialOutcome: appointments.financialOutcome,
+      resolutionReason: appointments.resolutionReason,
       noShowScore: appointments.noShowScore,
       noShowRisk: appointments.noShowRisk,
       noShowComputedAt: appointments.noShowComputedAt,
@@ -1352,7 +1353,14 @@ export const listAppointmentsForShop = async (shopId: string) => {
       and(
         eq(appointments.shopId, shopId),
         gte(appointments.endsAt, sevenDaysAgo),
-        inArray(appointments.status, ["booked", "pending", "ended"])
+        or(
+          inArray(appointments.status, ["booked", "pending", "ended"]),
+          // Include vacated (cancelled) appointments from sooner swaps in the ledger
+          and(
+            eq(appointments.status, "cancelled"),
+            eq(appointments.resolutionReason, "sooner_swap_vacated")
+          )
+        )
       )
     )
     .orderBy(asc(appointments.startsAt));

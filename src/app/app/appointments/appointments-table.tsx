@@ -11,6 +11,8 @@ export type SerializedAppointment = {
   noShowRisk: "top" | "neutral" | "risk" | null;
   financialOutcome: "unresolved" | "settled" | "voided" | "refunded" | "disputed";
   paymentStatus: "unpaid" | "pending" | "paid" | "failed";
+  resolutionReason: string | null;
+  swapNewAppointmentId: string | null;
   // Pre-formatted by server (timezone-aware)
   customerName: string;
   customerInitials: string;
@@ -64,7 +66,15 @@ function RiskPill({ tier }: { tier: "top" | "neutral" | "risk" | null }) {
   );
 }
 
-function OutcomeDot({ outcome }: { outcome: SerializedAppointment["financialOutcome"] }) {
+function OutcomeDot({ outcome, resolutionReason }: { outcome: SerializedAppointment["financialOutcome"]; resolutionReason?: string | null }) {
+  if (resolutionReason === "sooner_swap_vacated") {
+    return (
+      <span style={{ display: "inline-flex", alignItems: "center", gap: 8, color: "#43474f", fontWeight: 700, fontSize: 12, opacity: 0.7 }}>
+        <span style={{ width: 6, height: 6, borderRadius: 9999, background: "#43474f", flexShrink: 0 }} />
+        Cancelled &middot; swapped
+      </span>
+    );
+  }
   const map: Record<string, { fg: string; label: string }> = {
     settled:    { fg: "#0e7a55", label: "Settled" },
     voided:     { fg: "#a8294a", label: "Voided" },
@@ -283,7 +293,22 @@ export function AppointmentsTable({ rows }: { rows: SerializedAppointment[] }) {
 
                 {/* Outcome */}
                 <div style={{ flex: "0 0 120px" }}>
-                  <OutcomeDot outcome={r.financialOutcome} />
+                  <OutcomeDot outcome={r.financialOutcome} resolutionReason={r.resolutionReason} />
+                  {r.swapNewAppointmentId && (
+                    <Link
+                      href={`/app/appointments/${r.swapNewAppointmentId}`}
+                      style={{
+                        display: "block",
+                        marginTop: 4,
+                        fontSize: 11,
+                        fontWeight: 700,
+                        color: "var(--al-status-positive)",
+                        textDecoration: "none",
+                      }}
+                    >
+                      New booking {"\u2192"}
+                    </Link>
+                  )}
                 </div>
 
                 {/* Risk */}

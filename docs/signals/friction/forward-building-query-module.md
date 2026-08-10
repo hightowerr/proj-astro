@@ -1,0 +1,5 @@
+- Date: 2026-08-07
+- Spec: 02, 04 (wave 2)
+- Description: Implementing agent created 3 query functions for future waves (expireMatchedAlerts, expireStaleAlerts, getSoonerAlertForAppointment) during wave 2, expanding scope beyond the wave plan.
+- Root cause: AGENT
+- Suggested fix: Accept for this feature — functions are correct and typecheck-verified. For future features, agents should implement only the functions required by the current wave's specs.

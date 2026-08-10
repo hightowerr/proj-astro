@@ -4,6 +4,98 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-08-08] retro | sooner-alert COMPLETE
+
+- **Picked up**: Phase 5 RETRO for sooner-alert feature (all 12 specs, 6 waves).
+- **Result**: Loop COMPLETE.
+  - Patterns extracted: 0 (all patterns reapplied from prior features).
+  - Friction analysis: 3 signals. Calendar validation gap (AGENT — resolved). Inline SMS templates (AGENT — resolved). Forward-building query module (AGENT — accepted).
+  - Drift analysis: 1 evolution (D4 swap pill location), 2 accepted shortcuts (D1 state 4A, D5 optional SWAP tags). 3 shortcuts fixed pre-retro (D2, D3, D6). Post-fix ratio: 33%.
+  - Architecture context updated: §5 sooner alerts content model, §6 sooner alert lifecycle state machine, §7 sooner alert + sooner swap key flow, §10 invariants 27 (score-neutral swaps) and 28 (vacancy guard), §4 expire-offers cron description. Progress tracker and roadmap updated.
+  - Evolution/shortcut ratio: 1/2 (post-fix).
+  - Key learning: When a new booking path replicates an existing path (acceptSoonerAlert vs acceptOffer), the spec must enumerate all safety checks from the original path. The agent will not infer them.
+
+---
+
+## [2026-08-08] fix | sooner-alert D2/D3/D6 shortcut remediation
+
+- **Picked up**: Fix 3 shortcuts identified in drift audit before RETRO.
+- **Result**: All 3 fixed. `pnpm check` clean (1 pre-existing seed script error). Shortcut ratio dropped from 83% to 33%.
+  - **D2**: Extracted `buildSoonerAlertOfferSms()` and `buildSoonerSwapConfirmationSms()` from inline templates in slot-recovery.ts to messages.ts. Consolidated redundant alert query in confirmation SMS path (F4 from backend verify).
+  - **D3**: Added 160-char segment check to `buildSoonerAlertOfferSms()`. Falls back to short template (drops service name) when full template exceeds limit.
+  - **D6**: Added vacated row cross-link query in appointments page (joins sooner_alerts → slotOpenings → appointments). "New booking →" link renders in Outcome column for vacated rows.
+- **Unresolved**: D1 (state 4A — requires polling infra) and D5 (optional row SWAP tags) accepted as-is.
+
+---
+
+## [2026-08-08] fix | sooner-alert UI verify remediation
+
+- **Picked up**: Fix blocking issues from UI verification report (specs 03 + 12).
+- **Result**: 4 fixes applied. `pnpm check` clean (1 pre-existing seed script error, not ours).
+  - **Fix 1**: Unicode escape `Saving\u2026` in JSX text wrapped in expression braces.
+  - **Fix 2**: Swap origin query scoped to `matchedSlotOpeningId` instead of customer-wide.
+  - **Fix 3**: Ledger query extended with `OR (status='cancelled' AND resolutionReason='sooner_swap_vacated')` to include vacated rows.
+  - **Fix 4**: Deposit text override — "Carried over" on manage page for sooner_swap source, "moved" on appointment detail via `soonerSwapVacated` modifier on PaymentCard.
+- **Descoped**: State 4A (swap-in-progress takeover) — requires polling infrastructure the app does not have. Row-level SWAP tags remain optional per spec.
+- **Unresolved**: Seed script cross-reference gaps block end-to-end timeline/swap-count verification (data issue, not code).
+
+---
+
+## [2026-08-08] fix + log | sooner-alert F1 remediation
+
+- **Picked up**: Fix F1 (calendar conflict validation gap in `acceptSoonerAlert`) and log all verify findings as friction signals.
+- **Result**: F1 fixed. Added `validateBookingConflict()` to `acceptSoonerAlert()` matching the `acceptOffer()` pattern. `pnpm check` clean. 2 friction signals logged: `sooner-alert-calendar-validation-gap.md` (resolved), `sooner-alert-inline-sms-templates.md` (F2-F4, deferred to RETRO). F1 added to `current-issues.md` as resolved.
+- **Unresolved**: F2-F4 (inline SMS templates, segment check, redundant queries) deferred to RETRO.
+
+---
+
+## [2026-08-08] implement | sooner-alert specs 03 + 12 (UI)
+
+- **Picked up**: Phase 2 IMPLEMENT for deferred UI specs 03 (manage page) and 12 (dashboard visibility).
+- **Result**: Both specs implemented. `pnpm check` clean. 0 deviations.
+  - **Spec 03** (manage page UI): "Get seen sooner" section in appointment card. 10 states: tier gate (section hidden for non-top), toggle ON/OFF with optimistic update, saving spinner, inline error rollback, matched state (SMS icon + "Sent" pill), swap landed (dismissible green note with origin date). Toggle calls POST/DELETE on `/api/manage/[token]/sooner-alert`. Section uses hairline separator inside existing card.
+  - **Spec 12** (dashboard + appointment detail): Sooner Swap green badge on swapped-in appointments, grey "Vacated · Swapped" badge on vacated appointments. New generic `TimelineBlock` component (dot + line + text + optional link + mono timestamp). Appointment detail timeline shows swap context, SMS offer, deposit entries with cross-links. Slot recovery section on appointments page shows swap count pill (bolt icon + mono font + green bg) when count > 0. Ledger shows "Cancelled · swapped" for vacated rows.
+  - **New files (1)**: `components/timeline-block.tsx`
+  - **Modified files (5)**: `manage/[token]/page.tsx`, `manage-booking-view.tsx`, `appointments/[id]/page.tsx`, `appointments/page.tsx`, `appointments-table.tsx`, `queries/appointments.ts`
+- **Unresolved**: Phase 3 (VERIFY) for all remaining waves must run in a separate fresh session. Row-level SWAP tags on recovery rows dropped (spec says optional).
+
+---
+
+## [2026-08-07] shape+implement | sooner-alert waves 1-2 (partial)
+
+- **Picked up**: Full SHAPE + Phase 2 IMPLEMENT for sooner-alert feature (top-tier priority rebooking via manage page — 12 specs, 6 waves, fullstack).
+- **Result**: Shape complete + waves 1-2 partially implemented. `pnpm check` clean after each slice. 0 deviations.
+  - **Shape**: 12 specs pre-written with BUILD-ORDER, design review (5 HTML prototypes), and ADR. Shape doc, slices doc, 12 slice plans created. 4 codebase spikes run. Findings: appointments.source is text not enum, slotOffers needs source column, appointmentEventTypeEnum needs sooner_swap_vacated.
+  - **Wave 1** (foundation, 1 slice): Spec 01 — `soonerAlerts` table, `soonerAlertStatus` pgEnum (5 values), `sooner_swap_vacated` added to `appointmentEventTypeEnum`, `priorityExpiresAt` + `excludeCustomerId` on `slotOpenings`, `source` on `slotOffers`, `sooner_swap` on appointments.source type. Migration 0045.
+  - **Wave 2** (3 of 4 slices): Spec 02 — POST/DELETE at `/api/manage/[token]/sooner-alert`, tier gate (403 non-top), new `queries/sooner-alerts.ts` module with 8 functions. Spec 04 — `findMatchingSoonerAlert` + `matchSoonerAlert` inserted into `createSlotOpeningFromCancellation` between slot creation and offer loop trigger; priority window set on match. Spec 09 — NOT EXISTS `sooner_swap_vacated` filter added to both `scoring.ts` and `no-show-scoring.ts` aggregate queries.
+  - **New files (3)**: `queries/sooner-alerts.ts`, `manage/[token]/sooner-alert/route.ts`, `drizzle/0045_sooner_alerts.sql`
+  - **Modified files (4)**: `schema.ts`, `slot-recovery.ts`, `queries/scoring.ts`, `queries/no-show-scoring.ts`
+- **Unresolved**: Spec 12 (dashboard visibility) deferred — UI-heavy. Waves 3-6 pending. Phase 3 (VERIFY) must run in a separate fresh session.
+
+---
+
+## [2026-08-07] verify | sooner-alert waves 1-2
+
+- **Picked up**: Phase 3 VERIFY for waves 1-2 (independent verifier, fresh session).
+- **Result**: Wave 1: 9/10 PASS, 1 DEFECT (appointments_source_check constraint missing 'sooner_swap'). Fixed. Wave 2: 17/17 PASS. 1 trajectory flag (forward-building query functions). Verdict: PASS WITH FLAGS.
+- **Unresolved**: Friction logged (forward-building-query-module).
+
+---
+
+## [2026-08-07] implement | sooner-alert waves 3-6
+
+- **Picked up**: Phase 2 IMPLEMENT for waves 3-6 (backend specs only — specs 05, 06, 07, 08, 10, 11).
+- **Result**: All 6 backend specs implemented. `pnpm check` clean. 0 deviations.
+  - **Wave 3** (2 of 3): Spec 05 — priority window guard in offer-loop route (skip openings with active priorityExpiresAt). Cancel-clears-priority added to cancelSoonerAlert. Spec 06 — sooner alert SMS built inline in matching block (firstName, time, service, days-before, original date, "Reply YES within 30 min to swap"). Slot offer created with `source: 'sooner_alert'`.
+  - **Wave 4** (2 slices): Spec 07 — `acceptSoonerAlert()` function in slot-recovery.ts. Inbound handler branches on `offer.source === 'sooner_alert'`. Creates appointment with `source: 'sooner_swap'`. Sends confirmation SMS ("Swapped! You're now booked for..."). Triggers `executeSoonerSwap`. Spec 11 — expire-offers cron extended with `expireMatchedAlerts()` + `expireStaleAlerts()`. Freed openings re-trigger offer loop.
+  - **Wave 5** (1 slice): Spec 08 — new `sooner-swap.ts`. Cancels original appointment (`sooner_swap_vacated` event, `cancellationSource: 'system'`). Refunds deposit via `processRefund` (non-blocking). Deletes calendar event (best-effort). Creates vacancy slot opening with `excludeCustomerId`.
+  - **Wave 6** (1 slice): Spec 10 — `excludeCustomerId` filter added to `getEligibleCustomers`. Vacancy slot opening creation + offer loop trigger in `executeSoonerSwap`.
+  - **New files (1)**: `sooner-swap.ts`
+  - **Modified files (5)**: `slot-recovery.ts`, `queries/appointments.ts`, `jobs/offer-loop/route.ts`, `jobs/expire-offers/route.ts`, `twilio/inbound/route.ts`
+- **Unresolved**: Specs 03 (manage page UI) and 12 (dashboard visibility) deferred — both UI-heavy. Phase 3 (VERIFY) for waves 3-6 must run in a separate fresh session.
+
+---
+
 ## [2026-08-02] verify+drift+retro | virtual-services ALL waves
 
 - **Picked up**: Phases 3-5 for virtual-services (verify wave 2, drift audit all specs, retro).

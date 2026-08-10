@@ -87,7 +87,7 @@ A multi-tenant appointment booking and no-show risk management system for servic
 | Job | Schedule | Lock ID | Purpose |
 |-----|----------|---------|---------|
 | `resolve-outcomes` | Daily 00:00 UTC | 482173 | Settle financial outcomes for ended appointments |
-| `expire-offers` | Daily 01:00 UTC | 482174 | Expire unanswered slot recovery offers |
+| `expire-offers` | Daily 01:00 UTC | 482174 | Expire unanswered slot recovery offers + matched sooner alerts past 30-min priority window + active alerts past original appointment date |
 | `recompute-scores` | Daily 02:00 UTC | 482175 | Recalculate customer tier scores |
 | `recompute-no-show-stats` | Daily 02:00 UTC | 482177 | Update no-show frequency stats |
 | `send-email-reminders` | Daily 02:00 UTC | 202603171 | Send email reminders via Resend |
@@ -110,6 +110,7 @@ A multi-tenant appointment booking and no-show risk management system for servic
 | Message templates | `messageTemplates` table | Rendered at send time | Yes (DB-managed templates) |
 | Landing page | Hardcoded JSX in `src/app/page.tsx` | Static RSC | No — intentionally locked to code |
 | Design tokens | CSS custom properties in `globals.css` | Tailwind utilities | No — design system is code-managed |
+| Sooner Alerts | `soonerAlerts` table | Dashboard + Manage page | Yes (customer self-service + system-driven matching) |
 
 ## 6. State Machines & Lifecycles
 
@@ -182,6 +183,17 @@ canceled ──→ active    (new checkout + webhook onSubscriptionActive)
 ```
 none ──→ pending (request sent) ──→ confirmed (customer responds)
                                 ──→ expired   (cron: expire-confirmations)
+```
+
+### Sooner Alert Lifecycle
+
+```
+active ──→ matched  (cancellation creates matching opening)
+       ──→ expired  (original appointment passes without match)
+       ──→ cancelled (customer cancels alert)
+
+matched ──→ accepted (customer replies YES — triggers Sooner Swap)
+        ──→ expired  (30-min priority window lapses)
 ```
 
 ## 7. Key Flows
@@ -259,6 +271,17 @@ none ──→ pending (request sent) ──→ confirmed (customer responds)
 
 **Calendar disconnection:** When Calendar OAuth disconnects, virtual services are hidden from the booking page, the settings toggle is disabled, and slot recovery skips virtual openings. Existing virtual appointments are unaffected (Meet links are denormalized on the appointment row).
 
+### Sooner Alert + Sooner Swap
+
+1. Top-tier customer registers alert from manage page (same event type, future booking)
+2. When any cancellation creates a slot opening matching the alert's event type:
+   a. System sets 30-minute priority window on the opening
+   b. Sends priority SMS to alert holder
+3. Alert holder replies YES → new appointment created (source: sooner_swap)
+4. Original appointment auto-cancelled (sooner_swap_vacated — no score impact)
+5. Refund on original deposit, new charge for earlier slot
+6. Vacated slot enters general recovery (with customer exclusion guard)
+
 ## 8. Authorization Model
 
 | Operation | Who | Enforcement | Location |
@@ -329,6 +352,8 @@ none ──→ pending (request sent) ──→ confirmed (customer responds)
 24. **Paywall reconciliation checks Polar API before rendering** — if `shop.polarCustomerId` exists, the paywall page verifies with Polar that the merchant is actually canceled. If Polar says active, heals DB and redirects. API failure falls through to paywall. `src/app/app/billing/subscribe/page.tsx`.
 25. **Virtual bookings require Calendar OAuth at three entry points** — service settings toggle, booking page query, and slot recovery offer loop all check for active calendar connection before allowing virtual service creation/display/offering. `src/lib/google-calendar.ts`, `src/lib/queries/event-types.ts`, `src/lib/slot-recovery.ts`.
 26. **Calendar call is transactional for virtual, best-effort for physical** — when `isVirtual = true`, calendar event creation failure rolls back the booking. `src/lib/queries/appointments.ts`.
+27. **Sooner Swap cancellations are score-neutral** — `sooner_swap_vacated` appointment events are excluded from the reliability scoring pipeline. A system-initiated cancellation must not penalise the customer. `src/lib/scoring.ts`.
+28. **Vacancy guard excludes swap originator** — when a Sooner Swap vacates a slot, `excludeCustomerId` on the slot opening prevents offering the vacated slot back to the customer who just swapped out. `src/lib/slot-recovery.ts`.
 
 ## 11. Codebase Quality Assessment
 

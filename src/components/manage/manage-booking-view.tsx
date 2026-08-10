@@ -39,6 +39,7 @@ interface ManageBookingViewProps {
     eventTypeName?: string | null;
     isVirtual: boolean;
     meetLink: string | null;
+    source: string | null;
   };
   customer: {
     fullName: string;
@@ -67,6 +68,12 @@ interface ManageBookingViewProps {
     stripeRefundId: string | null;
   } | null;
   token: string;
+  tier: "top" | "neutral" | "risk" | null;
+  soonerAlert: {
+    status: string;
+    matchedAt: string | null;
+  } | null;
+  swapOriginDate: string | null;
 }
 
 const formatCurrency = (amountCents: number, currency: string) =>
@@ -92,6 +99,9 @@ export function ManageBookingView({
   policy,
   payment,
   token,
+  tier,
+  soonerAlert,
+  swapOriginDate,
 }: ManageBookingViewProps) {
   const [isCancelling, setIsCancelling] = useState(false);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
@@ -101,6 +111,14 @@ export function ManageBookingView({
   const [preferencesMessage, setPreferencesMessage] = useState<string | null>(
     null
   );
+
+  // Sooner Alert state
+  const [alertActive, setAlertActive] = useState(
+    soonerAlert?.status === "active" || soonerAlert?.status === "matched"
+  );
+  const [alertSaving, setAlertSaving] = useState(false);
+  const [alertError, setAlertError] = useState<string | null>(null);
+  const [swapBannerDismissed, setSwapBannerDismissed] = useState(false);
 
   const eligibility = calculateCancellationEligibility(
     appointment.startsAt,
@@ -153,6 +171,36 @@ export function ManageBookingView({
     0,
     Math.ceil((appointment.startsAt.getTime() - now.getTime()) / 60_000)
   );
+
+  // Sooner Alert: determine section visibility and state
+  const isActiveBooking = appointment.status === "booked";
+  const showSoonerAlertSection =
+    tier === "top" && isActiveBooking && !isPast;
+  const isMatched = soonerAlert?.status === "matched";
+  const isSwapLanded =
+    appointment.source === "sooner_swap" && swapOriginDate && !swapBannerDismissed;
+
+  const handleSoonerAlertToggle = async () => {
+    const nextActive = !alertActive;
+    setAlertActive(nextActive);
+    setAlertSaving(true);
+    setAlertError(null);
+
+    try {
+      const response = await fetch(`/api/manage/${token}/sooner-alert`, {
+        method: nextActive ? "POST" : "DELETE",
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to save");
+      }
+    } catch {
+      setAlertActive(!nextActive);
+      setAlertError("Couldn\u2019t save that just now. Try again.");
+    } finally {
+      setAlertSaving(false);
+    }
+  };
 
   const handleEmailPreferenceChange = async (
     event: React.ChangeEvent<HTMLInputElement>
@@ -422,7 +470,9 @@ export function ManageBookingView({
                     {formatCurrency(payment.amountCents, payment.currency)}
                   </p>
                   <p className="text-sm capitalize" style={{ color: "var(--al-on-surface-variant)" }}>
-                    Status: {formatStatus(payment.status)}
+                    {appointment.source === "sooner_swap"
+                      ? "Carried over"
+                      : `Status: ${formatStatus(payment.status)}`}
                   </p>
                 </>
               ) : (
@@ -435,6 +485,181 @@ export function ManageBookingView({
             </div>
           </div>
         </div>
+
+        {/* Sooner Alert section — hairline-separated, inside the card */}
+        {showSoonerAlertSection && (
+          <>
+            <div style={{ borderTop: "1px solid var(--al-ghost-border)", margin: "1rem 0 0" }} />
+            <div className="pt-4">
+              {isMatched ? (
+                // State 1C: Matched — SMS sent, waiting for reply
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="text-base font-semibold" style={{ color: "var(--al-on-surface)" }}>
+                        Get seen sooner
+                      </h3>
+                      <p className="text-sm" style={{ color: "var(--al-on-surface-variant)" }}>
+                        Check your texts
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="material-symbols-outlined"
+                        style={{ fontSize: 20, color: "var(--al-status-positive)" }}
+                        aria-hidden="true"
+                      >
+                        sms
+                      </span>
+                      <span
+                        className="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold"
+                        style={{
+                          background: "var(--al-status-positive-bg)",
+                          color: "var(--al-status-positive)",
+                        }}
+                      >
+                        Sent
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-sm" style={{ color: "var(--al-on-surface-variant)" }}>
+                    We&rsquo;ve found an earlier slot for you. Reply to the text to take it &mdash; this booking stays as it is until you do.
+                  </p>
+                </div>
+              ) : (
+                // States 1A/1B: Toggle ON/OFF
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 id="sooner-alert-label" className="text-base font-semibold" style={{ color: "var(--al-on-surface)" }}>
+                        Get seen sooner
+                      </h3>
+                      <p className="text-sm" style={{ color: "var(--al-on-surface-variant)" }}>
+                        Text me if something opens up
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={alertActive}
+                      aria-labelledby="sooner-alert-label"
+                      disabled={alertSaving}
+                      onClick={handleSoonerAlertToggle}
+                      className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                      style={{
+                        background: alertActive ? "var(--al-primary)" : "var(--al-surface-container-high)",
+                        opacity: alertSaving ? 0.6 : 1,
+                        "--tw-ring-color": "var(--al-focus-ring)",
+                      } as React.CSSProperties}
+                    >
+                      <span
+                        className="pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-150"
+                        style={{
+                          transform: alertActive ? "translateX(1.25rem)" : "translateX(0)",
+                        }}
+                      />
+                    </button>
+                  </div>
+
+                  {/* State 2A: Saving */}
+                  {alertSaving && (
+                    <p className="text-sm flex items-center gap-2" style={{ color: "var(--al-on-surface-variant)" }}>
+                      <span
+                        className="inline-block h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent"
+                        aria-hidden="true"
+                      />
+                      {"Saving\u2026"}
+                    </p>
+                  )}
+
+                  {/* State 2B: Error */}
+                  {alertError && (
+                    <div className="flex items-center gap-2 text-sm" style={{ color: "var(--al-error)" }}>
+                      <span
+                        className="material-symbols-outlined"
+                        style={{ fontSize: 16 }}
+                        aria-hidden="true"
+                      >
+                        error
+                      </span>
+                      {alertError}
+                    </div>
+                  )}
+
+                  {/* State 1A: OFF — copy */}
+                  {!alertActive && !alertSaving && !alertError && (
+                    <p className="text-sm" style={{ color: "var(--al-on-surface-variant)" }}>
+                      If an earlier {appointment.eventTypeName ?? "appointment"} slot opens, we&rsquo;ll text you first.
+                    </p>
+                  )}
+
+                  {/* State 1B: ON — copy + status indicator */}
+                  {alertActive && !alertSaving && (
+                    <>
+                      <p className="text-sm" style={{ color: "var(--al-on-surface-variant)" }}>
+                        We&rsquo;ll text you if a {appointment.eventTypeName ?? "appointment"} slot opens before{" "}
+                        {formatInTimeZone(appointment.startsAt, shop.timezone, "MMMM d")}.
+                      </p>
+                      <div className="flex items-center gap-2 pt-1">
+                        <span
+                          className="inline-block h-2 w-2 rounded-full"
+                          style={{ background: "var(--al-status-positive)" }}
+                          aria-hidden="true"
+                        />
+                        <span
+                          className="text-xs font-bold tracking-widest"
+                          style={{ color: "var(--al-status-positive)", textTransform: "uppercase" }}
+                        >
+                          Watching for earlier slots
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* State 4B: Swap landed — dismissible green note */}
+        {isSwapLanded && (
+          <>
+            <div style={{ borderTop: "1px solid var(--al-ghost-border)", margin: "1rem 0 0" }} />
+            <div
+              className="mt-4 flex items-center justify-between rounded-lg px-4 py-3"
+              style={{
+                background: "var(--al-status-positive-bg)",
+                border: "1px solid var(--al-status-positive-border)",
+              }}
+            >
+              <div className="flex items-center gap-2">
+                <span
+                  className="material-symbols-outlined"
+                  style={{ fontSize: 18, color: "var(--al-status-positive)" }}
+                  aria-hidden="true"
+                >
+                  check_circle
+                </span>
+                <p className="text-sm font-medium" style={{ color: "var(--al-status-positive)" }}>
+                  Moved from{" "}
+                  {formatInTimeZone(new Date(swapOriginDate!), shop.timezone, "EEEE, MMMM d")}
+                  {" "}&mdash; you&rsquo;re all set for the earlier slot.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSwapBannerDismissed(true)}
+                className="shrink-0 rounded p-1"
+                style={{ color: "var(--al-on-surface-variant)" }}
+                aria-label="Dismiss"
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: 18 }} aria-hidden="true">
+                  close
+                </span>
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       <div className="rounded-2xl p-6 space-y-4" style={{

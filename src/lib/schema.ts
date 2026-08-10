@@ -145,6 +145,15 @@ export const appointmentEventTypeEnum = pgEnum("appointment_event_type", [
   "refund_issued",
   "refund_failed",
   "dispute_opened",
+  "sooner_swap_vacated",
+]);
+
+export const soonerAlertStatusEnum = pgEnum("sooner_alert_status", [
+  "active",
+  "matched",
+  "accepted",
+  "expired",
+  "cancelled",
 ]);
 
 export const messageChannelEnum = pgEnum("message_channel", ["sms", "email"]);
@@ -602,7 +611,7 @@ export const appointments = pgTable(
     lastEventId: uuid("last_event_id").references((): any => appointmentEvents.id, {
       onDelete: "set null",
     }),
-    source: text("source").$type<"web" | "slot_recovery">(),
+    source: text("source").$type<"web" | "slot_recovery" | "sooner_swap">(),
     sourceSlotOpeningId: uuid("source_slot_opening_id").references(
       (): any => slotOpenings.id,
       { onDelete: "set null" }
@@ -653,7 +662,7 @@ export const appointments = pgTable(
     ),
     check(
       "appointments_source_check",
-      sql`${table.source} in ('web', 'slot_recovery')`
+      sql`${table.source} in ('web', 'slot_recovery', 'sooner_swap')`
     ),
     check(
       "appointments_deposit_skipped_check",
@@ -822,6 +831,13 @@ export const slotOpenings = pgTable(
     status: text("status")
       .$type<"open" | "filled" | "expired">()
       .notNull(),
+    priorityExpiresAt: timestamp("priority_expires_at", {
+      withTimezone: true,
+    }),
+    excludeCustomerId: uuid("exclude_customer_id").references(
+      () => customers.id,
+      { onDelete: "set null" }
+    ),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -852,6 +868,9 @@ export const slotOffers = pgTable(
       .notNull()
       .references(() => customers.id, { onDelete: "cascade" }),
     channel: text("channel").$type<"sms">().notNull(),
+    source: text("source")
+      .$type<"slot_recovery" | "sooner_alert">()
+      .default("slot_recovery"),
     status: text("status")
       .$type<"sent" | "accepted" | "expired" | "declined">()
       .notNull(),
@@ -877,6 +896,10 @@ export const slotOffers = pgTable(
       .on(table.status, table.expiresAt)
       .where(sql`${table.status} = 'sent'`),
     check("slot_offers_channel_check", sql`${table.channel} in ('sms')`),
+    check(
+      "slot_offers_source_check",
+      sql`${table.source} in ('slot_recovery', 'sooner_alert')`
+    ),
     check(
       "slot_offers_status_check",
       sql`${table.status} in ('sent', 'accepted', 'expired', 'declined')`
@@ -989,6 +1012,45 @@ export const messageOptOuts = pgTable(
   },
   (table) => [index("message_opt_outs_customer_id_idx").on(table.customerId)]
 );
+
+export const soonerAlerts = pgTable(
+  "sooner_alerts",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    shopId: uuid("shop_id")
+      .notNull()
+      .references(() => shops.id, { onDelete: "cascade" }),
+    appointmentId: uuid("appointment_id")
+      .notNull()
+      .references(() => appointments.id, { onDelete: "cascade" }),
+    eventTypeId: uuid("event_type_id")
+      .notNull()
+      .references(() => eventTypes.id, { onDelete: "cascade" }),
+    customerId: uuid("customer_id")
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    status: soonerAlertStatusEnum("status").default("active").notNull(),
+    matchedSlotOpeningId: uuid("matched_slot_opening_id").references(
+      () => slotOpenings.id,
+      { onDelete: "set null" }
+    ),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+    matchedAt: timestamp("matched_at", { withTimezone: true }),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    expiredAt: timestamp("expired_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("sooner_alerts_appointment_unique").on(table.appointmentId),
+    index("sooner_alerts_shop_status_idx").on(table.shopId, table.status),
+    index("sooner_alerts_customer_id_idx").on(table.customerId),
+    index("sooner_alerts_event_type_idx").on(table.eventTypeId, table.status),
+  ]
+);
+
+export type SoonerAlert = typeof soonerAlerts.$inferSelect;
+export type NewSoonerAlert = typeof soonerAlerts.$inferInsert;
 
 export const processedStripeEvents = pgTable("processed_stripe_events", {
   id: text("id").primaryKey(),

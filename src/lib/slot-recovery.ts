@@ -10,8 +10,16 @@ import {
   fetchCalendarEventsWithCache,
   isAllDayEvent,
 } from "@/lib/google-calendar-cache";
-import { sendBookingConfirmationSMS } from "@/lib/messages";
+import {
+  buildSoonerAlertOfferSms,
+  buildSoonerSwapConfirmationSms,
+  sendBookingConfirmationSMS,
+} from "@/lib/messages";
 import { createAppointment, getBookingSettingsForShop } from "@/lib/queries/appointments";
+import {
+  findMatchingSoonerAlert,
+  matchSoonerAlert,
+} from "@/lib/queries/sooner-alerts";
 import { acquireLock, isInCooldown, releaseLock, setCooldown } from "@/lib/redis";
 import {
   appointments,
@@ -26,8 +34,11 @@ import {
   shops,
   slotOffers,
   slotOpenings,
+  soonerAlerts,
 } from "@/lib/schema";
 import { sendTwilioSms } from "@/lib/twilio";
+
+const SOONER_ALERT_PRIORITY_WINDOW_MS = 30 * 60 * 1000;
 
 const isDuplicateSlotOpeningError = (error: unknown): boolean => {
   if (typeof error !== "object" || error === null) {
@@ -73,6 +84,129 @@ export async function createSlotOpeningFromCancellation(
     if (!slotOpening) {
       console.error(`Slot opening insert returned no row for appointment ${appointment.id}`);
       return;
+    }
+
+    // Sooner Alert matching: check for active alerts before triggering general offer loop
+    if (appointment.eventTypeId) {
+      try {
+        const match = await findMatchingSoonerAlert({
+          shopId: appointment.shopId,
+          eventTypeId: appointment.eventTypeId,
+          slotOpeningStartsAt: appointment.startsAt,
+        });
+
+        if (match) {
+          const matched = await matchSoonerAlert(match.alert.id, slotOpening.id);
+          if (matched) {
+            // Set priority window on the slot opening
+            await db
+              .update(slotOpenings)
+              .set({
+                priorityExpiresAt: new Date(
+                  Date.now() + SOONER_ALERT_PRIORITY_WINDOW_MS
+                ),
+              })
+              .where(eq(slotOpenings.id, slotOpening.id));
+
+            console.warn("[slot-recovery] sooner alert matched", {
+              slotOpeningId: slotOpening.id,
+              alertId: matched.id,
+              customerId: matched.customerId,
+            });
+
+            // Send priority SMS to the alert holder
+            try {
+              const [customer] = await db
+                .select({
+                  phone: customers.phone,
+                  fullName: customers.fullName,
+                })
+                .from(customers)
+                .where(eq(customers.id, matched.customerId))
+                .limit(1);
+
+              if (customer?.phone) {
+                const firstName = customer.fullName.split(" ")[0] ?? customer.fullName;
+                const openingDate = appointment.startsAt.toLocaleDateString(
+                  "en-GB",
+                  { weekday: "short", day: "numeric", month: "short" }
+                );
+                const openingTime = appointment.startsAt.toLocaleTimeString(
+                  "en-GB",
+                  { hour: "2-digit", minute: "2-digit" }
+                );
+                const originalDate =
+                  match.appointmentStartsAt.toLocaleDateString("en-GB", {
+                    weekday: "short",
+                    day: "numeric",
+                    month: "short",
+                  });
+                const daysBefore = Math.round(
+                  (match.appointmentStartsAt.getTime() -
+                    appointment.startsAt.getTime()) /
+                    (1000 * 60 * 60 * 24)
+                );
+
+                let serviceName = "";
+                let isVirtual = false;
+                if (appointment.eventTypeId) {
+                  const [et] = await db
+                    .select({
+                      name: eventTypes.name,
+                      isVirtual: eventTypes.isVirtual,
+                    })
+                    .from(eventTypes)
+                    .where(eq(eventTypes.id, appointment.eventTypeId))
+                    .limit(1);
+                  serviceName = et?.name ?? "";
+                  isVirtual = et?.isVirtual ?? false;
+                }
+
+                const smsBody = buildSoonerAlertOfferSms({
+                  firstName,
+                  openingTime,
+                  openingDate,
+                  serviceName,
+                  daysBefore,
+                  originalDate,
+                  isVirtual,
+                });
+
+                await sendTwilioSms({ to: customer.phone, body: smsBody });
+
+                // Create slot offer with source 'sooner_alert'
+                const expiresAt = new Date(
+                  Date.now() + SOONER_ALERT_PRIORITY_WINDOW_MS
+                );
+                await db
+                  .insert(slotOffers)
+                  .values({
+                    slotOpeningId: slotOpening.id,
+                    customerId: matched.customerId,
+                    channel: "sms",
+                    source: "sooner_alert",
+                    status: "sent",
+                    expiresAt,
+                  })
+                  .onConflictDoNothing();
+              }
+            } catch (smsError) {
+              console.error(
+                `[slot-recovery] sooner alert SMS failed for alert ${matched.id}:`,
+                smsError
+              );
+            }
+
+            return;
+          }
+        }
+      } catch (error) {
+        // Sooner Alert matching is non-blocking — fall through to general offer loop
+        console.error(
+          `[slot-recovery] sooner alert matching failed for opening ${slotOpening.id}:`,
+          error
+        );
+      }
     }
 
     const appUrl = process.env.APP_URL;
@@ -307,6 +441,10 @@ export async function getEligibleCustomers(
           : sql`true`,
         excludeHighNoShowFromOffers
           ? sql`(${customerNoShowStats.noShowCount} is null or ${customerNoShowStats.noShowCount} < 2)`
+          : sql`true`,
+        // Vacancy guard: exclude the customer who just swapped out of this slot
+        slotOpening.excludeCustomerId
+          ? sql`${customers.id} <> ${slotOpening.excludeCustomerId}`
           : sql`true`
       )
     )
@@ -714,6 +852,258 @@ export async function acceptOffer(
         await releaseLock(lockKey, lock.lockId);
       } catch (error) {
         console.error("Failed to release slot recovery lock", { lockKey, error });
+      }
+    }
+  }
+}
+
+/**
+ * Accept a Sooner Alert offer: create a new appointment for the earlier slot,
+ * mark the alert as accepted, then trigger Sooner Swap execution.
+ */
+export async function acceptSoonerAlert(
+  openOffer: OpenOffer
+): Promise<{ bookingId: string; paymentUrl: string }> {
+  const startedAt = Date.now();
+  const { offer, slotOpening, customer, shop } = openOffer;
+  const lockKey = `slot_lock:${slotOpening.shopId}:${slotOpening.startsAt.toISOString()}`;
+
+  console.warn("[slot-recovery] sooner alert accept start", {
+    slotOpeningId: slotOpening.id,
+    offerId: offer.id,
+    customerId: customer.id,
+  });
+
+  const lock = await acquireLock(lockKey, 30);
+  if (!lock.acquired) {
+    throw new Error("SLOT_TAKEN");
+  }
+
+  try {
+    // Re-verify slot and offer status
+    const [fresh] = await db
+      .select({
+        slotStatus: slotOpenings.status,
+        offerStatus: slotOffers.status,
+      })
+      .from(slotOpenings)
+      .innerJoin(slotOffers, eq(slotOffers.id, offer.id))
+      .where(
+        and(
+          eq(slotOpenings.id, slotOpening.id),
+          eq(slotOffers.slotOpeningId, slotOpening.id)
+        )
+      )
+      .limit(1);
+
+    if (!fresh || fresh.slotStatus !== "open" || fresh.offerStatus !== "sent") {
+      throw new Error("SLOT_NO_LONGER_AVAILABLE");
+    }
+
+    // Look up event type details
+    let eventTypeDepositCents: number | null = null;
+    let eventTypeBufferMinutes: number | null = null;
+    let eventTypeIsVirtual = false;
+    if (slotOpening.eventTypeId) {
+      const [eventType] = await db
+        .select({
+          depositAmountCents: eventTypes.depositAmountCents,
+          bufferMinutes: eventTypes.bufferMinutes,
+          isVirtual: eventTypes.isVirtual,
+        })
+        .from(eventTypes)
+        .where(eq(eventTypes.id, slotOpening.eventTypeId))
+        .limit(1);
+      eventTypeDepositCents = eventType?.depositAmountCents ?? null;
+      eventTypeBufferMinutes = eventType?.bufferMinutes ?? null;
+      eventTypeIsVirtual = eventType?.isVirtual ?? false;
+    }
+
+    // Calendar conflict check — same pattern as acceptOffer
+    const bookingSettings = await getBookingSettingsForShop(slotOpening.shopId);
+    if (bookingSettings) {
+      const bufferForValidation =
+        eventTypeBufferMinutes ?? bookingSettings.defaultBufferMinutes ?? 0;
+      try {
+        await validateBookingConflict({
+          shopId: slotOpening.shopId,
+          startsAt: slotOpening.startsAt,
+          endsAt: slotOpening.endsAt,
+          timezone: bookingSettings.timezone,
+          bufferAfterMinutes: bufferForValidation,
+        });
+      } catch (error) {
+        if (error instanceof CalendarConflictError) {
+          throw new Error("SLOT_NO_LONGER_AVAILABLE");
+        }
+        console.warn("[slot-recovery] sooner alert calendar validation error (non-blocking)", {
+          slotOpeningId: slotOpening.id,
+          error,
+        });
+      }
+    }
+
+    const durationMinutes = Math.round(
+      (slotOpening.endsAt.getTime() - slotOpening.startsAt.getTime()) / 60000
+    );
+
+    const bookingBaseUrl = `${appOrigin}/book/${shop.slug}`;
+    const booking = await createAppointment({
+      shopId: slotOpening.shopId,
+      startsAt: slotOpening.startsAt,
+      durationMinutes,
+      eventTypeId: slotOpening.eventTypeId ?? null,
+      eventTypeIsVirtual,
+      eventTypeDepositCents,
+      eventTypeBufferMinutes,
+      customer: {
+        fullName: customer.fullName,
+        phone: customer.phone,
+        email: customer.email,
+        smsOptIn: true,
+      },
+      source: "sooner_swap",
+      sourceSlotOpeningId: slotOpening.id,
+      bookingBaseUrl,
+      paymentsEnabled: shop.stripeOnboardingStatus === "complete",
+    });
+
+    // Atomically update slot, offer, and alert status.
+    // .returning() guards ensure we detect stale-state races — if either
+    // update is a no-op, the whole transaction rolls back.
+    const alertRow = await db.transaction(async (tx) => {
+      const now = new Date();
+
+      // Mark slot as filled
+      const [updatedSlot] = await tx
+        .update(slotOpenings)
+        .set({ status: "filled", updatedAt: now })
+        .where(
+          and(eq(slotOpenings.id, slotOpening.id), eq(slotOpenings.status, "open"))
+        )
+        .returning({ id: slotOpenings.id });
+
+      if (!updatedSlot) {
+        throw new Error("SLOT_NO_LONGER_AVAILABLE");
+      }
+
+      // Mark offer as accepted
+      const [updatedOffer] = await tx
+        .update(slotOffers)
+        .set({ status: "accepted", acceptedAt: now, updatedAt: now })
+        .where(
+          and(eq(slotOffers.id, offer.id), eq(slotOffers.status, "sent"))
+        )
+        .returning({ id: slotOffers.id });
+
+      if (!updatedOffer) {
+        throw new Error("SLOT_NO_LONGER_AVAILABLE");
+      }
+
+      // Find and mark the sooner alert as accepted
+      const [foundAlert] = await tx
+        .select({ id: soonerAlerts.id })
+        .from(soonerAlerts)
+        .where(
+          and(
+            eq(soonerAlerts.matchedSlotOpeningId, slotOpening.id),
+            eq(soonerAlerts.status, "matched")
+          )
+        )
+        .limit(1);
+
+      if (foundAlert) {
+        await tx
+          .update(soonerAlerts)
+          .set({ status: "accepted", acceptedAt: now })
+          .where(eq(soonerAlerts.id, foundAlert.id));
+      }
+
+      return foundAlert ?? null;
+    });
+
+    const paymentUrl = `${bookingBaseUrl}?appointment=${booking.appointment.id}`;
+
+    // Find the original appointment date for the confirmation message
+    let originalDate: string | null = null;
+    if (alertRow) {
+      const [origAppt] = await db
+        .select({ startsAt: appointments.startsAt })
+        .from(appointments)
+        .innerJoin(soonerAlerts, eq(soonerAlerts.appointmentId, appointments.id))
+        .where(eq(soonerAlerts.id, alertRow.id))
+        .limit(1);
+      if (origAppt) {
+        originalDate = origAppt.startsAt.toLocaleDateString("en-GB", {
+          day: "numeric",
+          month: "short",
+        });
+      }
+    }
+
+    const confirmSms = buildSoonerSwapConfirmationSms({
+      newDate: slotOpening.startsAt.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+      }),
+      newTime: slotOpening.startsAt.toLocaleTimeString("en-GB", {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      originalDate,
+    });
+
+    try {
+      await sendTwilioSms({ to: customer.phone, body: confirmSms });
+    } catch (smsError) {
+      console.error(
+        `[slot-recovery] sooner swap confirmation SMS failed:`,
+        smsError
+      );
+    }
+
+    // Trigger Sooner Swap execution (cancel original, refund, etc.)
+    if (alertRow) {
+      try {
+        const { executeSoonerSwap } = await import("@/lib/sooner-swap");
+        const [alertForSwap] = await db
+          .select({ appointmentId: soonerAlerts.appointmentId })
+          .from(soonerAlerts)
+          .where(eq(soonerAlerts.id, alertRow.id))
+          .limit(1);
+        if (alertForSwap) {
+          await executeSoonerSwap(
+            alertForSwap.appointmentId,
+            booking.appointment.id
+          );
+        }
+      } catch (swapError) {
+        console.error(
+          "[slot-recovery] sooner swap execution failed (non-blocking):",
+          swapError
+        );
+      }
+    }
+
+    await setCooldown(customer.id, 24 * 60 * 60);
+
+    console.warn("[slot-recovery] sooner alert accepted", {
+      slotOpeningId: slotOpening.id,
+      offerId: offer.id,
+      bookingId: booking.appointment.id,
+      durationMs: Date.now() - startedAt,
+    });
+
+    return { bookingId: booking.appointment.id, paymentUrl };
+  } finally {
+    if (lock.lockId) {
+      try {
+        await releaseLock(lockKey, lock.lockId);
+      } catch (error) {
+        console.error("Failed to release sooner alert lock", {
+          lockKey,
+          error,
+        });
       }
     }
   }
