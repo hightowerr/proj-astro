@@ -4,6 +4,10 @@ import { ManageBookingView } from "@/components/manage/manage-booking-view";
 import { db } from "@/lib/db";
 import { validateToken } from "@/lib/manage-tokens";
 import {
+  getCustomerTier,
+  getSoonerAlertForAppointment,
+} from "@/lib/queries/sooner-alerts";
+import {
   appointments,
   bookingSettings,
   customerContactPrefs,
@@ -12,6 +16,7 @@ import {
   payments,
   policyVersions,
   shops,
+  soonerAlerts,
 } from "@/lib/schema";
 
 export default async function ManagePage({
@@ -36,6 +41,9 @@ export default async function ManagePage({
       paymentStatus: appointments.paymentStatus,
       paymentRequired: appointments.paymentRequired,
       financialOutcome: appointments.financialOutcome,
+      source: appointments.source,
+      sourceSlotOpeningId: appointments.sourceSlotOpeningId,
+      customerId: customers.id,
       customerName: customers.fullName,
       customerEmail: customers.email,
       customerPhone: customers.phone,
@@ -88,6 +96,22 @@ export default async function ManagePage({
 
   const timezone = row.timezone ?? "UTC";
 
+  // Sooner Alert: fetch tier + alert state in parallel
+  const [tier, soonerAlert, swapOriginRow] = await Promise.all([
+    getCustomerTier(row.customerId, row.shopId),
+    getSoonerAlertForAppointment(row.appointmentId),
+    // For swap-landed state (4B): find original appointment date via slot opening
+    row.source === "sooner_swap" && row.sourceSlotOpeningId
+      ? db
+          .select({ originalStartsAt: appointments.startsAt })
+          .from(soonerAlerts)
+          .innerJoin(appointments, eq(appointments.id, soonerAlerts.appointmentId))
+          .where(eq(soonerAlerts.matchedSlotOpeningId, row.sourceSlotOpeningId))
+          .limit(1)
+          .then((rows) => rows[0] ?? null)
+      : Promise.resolve(null),
+  ]);
+
   return (
     <ManageBookingView
       appointment={{
@@ -102,6 +126,7 @@ export default async function ManagePage({
         eventTypeName: row.eventTypeName ?? null,
         isVirtual: row.isVirtual ?? false,
         meetLink: row.meetLink ?? null,
+        source: row.source ?? null,
       }}
       customer={{
         fullName: row.customerName,
@@ -134,6 +159,16 @@ export default async function ManagePage({
           : null
       }
       token={token}
+      tier={tier}
+      soonerAlert={
+        soonerAlert
+          ? {
+              status: soonerAlert.status,
+              matchedAt: soonerAlert.matchedAt?.toISOString() ?? null,
+            }
+          : null
+      }
+      swapOriginDate={swapOriginRow?.originalStartsAt.toISOString() ?? null}
     />
   );
 }

@@ -74,6 +74,18 @@ export async function POST(req: Request) {
     });
   }
 
+  // Sooner Alert priority window: skip if a priority offer is still active
+  if (
+    slotOpening.priorityExpiresAt &&
+    slotOpening.priorityExpiresAt > new Date()
+  ) {
+    return Response.json({
+      success: true,
+      skipped: true,
+      reason: "priority_window_active",
+    });
+  }
+
   const eligibleCustomers = await getEligibleCustomers(slotOpening);
   if (eligibleCustomers.length === 0) {
     await db

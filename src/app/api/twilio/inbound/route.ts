@@ -6,7 +6,11 @@ import {
   customerContactPrefs,
   messageOptOuts,
 } from "@/lib/schema";
-import { acceptOffer, findLatestOpenOffer } from "@/lib/slot-recovery";
+import {
+  acceptOffer,
+  acceptSoonerAlert,
+  findLatestOpenOffer,
+} from "@/lib/slot-recovery";
 
 export const runtime = "nodejs";
 
@@ -144,13 +148,23 @@ export async function POST(req: Request) {
         );
       }
 
-      await acceptOffer(openOffer);
-      console.warn("[twilio-inbound] offer accepted", {
-        from,
-        slotOpeningId: openOffer.slotOpening.id,
-        offerId: openOffer.offer.id,
-        durationMs: Date.now() - startedAt,
-      });
+      if (openOffer.offer.source === "sooner_alert") {
+        await acceptSoonerAlert(openOffer);
+        console.warn("[twilio-inbound] sooner alert accepted", {
+          from,
+          slotOpeningId: openOffer.slotOpening.id,
+          offerId: openOffer.offer.id,
+          durationMs: Date.now() - startedAt,
+        });
+      } else {
+        await acceptOffer(openOffer);
+        console.warn("[twilio-inbound] offer accepted", {
+          from,
+          slotOpeningId: openOffer.slotOpening.id,
+          offerId: openOffer.offer.id,
+          durationMs: Date.now() - startedAt,
+        });
+      }
 
       return new Response(twimlResponse(), {
         status: 200,

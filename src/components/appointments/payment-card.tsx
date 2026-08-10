@@ -12,6 +12,7 @@ type PaymentCardProps = {
   isConnectPayment: boolean;
   depositSkipped: "connect_not_complete" | "policy_none" | null;
   transferHeld?: boolean;
+  soonerSwapVacated?: boolean;
 };
 
 export type FeeState = "connect" | "waived" | "legacy" | "skipped" | "policy";
@@ -180,6 +181,7 @@ export function PaymentCard({
   isConnectPayment,
   depositSkipped,
   transferHeld = false,
+  soonerSwapVacated = false,
 }: PaymentCardProps) {
   const feeState = determineFeeState(amountCents, paymentRequired, isConnectPayment, depositSkipped);
   const refunded = financialOutcome === "refunded";
@@ -283,7 +285,7 @@ export function PaymentCard({
           </div>
           <p>
             Outcome:{" "}
-            <span className="capitalize">{financialOutcome}</span>
+            <span className="capitalize">{soonerSwapVacated ? "moved" : financialOutcome}</span>
           </p>
           <p className="text-al-on-surface-variant">
             Resolved at:{" "}

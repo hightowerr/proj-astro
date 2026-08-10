@@ -62,6 +62,16 @@ _Avoid_: Stripe (too generic — Stripe is also the parent company of Connect)
 An event type with `isVirtual = true`. Delivered via Google Meet instead of at the merchant's physical location. Requires active Google Calendar OAuth — without it, the service is hidden from the booking page, the settings toggle is disabled, and slot recovery skips it. A Meet link is generated per appointment at booking time and stored on the appointment row. Existing virtual appointments are unaffected by Calendar disconnection (links are denormalized). Not a separate market — a value-add for existing physical-service merchants who also offer virtual consultations.
 _Avoid_: Online appointment, video call (those describe the medium, not the service type), consultation (implies a business vertical, not a delivery mode)
 
+## Scheduling
+
+**Sooner Alert**:
+A top-tier end-customer's registered preference to be notified if an earlier appointment slot for the same service opens before their existing booking date. When a cancellation creates a matching opening, the Sooner Alert holder receives a priority offer before the general slot recovery pool. Upon acceptance, the original future appointment is cancelled and the end-customer takes the earlier slot. Not a waitlist (the end-customer already has a booking). Not targeted at a specific person's appointment — any cancellation for the matching service qualifies.
+_Avoid_: Backfill, priority rebooking, upgrade, waitlist, bump-up, earlier slot preference
+
+**Sooner Swap**:
+The system-initiated cancellation of a Sooner Alert holder's original appointment after they accept an earlier slot. Not a customer-initiated cancellation — does not impact Reliability Score, does not count as a late cancel or void. The vacated slot enters general slot recovery as a normal `slotOpening`, but the system guards against offering it back to the same end-customer. A Sooner Swap creates two Stripe operations: refund on the original deposit (if any) and a new charge for the earlier slot.
+_Avoid_: Cancellation (implies customer-initiated), auto-cancel
+
 ## Messaging
 
 **Onboarding Drip**:

@@ -1,5 +1,9 @@
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
+import {
+  expireMatchedAlerts,
+  expireStaleAlerts,
+} from "@/lib/queries/sooner-alerts";
 import { slotOffers, slotOpenings } from "@/lib/schema";
 
 export const runtime = "nodejs";
@@ -101,10 +105,46 @@ export async function POST(req: Request) {
       }
     }
 
+    // Sooner Alert expiry: matched alerts past 30-min window + stale active alerts
+    let soonerAlertExpired = 0;
+    try {
+      const matchedExpired = await expireMatchedAlerts();
+      const staleExpired = await expireStaleAlerts();
+      soonerAlertExpired = matchedExpired.length + staleExpired.length;
+
+      // Re-trigger offer loop for openings freed by expired matched alerts
+      for (const alert of matchedExpired) {
+        if (alert.matchedSlotOpeningId && appUrl && internalSecret) {
+          try {
+            await fetch(`${appUrl}/api/jobs/offer-loop`, {
+              method: "POST",
+              headers: {
+                "content-type": "application/json",
+                "x-internal-secret": internalSecret,
+              },
+              body: JSON.stringify({
+                slotOpeningId: alert.matchedSlotOpeningId,
+              }),
+            });
+            triggered += 1;
+          } catch (error) {
+            errors.push(
+              `Failed to trigger offer loop after sooner alert expiry: ${(error as Error).message ?? "Unknown"}`
+            );
+          }
+        }
+      }
+    } catch (error) {
+      errors.push(
+        `Sooner alert expiry failed: ${(error as Error).message ?? "Unknown"}`
+      );
+    }
+
     return Response.json({
       total: expiredOffers.length,
       expired,
       triggered,
+      soonerAlertExpired,
       errors,
     });
   } finally {

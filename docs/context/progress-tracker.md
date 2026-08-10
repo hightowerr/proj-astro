@@ -6,13 +6,13 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-No active feature. Virtual Services loop complete. Post-merge bugfix in progress.
+Sooner Alert — Loop COMPLETE. All 12 specs implemented, verified, drift-audited, retro done.
 
 ---
 
 ## Current Goal
 
-No active goal.
+Implement all 12 Sooner Alert specs across 6 waves. Top-tier customer priority rebooking via manage page.
 
 ---
 

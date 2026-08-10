@@ -1,7 +1,7 @@
-import { and, eq, gte } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { type AppointmentOutcomeCounts, type RecencyBuckets } from "@/lib/no-show-scoring";
-import { appointments, customerNoShowStats } from "@/lib/schema";
+import { appointmentEvents, appointments, customerNoShowStats } from "@/lib/schema";
 
 const REFUNDED_REASON = "cancelled_refunded_before_cutoff";
 const LATE_CANCEL_REASON = "cancelled_no_refund_after_cutoff";
@@ -44,7 +44,13 @@ export async function scanAppointmentsByOutcome(
       and(
         eq(appointments.customerId, customerId),
         eq(appointments.shopId, shopId),
-        gte(appointments.createdAt, windowStart)
+        gte(appointments.createdAt, windowStart),
+        // Exclude sooner-swap-vacated appointments (score-neutral)
+        sql`NOT EXISTS (
+          SELECT 1 FROM ${appointmentEvents} ae
+          WHERE ae.appointment_id = ${appointments.id}
+          AND ae.type = 'sooner_swap_vacated'
+        )`
       )
     );
 

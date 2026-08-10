@@ -12,6 +12,8 @@ _(none)_
 
 ### Resolved
 
+- **Sooner Alert: calendar conflict validation missing in acceptSoonerAlert** — **RESOLVED 2026-08-08.** `acceptSoonerAlert()` skipped `validateBookingConflict()`. Added same calendar check pattern from `acceptOffer()`. Non-conflict errors remain non-blocking. `pnpm check` clean. **Loop artifacts**: `docs/signals/friction/sooner-alert-calendar-validation-gap.md`.
+
 - **Homepage: nested `<main>` landmark (spec 04)** — **RESOLVED 2026-07-28.** Changed page.tsx `<main id="main-content">` to `<div>`. RouteChrome provides the single `<main id="main-content">`. Re-verified: `querySelectorAll('main').length === 1`. **Loop artifacts**: `docs/shaping/homepage-redesign/shape/wave-2/wave-2-reverify.md`.
 - **Homepage: hero metric label "Risk" vs "At risk" (spec 05)** — **RESOLVED 2026-07-28.** Changed `hero-section.tsx:53` from `{ label: "Risk" }` to `{ label: "At risk" }`. Matches prototype. **Loop artifacts**: `docs/shaping/homepage-redesign/shape/wave-2/wave-2-reverify.md`.
 - **Homepage: Three Protections stock photo 404 (spec 07)** — **RESOLVED 2026-07-28.** Replaced broken `photo-1585747860019-8004580f5647` with `photo-1623171678074-1b04ff0e694f` (same photographer, Guilherme Petri). HTTP 200, naturalWidth=800. **Loop artifacts**: `docs/shaping/homepage-redesign/shape/wave-2/wave-2-reverify.md`.

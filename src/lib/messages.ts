@@ -765,3 +765,44 @@ export const sendAppointmentReminderSMS = async (params: {
     throw error;
   }
 };
+
+// ─── Sooner Alert SMS templates (pure, no DB) ─────────────────────────────
+
+const SMS_SEGMENT_LIMIT = 160;
+
+/**
+ * Build the priority offer SMS for a matched Sooner Alert.
+ * Falls back to a shorter template when the service name pushes past 160 chars.
+ */
+export function buildSoonerAlertOfferSms(params: {
+  firstName: string;
+  openingTime: string;
+  openingDate: string;
+  serviceName: string;
+  daysBefore: number;
+  originalDate: string;
+  isVirtual: boolean;
+}): string {
+  const slotType = params.isVirtual ? "video call" : "slot";
+  const full = `${params.firstName}, a ${params.openingTime} ${params.serviceName} ${slotType} just opened on ${params.openingDate} \u2014 ${params.daysBefore} days earlier than your ${params.originalDate} booking. Reply YES within 30 min to swap.`;
+
+  if (full.length <= SMS_SEGMENT_LIMIT) return full;
+
+  // Short template: drop service name
+  const short = `${params.firstName}, a ${params.openingTime} ${slotType} just opened on ${params.openingDate} \u2014 ${params.daysBefore} days earlier than your ${params.originalDate} booking. Reply YES within 30 min to swap.`;
+  return short;
+}
+
+/**
+ * Build the confirmation SMS after a Sooner Swap is accepted.
+ */
+export function buildSoonerSwapConfirmationSms(params: {
+  newDate: string;
+  newTime: string;
+  originalDate: string | null;
+}): string {
+  if (params.originalDate) {
+    return `Swapped! You're now booked for ${params.newDate} at ${params.newTime}. Your ${params.originalDate} booking has been cancelled.`;
+  }
+  return `Swapped! You're now booked for ${params.newDate} at ${params.newTime}.`;
+}
