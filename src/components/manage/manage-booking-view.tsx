@@ -173,7 +173,7 @@ export function ManageBookingView({
   );
 
   // Sooner Alert: determine section visibility and state
-  const isActiveBooking = appointment.status === "booked" || appointment.status === "pending";
+  const isActiveBooking = appointment.status === "booked";
   const showSoonerAlertSection =
     tier === "top" && isActiveBooking && !isPast;
   const isMatched = soonerAlert?.status === "matched";
@@ -531,7 +531,7 @@ export function ManageBookingView({
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <div>
-                      <h3 className="text-base font-semibold" style={{ color: "var(--al-on-surface)" }}>
+                      <h3 id="sooner-alert-label" className="text-base font-semibold" style={{ color: "var(--al-on-surface)" }}>
                         Get seen sooner
                       </h3>
                       <p className="text-sm" style={{ color: "var(--al-on-surface-variant)" }}>
@@ -542,13 +542,15 @@ export function ManageBookingView({
                       type="button"
                       role="switch"
                       aria-checked={alertActive}
+                      aria-labelledby="sooner-alert-label"
                       disabled={alertSaving}
                       onClick={handleSoonerAlertToggle}
-                      className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-150"
+                      className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                       style={{
                         background: alertActive ? "var(--al-primary)" : "var(--al-surface-container-high)",
                         opacity: alertSaving ? 0.6 : 1,
-                      }}
+                        "--tw-ring-color": "var(--al-focus-ring)",
+                      } as React.CSSProperties}
                     >
                       <span
                         className="pointer-events-none inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-150"

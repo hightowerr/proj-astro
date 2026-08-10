@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { deleteCalendarEvent } from "@/lib/google-calendar";
 import {
@@ -35,10 +35,9 @@ export async function executeSoonerSwap(
     .limit(1);
 
   if (!row) {
-    console.error("[sooner-swap] original appointment not found", {
-      originalAppointmentId,
-    });
-    return;
+    throw new Error(
+      `[sooner-swap] original appointment not found: ${originalAppointmentId}`
+    );
   }
 
   // Refund original deposit (if any) — non-blocking
@@ -75,7 +74,7 @@ export async function executeSoonerSwap(
       .where(
         and(
           eq(appointments.id, originalAppointmentId),
-          eq(appointments.status, "booked")
+          inArray(appointments.status, ["booked", "cancelled"])
         )
       );
 
@@ -122,7 +121,7 @@ export async function executeSoonerSwap(
   // The vacated slot enters general recovery but excludes the swap originator
   if (row.appointment.startsAt > now) {
     try {
-      await db.insert(slotOpenings).values({
+      const [vacancyOpening] = await db.insert(slotOpenings).values({
         shopId: row.appointment.shopId,
         startsAt: row.appointment.startsAt,
         endsAt: row.appointment.endsAt,
@@ -130,33 +129,20 @@ export async function executeSoonerSwap(
         eventTypeId: row.appointment.eventTypeId ?? null,
         status: "open",
         excludeCustomerId: row.appointment.customerId,
-      });
+      }).returning({ id: slotOpenings.id });
 
       // Trigger the offer loop for the vacancy
       const appUrl = process.env.APP_URL;
       const internalSecret = process.env.INTERNAL_SECRET;
-      if (appUrl && internalSecret) {
-        const [vacancyOpening] = await db
-          .select({ id: slotOpenings.id })
-          .from(slotOpenings)
-          .where(
-            and(
-              eq(slotOpenings.sourceAppointmentId, originalAppointmentId),
-              eq(slotOpenings.status, "open")
-            )
-          )
-          .limit(1);
-
-        if (vacancyOpening) {
-          await fetch(`${appUrl}/api/jobs/offer-loop`, {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              "x-internal-secret": internalSecret,
-            },
-            body: JSON.stringify({ slotOpeningId: vacancyOpening.id }),
-          });
-        }
+      if (appUrl && internalSecret && vacancyOpening) {
+        await fetch(`${appUrl}/api/jobs/offer-loop`, {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-internal-secret": internalSecret,
+          },
+          body: JSON.stringify({ slotOpeningId: vacancyOpening.id }),
+        });
       }
     } catch (error) {
       console.error("[sooner-swap] vacancy slot opening creation failed", {

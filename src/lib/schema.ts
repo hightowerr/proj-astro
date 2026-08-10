@@ -897,6 +897,10 @@ export const slotOffers = pgTable(
       .where(sql`${table.status} = 'sent'`),
     check("slot_offers_channel_check", sql`${table.channel} in ('sms')`),
     check(
+      "slot_offers_source_check",
+      sql`${table.source} in ('slot_recovery', 'sooner_alert')`
+    ),
+    check(
       "slot_offers_status_check",
       sql`${table.status} in ('sent', 'accepted', 'expired', 'declined')`
     ),

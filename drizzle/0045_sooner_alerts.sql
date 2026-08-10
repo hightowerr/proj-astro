@@ -14,7 +14,7 @@ ALTER TABLE "slot_openings" ADD COLUMN "priority_expires_at" timestamptz;
 ALTER TABLE "slot_openings" ADD COLUMN "exclude_customer_id" uuid REFERENCES "customers"("id") ON DELETE SET NULL;
 
 -- Update appointments source CHECK constraint to include sooner_swap
-ALTER TABLE "appointments" DROP CONSTRAINT "appointments_source_check";
+ALTER TABLE "appointments" DROP CONSTRAINT IF EXISTS "appointments_source_check";
 ALTER TABLE "appointments" ADD CONSTRAINT "appointments_source_check" CHECK (source in ('web', 'slot_recovery', 'sooner_swap'));
 
 -- Add source column to slot_offers (default 'slot_recovery' for existing rows)

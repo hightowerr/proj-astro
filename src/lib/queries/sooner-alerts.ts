@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import {
   appointments,
   customerScores,
+  slotOffers,
   soonerAlerts,
   slotOpenings,
 } from "@/lib/schema";
@@ -49,11 +50,23 @@ export async function cancelSoonerAlert(appointmentId: string) {
   if (!alert) return null;
 
   // If the alert was matched, clear the priority window on the slot opening
+  // and decline any live sooner_alert offers so the customer can't accept stale SMS
   if (alert.matchedSlotOpeningId) {
     await db
       .update(slotOpenings)
       .set({ priorityExpiresAt: null })
       .where(eq(slotOpenings.id, alert.matchedSlotOpeningId));
+
+    await db
+      .update(slotOffers)
+      .set({ status: "declined", updatedAt: new Date() })
+      .where(
+        and(
+          eq(slotOffers.slotOpeningId, alert.matchedSlotOpeningId),
+          eq(slotOffers.source, "sooner_alert"),
+          eq(slotOffers.status, "sent")
+        )
+      );
   }
 
   return alert;

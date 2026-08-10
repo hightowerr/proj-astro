@@ -1,4 +1,4 @@
-import { createHmac } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { processConfirmationReply } from "@/lib/confirmation";
 import { db } from "@/lib/db";
 import { getServerEnv } from "@/lib/env";
@@ -66,7 +66,10 @@ const validateTwilioSignature = (
   hmac.update(data);
   const expectedSignature = hmac.digest("base64");
 
-  return signature === expectedSignature;
+  const sigBuf = Buffer.from(signature);
+  const expectedBuf = Buffer.from(expectedSignature);
+  if (sigBuf.length !== expectedBuf.length) return false;
+  return timingSafeEqual(sigBuf, expectedBuf);
 };
 
 export async function POST(req: Request) {

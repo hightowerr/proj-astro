@@ -784,12 +784,12 @@ export function buildSoonerAlertOfferSms(params: {
   isVirtual: boolean;
 }): string {
   const slotType = params.isVirtual ? "video call" : "slot";
-  const full = `${params.firstName}, a ${params.openingTime} ${params.serviceName} ${slotType} just opened on ${params.openingDate} \u2014 ${params.daysBefore} days earlier than your ${params.originalDate} booking. Reply YES within 30 min to swap.`;
+  const full = `${params.firstName}, a ${params.openingTime} ${params.serviceName} ${slotType} just opened on ${params.openingDate} \u2014 ${params.daysBefore} days earlier than your ${params.originalDate} booking. Reply YES within 30 min to swap. Reply STOP to opt out.`;
 
   if (full.length <= SMS_SEGMENT_LIMIT) return full;
 
   // Short template: drop service name
-  const short = `${params.firstName}, a ${params.openingTime} ${slotType} just opened on ${params.openingDate} \u2014 ${params.daysBefore} days earlier than your ${params.originalDate} booking. Reply YES within 30 min to swap.`;
+  const short = `${params.firstName}, a ${params.openingTime} ${slotType} just opened on ${params.openingDate} \u2014 ${params.daysBefore} days earlier than your ${params.originalDate} booking. Reply YES within 30 min to swap. Reply STOP to opt out.`;
   return short;
 }
 
@@ -802,7 +802,7 @@ export function buildSoonerSwapConfirmationSms(params: {
   originalDate: string | null;
 }): string {
   if (params.originalDate) {
-    return `Swapped! You're now booked for ${params.newDate} at ${params.newTime}. Your ${params.originalDate} booking has been cancelled.`;
+    return `Swapped! You're now booked for ${params.newDate} at ${params.newTime}. Your ${params.originalDate} booking has been cancelled. Reply STOP to opt out.`;
   }
-  return `Swapped! You're now booked for ${params.newDate} at ${params.newTime}.`;
+  return `Swapped! You're now booked for ${params.newDate} at ${params.newTime}. Reply STOP to opt out.`;
 }

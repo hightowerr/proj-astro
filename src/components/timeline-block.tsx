@@ -13,13 +13,13 @@ export function TimelineBlock({ entries }: { entries: TimelineEntry[] }) {
   if (entries.length === 0) return null;
 
   return (
-    <div className="space-y-0">
+    <div role="list" className="space-y-0">
       {entries.map((entry, i) => {
         const isLast = i === entries.length - 1;
         return (
-          <div key={i} className="flex gap-3" style={{ minHeight: 44 }}>
+          <div key={i} role="listitem" className="flex gap-3" style={{ minHeight: 44 }}>
             {/* Dot + vertical line */}
-            <div className="flex flex-col items-center" style={{ width: 16 }}>
+            <div className="flex flex-col items-center" aria-hidden="true" style={{ width: 16 }}>
               <div
                 className="shrink-0 rounded-full mt-1.5"
                 style={{

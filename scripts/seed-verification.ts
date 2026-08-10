@@ -14,8 +14,13 @@
 
 import "dotenv/config";
 
+if (process.env.NODE_ENV === "production") {
+  console.error("seed-verification.ts must not run in production.");
+  process.exit(1);
+}
+
 import { createHash } from "crypto";
-import { eq, and } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   user,

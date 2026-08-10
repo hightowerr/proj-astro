@@ -968,40 +968,59 @@ export async function acceptSoonerAlert(
       paymentsEnabled: shop.stripeOnboardingStatus === "complete",
     });
 
-    // Mark slot as filled
-    await db
-      .update(slotOpenings)
-      .set({ status: "filled", updatedAt: new Date() })
-      .where(
-        and(eq(slotOpenings.id, slotOpening.id), eq(slotOpenings.status, "open"))
-      );
+    // Atomically update slot, offer, and alert status.
+    // .returning() guards ensure we detect stale-state races — if either
+    // update is a no-op, the whole transaction rolls back.
+    const alertRow = await db.transaction(async (tx) => {
+      const now = new Date();
 
-    // Mark offer as accepted
-    await db
-      .update(slotOffers)
-      .set({ status: "accepted", acceptedAt: new Date(), updatedAt: new Date() })
-      .where(
-        and(eq(slotOffers.id, offer.id), eq(slotOffers.status, "sent"))
-      );
-
-    // Mark the sooner alert as accepted
-    const [alertRow] = await db
-      .select({ id: soonerAlerts.id })
-      .from(soonerAlerts)
-      .where(
-        and(
-          eq(soonerAlerts.matchedSlotOpeningId, slotOpening.id),
-          eq(soonerAlerts.status, "matched")
+      // Mark slot as filled
+      const [updatedSlot] = await tx
+        .update(slotOpenings)
+        .set({ status: "filled", updatedAt: now })
+        .where(
+          and(eq(slotOpenings.id, slotOpening.id), eq(slotOpenings.status, "open"))
         )
-      )
-      .limit(1);
+        .returning({ id: slotOpenings.id });
 
-    if (alertRow) {
-      await db
-        .update(soonerAlerts)
-        .set({ status: "accepted", acceptedAt: new Date() })
-        .where(eq(soonerAlerts.id, alertRow.id));
-    }
+      if (!updatedSlot) {
+        throw new Error("SLOT_NO_LONGER_AVAILABLE");
+      }
+
+      // Mark offer as accepted
+      const [updatedOffer] = await tx
+        .update(slotOffers)
+        .set({ status: "accepted", acceptedAt: now, updatedAt: now })
+        .where(
+          and(eq(slotOffers.id, offer.id), eq(slotOffers.status, "sent"))
+        )
+        .returning({ id: slotOffers.id });
+
+      if (!updatedOffer) {
+        throw new Error("SLOT_NO_LONGER_AVAILABLE");
+      }
+
+      // Find and mark the sooner alert as accepted
+      const [foundAlert] = await tx
+        .select({ id: soonerAlerts.id })
+        .from(soonerAlerts)
+        .where(
+          and(
+            eq(soonerAlerts.matchedSlotOpeningId, slotOpening.id),
+            eq(soonerAlerts.status, "matched")
+          )
+        )
+        .limit(1);
+
+      if (foundAlert) {
+        await tx
+          .update(soonerAlerts)
+          .set({ status: "accepted", acceptedAt: now })
+          .where(eq(soonerAlerts.id, foundAlert.id));
+      }
+
+      return foundAlert ?? null;
+    });
 
     const paymentUrl = `${bookingBaseUrl}?appointment=${booking.appointment.id}`;
 

@@ -182,7 +182,8 @@
    ================================================================ */
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-float { animation: none; }
+  .animate-float,
+  .animate-spin { animation: none; }
 }
 
 /* Checkout interstitial — spinner ring + animated ellipsis */
