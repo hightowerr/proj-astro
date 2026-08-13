@@ -2,7 +2,8 @@ import { Polar } from "@polar-sh/sdk"
 
 export const polarClient = new Polar({
   accessToken: process.env.POLAR_ACCESS_TOKEN!,
-  ...(process.env.NODE_ENV !== "production" ? { server: "sandbox" } : {}),
+  ...(process.env.POLAR_SANDBOX === "true" || process.env.NODE_ENV !== "production"
+    ? { server: "sandbox" } : {}),
 })
 
 /**
