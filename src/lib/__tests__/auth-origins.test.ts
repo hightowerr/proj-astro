@@ -30,6 +30,21 @@ describe("getTrustedAuthOrigins", () => {
     ])
   })
 
+  it("includes ADDITIONAL_TRUSTED_ORIGINS when set", () => {
+    expect(
+      getTrustedAuthOrigins({
+        NEXT_PUBLIC_APP_URL: "https://www.showup.dev",
+        ADDITIONAL_TRUSTED_ORIGINS:
+          "https://proj-astro-seven.vercel.app,https://staging.showup.dev",
+        NODE_ENV: "production",
+      }),
+    ).toEqual([
+      "https://www.showup.dev",
+      "https://proj-astro-seven.vercel.app",
+      "https://staging.showup.dev",
+    ])
+  })
+
   it("returns undefined when no valid origins are configured", () => {
     expect(
       getTrustedAuthOrigins({
