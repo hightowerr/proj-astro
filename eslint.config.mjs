@@ -13,6 +13,7 @@ const config = [
       "drizzle/**",
       "scripts/**",
       "docs/**",
+      "shaping/**",
     ],
   },
   ...nextConfig,

@@ -1,11 +1,17 @@
 import Link from "next/link";
 import { ConnectConfirmationBanner } from "./connect-confirmation-banner";
+import { ConnectPromptCta } from "./connect-prompt-cta";
+import { ConnectPromptLogger } from "./connect-prompt-logger";
 
 interface ConnectCardProps {
   stripeOnboardingStatus: "not_started" | "pending" | "complete" | "suspended";
   hasServices: boolean;
   hasAvailability: boolean;
   unprotectedBookingCount: number;
+  noShowCount: number;
+  bookingCount: number;
+  customerCount: number;
+  trialDay: number;
 }
 
 export function ConnectCard({
@@ -13,6 +19,10 @@ export function ConnectCard({
   hasServices,
   hasAvailability,
   unprotectedBookingCount,
+  noShowCount,
+  bookingCount,
+  customerCount,
+  trialDay,
 }: ConnectCardProps) {
   // Connected — brief green confirmation banner (shown once per session)
   if (stripeOnboardingStatus === "complete") {
@@ -96,7 +106,7 @@ export function ConnectCard({
     return null;
   }
 
-  // Tier 2b — Pending
+  // Tier 2b — Pending (merchant started Stripe setup but did not finish)
   if (stripeOnboardingStatus === "pending") {
     return (
       <article role="region" aria-label="Payment setup required" className="relative overflow-hidden rounded-2xl border border-[rgba(201,122,42,0.3)] bg-gradient-to-b from-[rgba(201,122,42,0.11)] to-[rgba(201,122,42,0.06)] border-l-[4px] border-l-[rgba(201,122,42,0.7)] p-6">
@@ -138,67 +148,116 @@ export function ConnectCard({
     );
   }
 
-  // Tier 2 — Post-booking (not_started, with bookings)
-  if (unprotectedBookingCount > 0) {
+  // Deferred trigger: show card only when no-show occurs OR trial day >= 7
+  const triggerFired = noShowCount > 0 || trialDay >= 7;
+
+  if (!triggerFired) {
+    return null;
+  }
+
+  const triggerType = noShowCount > 0 ? "no_show" as const : "day_7_fallback" as const;
+
+  // Tier 2 — No-show trigger (amber, endowment→loss→near-miss copy)
+  if (noShowCount > 0) {
     return (
-      <article role="region" aria-label="Payment setup required" className="relative overflow-hidden rounded-2xl border border-[rgba(201,122,42,0.3)] bg-gradient-to-b from-[rgba(201,122,42,0.11)] to-[rgba(201,122,42,0.06)] border-l-[4px] border-l-[rgba(201,122,42,0.7)] p-6">
+      <article role="region" aria-label="Payment setup required" className="relative overflow-hidden rounded-2xl border border-[rgba(201,122,42,0.3)] bg-gradient-to-b from-[rgba(201,122,42,0.11)] to-[rgba(201,122,42,0.06)] border-l-[4px] border-l-[var(--al-status-caution)] p-6">
+        <ConnectPromptLogger triggerType={triggerType} />
         <span className="material-symbols-outlined absolute -top-4 -right-4 text-[150px] text-amber-700/[0.07] pointer-events-none select-none" aria-hidden="true">warning</span>
         <div className="relative space-y-3">
           <div className="flex items-center gap-3">
-            <span className="inline-flex shrink-0 items-center justify-center w-[46px] h-[46px] rounded-xl bg-amber-100">
-              <span className="material-symbols-outlined text-2xl text-amber-700" aria-hidden="true">warning</span>
+            <span className="inline-flex shrink-0 items-center justify-center w-[46px] h-[46px] rounded-xl" style={{ background: "rgba(201,122,42,0.16)" }}>
+              <span className="material-symbols-outlined text-2xl" style={{ color: "var(--al-status-caution)" }} aria-hidden="true">warning</span>
             </span>
-            <p className="text-xs font-medium uppercase tracking-wider text-amber-700">
+            <p className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--al-status-caution)" }}>
               Deposits at risk
             </p>
           </div>
-          <h2 className="text-lg font-extrabold text-amber-900">
-            You&apos;ve taken{" "}
-            <span className="font-mono font-bold" style={{ fontSize: "21px", color: "var(--al-status-caution, #b45309)" }}>{unprotectedBookingCount}</span>{" "}
-            {unprotectedBookingCount === 1 ? "booking" : "bookings"} without
-            deposit protection.
+          <h2 className="text-[17px] font-extrabold" style={{ color: "#7a4715" }}>
+            {bookingCount === 0
+              ? "Your booking page is live — enable deposits before your first customer books."
+              : <>
+                  You&apos;ve managed {bookingCount} {bookingCount === 1 ? "booking" : "bookings"} and built {customerCount === 1 ? "a profile for 1 customer" : `profiles for ${customerCount} customers`}.
+                </>
+            }
           </h2>
-          <p className="text-sm text-amber-800/80">
-            Connect Stripe to start collecting deposits on every future booking.
-          </p>
-          <Link
-            href="/app/settings/stripe-connect"
+          {bookingCount > 0 && (
+            <div className="space-y-1">
+              {unprotectedBookingCount > 0 && (
+                <p className="text-sm" style={{ color: "#8a5a2a" }}>
+                  {unprotectedBookingCount} {unprotectedBookingCount === 1 ? "booking" : "bookings"} had no deposit protection.
+                </p>
+              )}
+              <p className="text-sm" style={{ color: "#8a5a2a" }}>
+                You had{" "}
+                <span className="font-bold" style={{ color: "var(--al-status-caution)" }}>{noShowCount}</span>{" "}
+                {noShowCount === 1 ? "no-show" : "no-shows"} with no deposit collected.
+              </p>
+            </div>
+          )}
+          <ConnectPromptCta
+            triggerType={triggerType}
             className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-amber-800"
-          >
-            Connect now
-            <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
-          </Link>
+          />
         </div>
       </article>
     );
   }
 
-  // Tier 1 — Pre-booking (not_started, zero bookings)
+  // Tier 1 — Day-7 fallback (navy, endowment→loss copy, no near-miss)
+  if (bookingCount === 0) {
+    // Edge case: 0 bookings on day 7
+    return (
+      <article role="region" aria-label="Payment setup" className="relative overflow-hidden rounded-2xl border border-[rgba(0,30,64,0.13)] bg-gradient-to-b from-[rgba(0,30,64,0.045)] to-[rgba(0,30,64,0.025)] p-6">
+        <ConnectPromptLogger triggerType={triggerType} />
+        <span className="material-symbols-outlined absolute -top-4 -right-4 text-[150px] text-[rgba(0,30,64,0.05)] pointer-events-none select-none" aria-hidden="true">account_balance_wallet</span>
+        <div className="relative flex items-center gap-4" style={{ padding: "22px 28px" }}>
+          <span className="inline-flex shrink-0 items-center justify-center w-[40px] h-[40px] rounded-xl bg-[rgba(0,30,64,0.08)]">
+            <span className="material-symbols-outlined text-xl" style={{ color: "var(--al-primary)" }} aria-hidden="true">account_balance_wallet</span>
+          </span>
+          <div className="flex-1">
+            <p className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--al-primary)", opacity: 0.62 }}>
+              0 Bookings
+            </p>
+            <p className="text-[17px] font-extrabold" style={{ color: "var(--al-primary)" }}>
+              Your booking page is live — enable deposits before your first customer books.
+            </p>
+          </div>
+          <ConnectPromptCta
+            triggerType={triggerType}
+            className="shrink-0 inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors hover:opacity-90"
+            style={{ background: "var(--al-primary)" }}
+          />
+        </div>
+      </article>
+    );
+  }
+
   return (
-    <article role="region" aria-label="Payment setup required" className="relative overflow-hidden rounded-2xl border border-[rgba(0,30,64,0.13)] bg-gradient-to-b from-[rgba(0,30,64,0.045)] to-[rgba(0,30,64,0.025)] p-6">
+    <article role="region" aria-label="Payment setup" className="relative overflow-hidden rounded-2xl border border-[rgba(0,30,64,0.13)] bg-gradient-to-b from-[rgba(0,30,64,0.045)] to-[rgba(0,30,64,0.025)] p-6">
+      <ConnectPromptLogger triggerType={triggerType} />
       <span className="material-symbols-outlined absolute -top-4 -right-4 text-[150px] text-[rgba(0,30,64,0.05)] pointer-events-none select-none" aria-hidden="true">account_balance_wallet</span>
       <div className="relative space-y-3">
         <div className="flex items-center gap-3">
-          <span className="inline-flex shrink-0 items-center justify-center w-[46px] h-[46px] rounded-xl bg-[rgba(0,30,64,0.07)]">
-            <span className="material-symbols-outlined text-2xl text-[rgba(0,30,64,0.65)]" aria-hidden="true">account_balance_wallet</span>
+          <span className="inline-flex shrink-0 items-center justify-center w-[46px] h-[46px] rounded-xl bg-[rgba(0,30,64,0.08)]">
+            <span className="material-symbols-outlined text-2xl" style={{ color: "var(--al-primary)" }} aria-hidden="true">account_balance_wallet</span>
           </span>
-          <p className="text-xs font-medium uppercase tracking-wider text-[rgba(0,30,64,0.55)]">
+          <p className="text-xs font-medium uppercase tracking-wider" style={{ color: "var(--al-primary)", opacity: 0.62 }}>
             Next step
           </p>
         </div>
-        <h2 className="text-lg font-extrabold text-[rgba(0,30,64,0.85)]">
-          Your booking page is live &mdash; but deposits aren&apos;t enabled yet.
+        <h2 className="text-[17px] font-extrabold" style={{ color: "var(--al-primary)" }}>
+          You&apos;ve managed {bookingCount} {bookingCount === 1 ? "booking" : "bookings"} and built {customerCount === 1 ? "a profile for 1 customer" : `profiles for ${customerCount} customers`}.
         </h2>
-        <p className="text-sm text-[rgba(0,30,64,0.6)]">
-          Connect your Stripe account so customers pay a deposit when they book.
-        </p>
-        <Link
-          href="/app/settings/stripe-connect"
-          className="mt-1 inline-flex items-center gap-1.5 rounded-lg bg-[rgba(0,30,64,0.85)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[rgba(0,30,64,0.95)]"
-        >
-          Connect with Stripe
-          <span className="material-symbols-outlined text-[18px]">arrow_forward</span>
-        </Link>
+        {unprotectedBookingCount > 0 && (
+          <p className="text-sm" style={{ color: "var(--al-on-surface-variant)" }}>
+            {unprotectedBookingCount} {unprotectedBookingCount === 1 ? "booking" : "bookings"} had no deposit protection.
+          </p>
+        )}
+        <ConnectPromptCta
+          triggerType={triggerType}
+          className="mt-1 inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-semibold text-white transition-colors hover:opacity-90"
+          style={{ background: "var(--al-primary)" }}
+        />
       </div>
     </article>
   );

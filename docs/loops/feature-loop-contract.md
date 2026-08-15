@@ -1,93 +1,77 @@
 # Feature Loop Contract
 
 ## Goal
-Implement all specs in sooner-alert (6 waves). Verify each independently.
+Implement all specs in deferred-connect (3 waves). Verify each independently.
 Audit drift with zero unresolved divergences. Log the retrospective.
 
 ## Current state
-- Feature: sooner-alert
+- Feature: deferred-connect
 - Surface: fullstack
-- Wave: 6 of 6
+- Wave: 3 of 3
 - Phase: COMPLETE
-- Specs in scope: docs/shaping/sooner-alert/ (01–12)
-- Build order: docs/shaping/sooner-alert/_build-order.md
-- Design prototypes: docs/shaping/sooner-alert/design/ (5 HTML prototypes)
-- Design review: docs/shaping/sooner-alert/design-review.md (COMPLETE — all gaps resolved)
-- ADR: docs/adr/0001-sooner-alert-general-preference-not-slot-watching.md
-- Shape: docs/shaping/sooner-alert/shape/sooner-alert-shape.md
-- Slices: docs/shaping/sooner-alert/shape/sooner-alert-slices.md
+- Specs in scope: shaping/deferred-connect/ (01–08)
+- Build order: shaping/deferred-connect/BUILD-ORDER.md
+- Design prototypes: shaping/deferred-connect/design/ (3 HTML mockups)
+- Shape: shaping/deferred-connect/shape/deferred-connect-shape.md
+- Slices: shaping/deferred-connect/shape/deferred-connect-slices.md
 
 ## Wave plan
 | Wave | Specs | Status |
 |------|-------|--------|
-| 1 | 01 schema migration | Complete |
-| 2 | 02 register/cancel API, 04 cancellation matching, 09 score exemption, 12 dashboard visibility | Complete |
-| 3 | 03 manage page UI, 05 priority window, 06 sooner alert SMS | Complete |
-| 4 | 07 accept sooner alert, 11 sooner alert expiry | Complete |
-| 5 | 08 sooner swap execution | Complete |
-| 6 | 10 vacancy guard | Complete |
+| 1 | 01 prefill enhancement, 02 trigger data queries, 06 prompt events schema | Complete |
+| 2 | 03 connect card visibility gate, 04 data-driven copy | Complete |
+| 3 | 05 appointments banner alignment, 07 prompt event logging, 08 drip alignment | Complete |
 
 ## Backlog
 - Waves remaining: none
-- Deferred specs: none (03 and 12 implemented 2026-08-08)
+- Deferred specs: none
 - Blocked specs: none
+- All phases complete: SHAPE → IMPLEMENT → VERIFY → DRIFT AUDIT → RETRO
 
 ## Timeline
 | Date | Wave | Phase | Duration | Notes |
 |------|------|-------|----------|-------|
-| 2026-08-07 | — | SHAPE | 1 session | 12 specs + build order + design review + ADR pre-written. 5 design prototypes. Shape doc, slices doc, 12 slice plans created. 4 spikes run. Spike findings: appointments.source is text (not enum), slotOffers needs source column, appointmentEventTypeEnum needs sooner_swap_vacated. |
-| 2026-08-07 | 1 | IMPLEMENT | — | 1 slice: spec 01 (schema — soonerAlerts table, soonerAlertStatus enum, sooner_swap_vacated event type, priorityExpiresAt + excludeCustomerId on slotOpenings, source on slotOffers, migration 0045). `pnpm check` clean. 0 deviations. |
-| 2026-08-07 | 2 | IMPLEMENT | — | 3 of 4 slices: spec 02 (register/cancel API — POST/DELETE at manage/[token]/sooner-alert, tier gate, new queries/sooner-alerts.ts), spec 04 (cancellation matching — findMatchingSoonerAlert inserted between slot opening creation and offer loop trigger, priority window set on match), spec 09 (score exemption — NOT EXISTS sooner_swap_vacated filter added to both scoring.ts and no-show-scoring.ts). `pnpm check` clean. 0 deviations. Spec 12 deferred (UI-heavy). |
-| 2026-08-07 | 1 | VERIFY | — | Independent verifier. 9/10 PASS. DEFECT-01: appointments_source_check constraint missing 'sooner_swap'. Fixed: schema.ts + migration updated with DROP/ADD constraint. |
-| 2026-08-07 | 2 | VERIFY | — | Independent verifier. 17/17 PASS. 1 trajectory flag: forward-building 3 query functions for future waves. Root cause: AGENT. Friction logged. Verdict: PASS WITH FLAGS. |
-| 2026-08-07 | 3 | IMPLEMENT | — | 2 of 3 slices: spec 05 (priority window guard in offer-loop route + cancel-clears-priority in cancelSoonerAlert), spec 06 (sooner alert SMS built inline in matching block + sooner_alert slot offer creation). Spec 03 deferred (UI). `pnpm check` clean. 0 deviations. |
-| 2026-08-07 | 4 | IMPLEMENT | — | 2 slices: spec 07 (acceptSoonerAlert function in slot-recovery.ts, inbound handler branches on offer.source, confirmation SMS, triggers executeSoonerSwap), spec 11 (expire-offers cron extended with expireMatchedAlerts + expireStaleAlerts, re-triggers offer loop for freed openings). `pnpm check` clean. 0 deviations. |
-| 2026-08-07 | 5 | IMPLEMENT | — | 1 slice: spec 08 (new sooner-swap.ts — cancel original, refund deposit, delete calendar event, insert sooner_swap_vacated event, create vacancy slot opening). `pnpm check` clean. 0 deviations. |
-| 2026-08-07 | 6 | IMPLEMENT | — | 1 slice: spec 10 (vacancy guard — excludeCustomerId filter in getEligibleCustomers, vacancy slot opening with exclusion in executeSoonerSwap). `pnpm check` clean. 0 deviations. |
-| 2026-08-08 | 2-3 | IMPLEMENT | — | 2 deferred UI slices: spec 03 (manage page sooner alert toggle — 10 states, tier gate, optimistic toggle, matched/swap states), spec 12 (appointment detail badges + timeline block, slot recovery swap count pill, ledger vacated row status). `pnpm check` clean. 0 deviations. |
-| 2026-08-08 | 3-6 | VERIFY | — | Backend: 35/36 PASS, 1 gap (SMS segment). F1 fixed (calendar validation). UI: 4 fixes applied (unicode escape, query scope, ledger filter, deposit text). State 4A descoped (no polling infra). |
-| 2026-08-08 | all | DRIFT AUDIT | — | 6 divergences: 1 evolution (D4 — swap pill on appointments page not dashboard), 5 shortcuts (D1 4A descoped, D2 inline SMS, D3 segment check, D5 row SWAP tags, D6 ledger cross-link). Ratio 83% — FLAGGED. |
-| 2026-08-08 | — | FIX D2/D3/D6 | — | 3 shortcuts fixed: SMS templates extracted to messages.ts + 160-char segment check + vacated ledger cross-links. Post-fix ratio: 33%. |
-| 2026-08-08 | — | RETRO | — | 0 new patterns. 3 friction signals (calendar validation gap, inline SMS, forward-building). Architecture context updated (§5 content model, §6 sooner alert lifecycle, §7 sooner alert flow, §10 invariants 27-28, §4 cron). Loop COMPLETE. |
+| 2026-08-15 | — | SHAPE | — | 8 specs pre-written with BUILD-ORDER, 3 design prototypes. Shape doc, slices doc, 8 slice plans created. No spikes needed (wayfinder #49 resolved all unknowns). |
+| 2026-08-15 | 1 | IMPLEMENT | — | 3 slices: spec 01 (prefill — business_type, individual fields, product_description on stripe.accounts.create), spec 02 (trigger data — noShowCount, bookingCount, customerCount, trialDay added to dashboard), spec 06 (schema — connectPromptEvents table, 2 enums, migration 0047). `pnpm check` clean. 0 deviations. eslint ignores added for shaping/ directory (design prototype JS). |
+| 2026-08-15 | 2 | IMPLEMENT | — | 1 slice combining specs 03+04: visibility gate + data-driven copy in connect-card.tsx. Trigger condition (noShowCount > 0 OR trialDay >= 7) gates card visibility. 3 tiers: amber no-show (endowment→loss→near-miss), navy day-7 (endowment→loss), navy 0-bookings edge case. CTA text changed to "Enable deposit protection". `pnpm check` clean. 0 deviations. |
+| 2026-08-15 | 3 | IMPLEMENT | — | 3 slices: spec 05 (appointments banner gated behind triggerFired), spec 07 (ConnectPromptLogger + ConnectPromptCta client components, POST /api/connect-prompt-event with shown dedup), spec 08 (Day 3 drip replaced — "connect-stripe" → "value-check-in", CTA to dashboard not Stripe). `pnpm check` clean. 1 deviation: Date.now() purity lint — extracted getTrialDay() helper function in both dashboard and appointments pages. |
+| 2026-08-15 | all | VERIFY | — | Independent verifier. 31/33 PASS, 0 FAIL, 2 BLOCKED (Stripe test keys). 3 low-severity trajectory flags. 1 FAIL (NEXT_REDIRECT catch) found and fixed during verify. Verdict: PASS WITH FLAGS. |
+| 2026-08-15 | all | DRIFT AUDIT | — | 5 divergences: 4 evolution (D1 raw SQL count, D2 sequential guards, D3 heading copy, D5 client component split), 1 shortcut (D4 no shared trigger helper). Ratio 20%. |
+| 2026-08-15 | — | RETRO | — | 1 pattern extracted (rsc-client-island). Friction: 4 signals (3 low, 1 medium — medium FIXED during verify). 1 shortcut logged as tech debt. Architecture context updated (§4 route, §5 content model). Loop COMPLETE. |
 
 ## Dependency graph
 ```
-01 (schema migration)                        — independent
-├── 02 (register/cancel API)                 — depends on 01
-│   └── 03 (manage page UI)                  — depends on 02
-├── 04 (cancellation matching)               — depends on 01
-│   ├── 05 (priority window)                 — depends on 04
-│   │   └── 11 (expiry)                      — depends on 05
-│   └── 06 (Sooner Alert SMS)                — depends on 04
-│       └── 07 (accept Sooner Alert)         — depends on 06
-│           └── 08 (Sooner Swap execution)   — depends on 07
-│               └── 10 (vacancy guard)       — depends on 08
-├── 09 (score exemption)                     — depends on 01
-└── 12 (dashboard visibility)                — depends on 01
+01 (prefill enhancement)          — independent
+02 (trigger data queries)         — independent
+06 (prompt events schema)         — independent
+├── 03 (visibility gate)          — depends on 02
+│   ├── 04 (data-driven copy)     — depends on 02, 03
+│   ├── 05 (banner alignment)     — depends on 03
+│   ├── 07 (prompt event logging) — depends on 03, 06
+│   └── 08 (drip alignment)       — depends on 03
 ```
 
 ## Critical path
 ```
-01 (schema) → 04 (matching) → 06 (SMS) → 07 (accept) → 08 (swap execution) → 10 (vacancy guard)
+02 (trigger data) → 03 (visibility gate) → 04 (data-driven copy)
 ```
-Longest sequential chain: 6 specs across 6 waves.
+Longest sequential chain: 3 specs across 3 waves.
 
 ## Architecture context updates needed (apply in RETRO)
-Queued in `docs/shaping/sooner-alert/_build-order.md` § Document Updates Needed:
-1. architecture-context.md §5: Add `Sooner Alerts` content model row
-2. architecture-context.md §6: Add Sooner Alert lifecycle state machine
-3. architecture-context.md §7: Add Sooner Alert + Sooner Swap key flow
-4. architecture-context.md §10: Add invariants 27 (score-neutral swaps) and 28 (vacancy guard exclusion)
-5. architecture-context.md §4: Update expire-offers cron description
-6. progress-tracker.md: Add sooner-alert feature entry
-7. roadmap.md: Add to Shaped section
+Queued in `shaping/deferred-connect/BUILD-ORDER.md` § Document Updates Needed:
+1. architecture-context.md § Key Flows: Add trigger conditions, document the visibility gate, add `connect_prompt_events` table to schema reference
+2. architecture-context.md § Cron Schedule: Note that `connect-reengagement` cron is NOT in vercel.json
+3. architecture-context.md § Non-Obvious Routes: Add `/api/connect-prompt-event` route
+4. product-rules.md § Connect Onboarding: Add deferred prompting rules
+5. product-rules.md § Tripwires: Add 3 kill conditions from wayfinder #54
+6. progress-tracker.md: Add deferred-connect feature entry
+7. feature-loop-contract.md: Update timeline on completion
 
 ## References
-- Specs: docs/shaping/sooner-alert/ (01–12)
-- Build order: docs/shaping/sooner-alert/_build-order.md
-- Design review: docs/shaping/sooner-alert/design-review.md
-- ADR: docs/adr/0001-sooner-alert-general-preference-not-slot-watching.md
-- Problem definition: docs/shaping/sooner-alert/problem-definition-backfill-booking.md
+- Specs: shaping/deferred-connect/ (01–08)
+- Build order: shaping/deferred-connect/BUILD-ORDER.md
+- Shape: shaping/deferred-connect/shape/deferred-connect-shape.md
+- Design prototypes: shaping/deferred-connect/design/ (3 HTML mockups)
 - Architecture: docs/context/architecture-context.md
 - Design system: docs/context/ui-context.md
 - Progress: docs/context/progress-tracker.md
@@ -112,6 +96,11 @@ Before starting a new feature loop, assess fog level from the A3 output:
 ---
 
 ## Prior features
+
+### sooner-alert — COMPLETE
+| Date | Wave | Phase | Notes |
+|------|------|-------|-------|
+| 2026-08-07–08 | 1–6 | ALL | 12 specs. 1 evolution / 2 shortcuts (post-fix 33%). Loop COMPLETE. |
 
 ### virtual-services — COMPLETE
 | Date | Wave | Phase | Notes |

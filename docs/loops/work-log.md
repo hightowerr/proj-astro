@@ -4,6 +4,51 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-08-15] retro | deferred-connect COMPLETE
+
+- **Picked up**: Phase 5 RETRO for deferred-connect feature (all 8 specs, 3 waves).
+- **Result**: Loop COMPLETE.
+  - Patterns extracted: 1 (rsc-client-island — compose client components into Server Components for side effects).
+  - Friction analysis: 4 signals. Duplicated getTrialDay (AGENT — accepted as tech debt). Hardcoded hex (SPEC — no tokens exist). Type assertion (AGENT — accepted). NEXT_REDIRECT catch (AGENT — FIXED during verify).
+  - Drift analysis: 4 evolutions (D1 raw SQL, D2 sequential guards, D3 heading copy, D5 RSC split), 1 shortcut (D4 no shared helper). Ratio: 20%.
+  - Architecture context updated: §4 connect-prompt-event route, §5 connectPromptEvents content model.
+  - 3 tech debt items logged to current-issues.md (all low severity).
+  - Evolution/shortcut ratio: 4/1 (20%).
+  - Key learning: When a spec assumes a client component but the target is a Server Component, split side-effect concerns into focused client islands rather than converting the entire component.
+
+---
+
+## [2026-08-15] drift-audit | deferred-connect all waves
+
+- **Picked up**: Phase 4 DRIFT AUDIT for deferred-connect feature (8 specs vs implementation).
+- **Result**: 5 divergences classified. 4 evolution, 1 shortcut. Ratio 20% (below 50% threshold). Specs 05 and 07 updated to reflect implementation. No re-verification required.
+- **Unresolved**: none.
+
+---
+
+## [2026-08-15] verify | deferred-connect all waves
+
+- **Picked up**: Phase 3 VERIFY for deferred-connect feature (independent verifier, fresh session).
+- **Result**: 31/33 PASS, 0 FAIL, 2 BLOCKED (Stripe test keys). 3 trajectory flags (all low). 1 FAIL found and fixed (NEXT_REDIRECT catch). Verdict: PASS WITH FLAGS.
+- **Unresolved**: 2 Stripe prefill criteria blocked on test keys (code is additive-only).
+
+---
+
+## [2026-08-15] shape+implement | deferred-connect waves 1-3
+
+- **Picked up**: Full SHAPE + Phase 2 IMPLEMENT for deferred-connect feature (8 specs, 3 waves, fullstack).
+- **Result**: All 3 waves implemented. `pnpm check` clean after each wave. 1 deviation (Date.now purity lint).
+  - **Shape**: 8 specs pre-written with BUILD-ORDER and 3 design prototypes. Shape doc, slices doc, 8 slice plans created. No spikes needed.
+  - **Wave 1** (3 slices): Spec 01 (prefill 5 KYC fields), spec 02 (4 trigger data queries on dashboard), spec 06 (connectPromptEvents table + 2 enums + migration 0047). ESLint ignores added for shaping/ directory.
+  - **Wave 2** (1 slice, specs 03+04 combined): Visibility gate + data-driven copy in connect-card.tsx. Trigger: noShowCount > 0 OR trialDay >= 7. 3 tier variants with endowment-then-loss copy structure.
+  - **Wave 3** (3 slices): Spec 05 (appointments banner aligned with trigger), spec 07 (ConnectPromptLogger + ConnectPromptCta client components, new API route with shown dedup), spec 08 (Day 3 drip changed from "connect-stripe" to "value-check-in").
+  - **New files (4)**: `connect-prompt-event/route.ts`, `connect-prompt-logger.tsx`, `connect-prompt-cta.tsx`, `drizzle/0047_connect_prompt_events.sql`
+  - **Modified files (5)**: `create-account/route.ts`, `dashboard/page.tsx`, `connect-card.tsx`, `appointments/page.tsx`, `onboarding-drips.ts`
+  - **Also modified (1)**: `eslint.config.mjs` (added `shaping/**` to ignores), `schema.ts` (2 enums + 1 table)
+- **Unresolved**: Phase 3 (VERIFY) must run in a separate fresh session.
+
+---
+
 ## [2026-08-08] retro | sooner-alert COMPLETE
 
 - **Picked up**: Phase 5 RETRO for sooner-alert feature (all 12 specs, 6 waves).

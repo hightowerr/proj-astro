@@ -1052,6 +1052,34 @@ export const soonerAlerts = pgTable(
 export type SoonerAlert = typeof soonerAlerts.$inferSelect;
 export type NewSoonerAlert = typeof soonerAlerts.$inferInsert;
 
+export const connectPromptEventTypeEnum = pgEnum("connect_prompt_event_type", [
+  "shown",
+  "clicked",
+]);
+
+export const connectPromptTriggerEnum = pgEnum("connect_prompt_trigger", [
+  "no_show",
+  "day_7_fallback",
+]);
+
+export const connectPromptEvents = pgTable(
+  "connect_prompt_events",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    shopId: uuid("shop_id")
+      .notNull()
+      .references(() => shops.id, { onDelete: "cascade" }),
+    eventType: connectPromptEventTypeEnum("event_type").notNull(),
+    triggerType: connectPromptTriggerEnum("trigger_type").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    index("connect_prompt_events_shop_id_idx").on(table.shopId),
+  ]
+);
+
 export const processedStripeEvents = pgTable("processed_stripe_events", {
   id: text("id").primaryKey(),
   processedAt: timestamp("processed_at", { withTimezone: true })

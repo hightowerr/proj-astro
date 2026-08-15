@@ -1,0 +1,5 @@
+- Pattern name: RSC Client Island
+- Problem it solves: A Server Component needs browser-only side effects (useEffect, onClick handlers) without converting the entire component to "use client".
+- Solution: Create small focused client components that render inside the Server Component via composition. Each client island handles one concern (logging, interaction). The Server Component passes data as props. `return null` for invisible islands (e.g., analytics logging on mount).
+- First used in: 07-prompt-event-logging (ConnectPromptLogger + ConnectPromptCta in connect-card.tsx)
+- Reusable? YES

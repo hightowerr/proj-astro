@@ -14,6 +14,11 @@ import { appointments } from "@/lib/schema";
 import { requireShopAuth } from "@/lib/session";
 import { cn } from "@/lib/utils";
 
+function getTrialDay(trialEndsAt: Date | null): number {
+  if (!trialEndsAt) return 0;
+  return Math.max(0, 14 - Math.ceil((trialEndsAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
+}
+
 const PERIOD_OPTIONS = new Set([24, 72, 168, 336]);
 
 function parsePeriod(value?: string): number {
@@ -47,6 +52,9 @@ export default async function DashboardPage({
     unprotectedCountResult,
     heldCountResult,
     heldFirstResult,
+    noShowCountResult,
+    bookingCountResult,
+    customerCountResult,
   ] = await Promise.all([
       db.query.eventTypes.findFirst({
         where: (t, { and, eq }) =>
@@ -85,16 +93,42 @@ export default async function DashboardPage({
         .from(appointments)
         .where(transferHeldWhere)
         .limit(1),
+      // Deferred Connect: no-show count (voided appointments)
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(appointments)
+        .where(
+          and(
+            eq(appointments.shopId, shop.id),
+            eq(appointments.financialOutcome, "voided")
+          )
+        ),
+      // Deferred Connect: total booking count
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(appointments)
+        .where(eq(appointments.shopId, shop.id)),
+      // Deferred Connect: unique customer count
+      db
+        .select({ count: sql<number>`count(distinct ${appointments.customerId})::int` })
+        .from(appointments)
+        .where(eq(appointments.shopId, shop.id)),
     ]);
 
   const heldTransferCount = heldCountResult[0]?.count ?? 0;
   const heldFirstAppointmentId = heldFirstResult[0]?.id;
+
+  const trialDay = getTrialDay(shop.trialEndsAt);
 
   const connectCardProps = {
     stripeOnboardingStatus: shop.stripeOnboardingStatus,
     hasServices: !!hasServicesResult,
     hasAvailability: !!hasAvailabilityResult,
     unprotectedBookingCount: unprotectedCountResult[0]?.count ?? 0,
+    noShowCount: noShowCountResult[0]?.count ?? 0,
+    bookingCount: bookingCountResult[0]?.count ?? 0,
+    customerCount: customerCountResult[0]?.count ?? 0,
+    trialDay,
   };
 
   const { period, view } = await searchParams;

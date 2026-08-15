@@ -13,7 +13,7 @@ import { messageDedup, shops, user, eventTypes, shopPolicies, appointments } fro
 
 type DripKey =
   | "welcome"
-  | "connect-stripe"
+  | "value-check-in"
   | "create-services"
   | "set-policies"
   | "share-link"
@@ -53,13 +53,13 @@ const DRIP_SCHEDULE: DripDefinition[] = [
   },
   {
     day: 3,
-    key: "connect-stripe",
-    subject: "Connect Stripe to start collecting deposits",
-    ctaLabel: "Connect Stripe",
-    ctaUrl: (appUrl) => `${appUrl}/api/settings/stripe-connect/refresh`,
+    key: "value-check-in",
+    subject: "How's your first week with ShowUp?",
+    ctaLabel: "View your dashboard",
+    ctaUrl: (appUrl) => `${appUrl}/app/dashboard`,
     skipIf: async (ctx) => ctx.stripeOnboardingStatus === "complete",
     body: (ctx) =>
-      `Hi ${ctx.firstName},\n\nDeposits are the #1 way to reduce no-shows. Connect your Stripe account (takes under 5 minutes) and you'll be ready to collect deposits on every booking.\n\n-- ShowUp`,
+      `Hi ${ctx.firstName},\n\nYou've been on ShowUp for a few days. Your booking page is live and customers can book directly.\n\nCheck your dashboard to see your bookings, customer profiles, and reliability scores.\n\n-- ShowUp`,
   },
   {
     day: 5,

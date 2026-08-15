@@ -79,6 +79,7 @@ A multi-tenant appointment booking and no-show risk management system for servic
 | `/api/stripe/connect-webhook` | Connect-specific webhook, separate signing secret (`STRIPE_CONNECT_WEBHOOK_SECRET`) | Handles `account.updated`, `transfer.created`, `transfer.reversed`, `transfer.updated`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` | `src/app/api/stripe/connect-webhook/route.ts` |
 | `/api/settings/stripe-connect/*` | Connect account lifecycle (create, status, dashboard, refresh) | Express account creation, Account Link generation, status polling | `src/app/api/settings/stripe-connect/*/route.ts` |
 | `/api/twilio/inbound` | HMAC-SHA1 signature validation, returns TwiML XML | "YES" accepts slot offer; "STOP" opts out of SMS | `src/app/api/twilio/inbound/route.ts` |
+| `/api/connect-prompt-event` | Logs `shown`/`clicked` events for deferred Connect card. Dedup: only one `shown` per shop. | Fire-and-forget from client components — logging failure must not block page render | `src/app/api/connect-prompt-event/route.ts` |
 | `/app/app/page.tsx` | Shows `OnboardingFlow` if shop is null, else `AtelierDashboard` | Conditional rendering based on shop existence | `src/app/app/page.tsx` |
 | All `/api/jobs/*` | PostgreSQL advisory locks prevent concurrent execution | Each job has a unique lock ID; overlap = skip | `src/app/api/jobs/*/route.ts` |
 
@@ -111,6 +112,7 @@ A multi-tenant appointment booking and no-show risk management system for servic
 | Landing page | Hardcoded JSX in `src/app/page.tsx` | Static RSC | No — intentionally locked to code |
 | Design tokens | CSS custom properties in `globals.css` | Tailwind utilities | No — design system is code-managed |
 | Sooner Alerts | `soonerAlerts` table | Dashboard + Manage page | Yes (customer self-service + system-driven matching) |
+| Connect Prompt Events | `connectPromptEvents` table | Not rendered — analytics only | Yes (logged by client components, queried manually via SQL) |
 
 ## 6. State Machines & Lifecycles
 
