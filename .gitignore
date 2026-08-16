@@ -1,4 +1,3 @@
-```ignore
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
@@ -55,8 +54,6 @@ Mental Models/WorkSpace/*
 *.code-workspace
 
 nul
-```
-.mcp.json
 
 *:Zone.Identifier
 
