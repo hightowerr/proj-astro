@@ -13,7 +13,7 @@ import { messageDedup, shops, user, eventTypes, shopPolicies, appointments } fro
 
 type DripKey =
   | "welcome"
-  | "connect-stripe"
+  | "value-check-in"
   | "create-services"
   | "set-policies"
   | "share-link"
@@ -24,6 +24,8 @@ type DripKey =
 interface DripDefinition {
   day: number;
   key: DripKey;
+  /** Previous key for this drip slot — checked during dedup to prevent re-send after rename. */
+  legacyKey?: string;
   subject: string;
   /** Return true to SKIP this drip (condition already met). */
   skipIf?: (ctx: ShopContext) => Promise<boolean>;
@@ -53,13 +55,15 @@ const DRIP_SCHEDULE: DripDefinition[] = [
   },
   {
     day: 3,
-    key: "connect-stripe",
-    subject: "Connect Stripe to start collecting deposits",
-    ctaLabel: "Connect Stripe",
-    ctaUrl: (appUrl) => `${appUrl}/api/settings/stripe-connect/refresh`,
+    key: "value-check-in",
+    // Renamed from "connect-stripe" — legacy key checked during dedup to prevent re-send
+    legacyKey: "connect-stripe",
+    subject: "How's your first week with ShowUp?",
+    ctaLabel: "View your dashboard",
+    ctaUrl: (appUrl) => `${appUrl}/app/dashboard`,
     skipIf: async (ctx) => ctx.stripeOnboardingStatus === "complete",
     body: (ctx) =>
-      `Hi ${ctx.firstName},\n\nDeposits are the #1 way to reduce no-shows. Connect your Stripe account (takes under 5 minutes) and you'll be ready to collect deposits on every booking.\n\n-- ShowUp`,
+      `Hi ${ctx.firstName},\n\nYou've been on ShowUp for a few days. Your booking page is live and customers can book directly.\n\nCheck your dashboard to see your bookings, customer profiles, and reliability scores.\n\n-- ShowUp`,
   },
   {
     day: 5,
@@ -206,6 +210,19 @@ export async function processOnboardingDrips(): Promise<{
       }
 
       // Dedup: has this drip already been sent for this shop?
+      // Check legacy key first to prevent re-send after key rename
+      if (drip.legacyKey) {
+        const legacyDedupKey = `onboarding-drip:${drip.legacyKey}:${shop.shopId}`;
+        const legacyExists = await db.query.messageDedup.findFirst({
+          where: (t, { eq }) => eq(t.dedupKey, legacyDedupKey),
+          columns: { dedupKey: true },
+        });
+        if (legacyExists) {
+          skipped += 1;
+          continue;
+        }
+      }
+
       const dedupKey = `onboarding-drip:${drip.key}:${shop.shopId}`;
       const inserted = await db
         .insert(messageDedup)

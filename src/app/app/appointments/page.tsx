@@ -82,6 +82,11 @@ function mapNoShowRiskToTier(risk: string | null): "top" | "neutral" | "risk" | 
   return null;
 }
 
+function getTrialDay(trialEndsAt: Date | null): number {
+  if (!trialEndsAt) return 0;
+  return Math.max(0, 14 - Math.ceil((trialEndsAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
+}
+
 // --- status color helpers --------------------------------------------------
 
 const RECOVERY_STATUS = {
@@ -95,13 +100,15 @@ const RECOVERY_STATUS = {
 export default async function AppointmentsPage() {
   const { shop } = await requireShopAuth();
 
-  const [settings, appointmentRows, outcomeSummary, slotOpenings, conflictCount, unprotectedResult, soonerSwapCountResult] = await Promise.all([
+  const needsConnectQueries = shop.stripeOnboardingStatus !== "complete" && shop.stripeOnboardingStatus !== "suspended";
+
+  const [settings, appointmentRows, outcomeSummary, slotOpenings, conflictCount, unprotectedResult, soonerSwapCountResult, noShowCountResult] = await Promise.all([
     getBookingSettingsForShop(shop.id),
     listAppointmentsForShop(shop.id),
     getOutcomeSummaryForShop(shop.id),
     listSlotOpeningsForShop(shop.id),
     getConflictCount(shop.id),
-    shop.stripeOnboardingStatus !== "complete" && shop.stripeOnboardingStatus !== "suspended"
+    needsConnectQueries
       ? db
           .select({ count: sql<number>`count(*)::int` })
           .from(appointments)
@@ -134,9 +141,24 @@ export default async function AppointmentsPage() {
           eq(slotOffers.status, "accepted")
         )
       ),
+    // Deferred Connect: no-show count for trigger condition
+    needsConnectQueries
+      ? db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(appointments)
+          .where(
+            and(
+              eq(appointments.shopId, shop.id),
+              eq(appointments.financialOutcome, "voided")
+            )
+          )
+      : Promise.resolve([{ count: 0 }]),
   ]);
 
   const unprotectedCount = unprotectedResult[0]?.count ?? 0;
+  const noShowCount = noShowCountResult[0]?.count ?? 0;
+  const trialDay = getTrialDay(shop.trialEndsAt);
+  const triggerFired = noShowCount > 0 || trialDay >= 7;
   const soonerSwapCount = soonerSwapCountResult[0]?.count ?? 0;
 
   const tz = settings?.timezone ?? "UTC";
@@ -237,8 +259,8 @@ export default async function AppointmentsPage() {
       {/* Conflict banner */}
       <ConflictAlertBanner conflictCount={conflictCount} shopId={shop.id} />
 
-      {/* Post-first-booking inline Connect prompt (spec 17) */}
-      {unprotectedCount > 0 && shop.stripeOnboardingStatus !== "complete" && shop.stripeOnboardingStatus !== "suspended" && (
+      {/* Post-first-booking inline Connect prompt — deferred until trigger fires */}
+      {unprotectedCount > 0 && needsConnectQueries && triggerFired && (
         <div
           className="flex items-center justify-between gap-4 rounded-xl px-4 py-3"
           style={{ background: "rgba(201,122,42,0.08)", border: "1px solid rgba(201,122,42,0.25)" }}

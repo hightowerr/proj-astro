@@ -47,9 +47,17 @@ export async function POST() {
           card_payments: { requested: true },
           transfers: { requested: true },
         },
+        business_type: "individual",
+        individual: {
+          first_name: (session.user.name?.split(" ")[0] ?? "").slice(0, 100),
+          last_name: (session.user.name?.split(" ").slice(1).join(" ") ?? "").slice(0, 100),
+          email: session.user.email,
+          address: { country: "GB" },
+        },
         business_profile: {
           mcc: getMccForBusinessType(shop.businessType),
           url: `${appUrl}/book/${shop.slug}`,
+          product_description: `${shop.name} — appointment booking via ShowUp`,
         },
       });
 
