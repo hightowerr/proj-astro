@@ -78,7 +78,20 @@
       "Bash(pnpm seed:verify:*)",
       "mcp__plugin_playwright_playwright__browser_fill_form",
       "mcp__plugin_playwright_playwright__browser_click",
-      "mcp__plugin_playwright_playwright__browser_wait_for"
+      "mcp__plugin_playwright_playwright__browser_wait_for",
+      "Bash(unzip -l \"Google calendar connect.zip\")",
+      "Bash(gh issue:*)",
+      "Bash(unzip -l /home/yunix/learning-agentic/ideas/proj-astro/tests/number-40.zip)",
+      "Bash(unzip -o /home/yunix/learning-agentic/ideas/proj-astro/tests/number-40.zip)",
+      "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:3000)",
+      "Bash(pnpm dev:*)",
+      "Bash(kill %1)",
+      "mcp__plugin_playwright_playwright__browser_network_requests",
+      "Bash(docker exec proj-astro-postgres-1:*)",
+      "mcp__plugin_playwright_playwright__browser_evaluate",
+      "Bash(curl:*)",
+      "mcp__plugin_playwright_playwright__browser_console_messages",
+      "Bash(gh pr:*)"
     ]
   },
   "enableAllProjectMcpServers": true,

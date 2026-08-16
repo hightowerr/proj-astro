@@ -1077,6 +1077,9 @@ export const connectPromptEvents = pgTable(
   },
   (table) => [
     index("connect_prompt_events_shop_id_idx").on(table.shopId),
+    uniqueIndex("connect_prompt_events_shown_unique")
+      .on(table.shopId)
+      .where(sql`event_type = 'shown'`),
   ]
 );
 

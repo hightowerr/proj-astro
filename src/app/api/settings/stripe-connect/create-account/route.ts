@@ -49,8 +49,8 @@ export async function POST() {
         },
         business_type: "individual",
         individual: {
-          first_name: session.user.name?.split(" ")[0] ?? "",
-          last_name: session.user.name?.split(" ").slice(1).join(" ") ?? "",
+          first_name: (session.user.name?.split(" ")[0] ?? "").slice(0, 100),
+          last_name: (session.user.name?.split(" ").slice(1).join(" ") ?? "").slice(0, 100),
           email: session.user.email,
           address: { country: "GB" },
         },

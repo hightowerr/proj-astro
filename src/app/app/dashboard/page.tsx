@@ -40,6 +40,8 @@ export default async function DashboardPage({
   const { shop } = await requireShopAuth();
 
   // Connect card gate queries — run in parallel, independent of view/period
+  const needsConnectQueries = shop.stripeOnboardingStatus !== "complete" && shop.stripeOnboardingStatus !== "suspended";
+
   const transferHeldWhere = and(
     eq(appointments.shopId, shop.id),
     eq(appointments.transferHeld, true),
@@ -65,25 +67,27 @@ export default async function DashboardPage({
         where: (t, { eq }) => eq(t.shopId, shop.id),
         columns: { id: true },
       }),
-      db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(appointments)
-        .where(
-          and(
-            eq(appointments.shopId, shop.id),
-            eq(appointments.status, "booked"),
-            // Pre-migration fallback: depositSkipped IS NULL + paymentStatus = 'unpaid'
-            // captures bookings created before the column existed.
-            // Becomes inert once all pre-migration merchants complete Connect.
-            or(
-              eq(appointments.depositSkipped, "connect_not_complete"),
+      needsConnectQueries
+        ? db
+            .select({ count: sql<number>`count(*)::int` })
+            .from(appointments)
+            .where(
               and(
-                isNull(appointments.depositSkipped),
-                eq(appointments.paymentStatus, "unpaid")
+                eq(appointments.shopId, shop.id),
+                eq(appointments.status, "booked"),
+                // Pre-migration fallback: depositSkipped IS NULL + paymentStatus = 'unpaid'
+                // captures bookings created before the column existed.
+                // Becomes inert once all pre-migration merchants complete Connect.
+                or(
+                  eq(appointments.depositSkipped, "connect_not_complete"),
+                  and(
+                    isNull(appointments.depositSkipped),
+                    eq(appointments.paymentStatus, "unpaid")
+                  )
+                )
               )
             )
-          )
-        ),
+        : Promise.resolve([{ count: 0 }]),
       db
         .select({ count: sql<number>`count(*)::int` })
         .from(appointments)
@@ -94,25 +98,31 @@ export default async function DashboardPage({
         .where(transferHeldWhere)
         .limit(1),
       // Deferred Connect: no-show count (voided appointments)
-      db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(appointments)
-        .where(
-          and(
-            eq(appointments.shopId, shop.id),
-            eq(appointments.financialOutcome, "voided")
-          )
-        ),
+      needsConnectQueries
+        ? db
+            .select({ count: sql<number>`count(*)::int` })
+            .from(appointments)
+            .where(
+              and(
+                eq(appointments.shopId, shop.id),
+                eq(appointments.financialOutcome, "voided")
+              )
+            )
+        : Promise.resolve([{ count: 0 }]),
       // Deferred Connect: total booking count
-      db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(appointments)
-        .where(eq(appointments.shopId, shop.id)),
+      needsConnectQueries
+        ? db
+            .select({ count: sql<number>`count(*)::int` })
+            .from(appointments)
+            .where(eq(appointments.shopId, shop.id))
+        : Promise.resolve([{ count: 0 }]),
       // Deferred Connect: unique customer count
-      db
-        .select({ count: sql<number>`count(distinct ${appointments.customerId})::int` })
-        .from(appointments)
-        .where(eq(appointments.shopId, shop.id)),
+      needsConnectQueries
+        ? db
+            .select({ count: sql<number>`count(distinct ${appointments.customerId})::int` })
+            .from(appointments)
+            .where(eq(appointments.shopId, shop.id))
+        : Promise.resolve([{ count: 0 }]),
     ]);
 
   const heldTransferCount = heldCountResult[0]?.count ?? 0;
