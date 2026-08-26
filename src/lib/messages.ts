@@ -420,6 +420,165 @@ export const sendBookingConfirmationSMS = async (appointmentId: string) => {
   }
 };
 
+export const sendBookingConfirmationEmail = async (
+  appointmentId: string
+) => {
+  const appointment = await db.query.appointments.findFirst({
+    where: (table, { eq }) => eq(table.id, appointmentId),
+  });
+
+  if (!appointment) return;
+
+  const [customer, payment, settings, eventType] = await Promise.all([
+    db.query.customers.findFirst({
+      where: (table, { eq }) => eq(table.id, appointment.customerId),
+    }),
+    db.query.payments.findFirst({
+      where: (table, { eq }) => eq(table.appointmentId, appointment.id),
+    }),
+    db.query.bookingSettings.findFirst({
+      where: (table, { eq }) => eq(table.shopId, appointment.shopId),
+    }),
+    appointment.eventTypeId
+      ? db.query.eventTypes.findFirst({
+          where: (table, { eq }) =>
+            eq(table.id, appointment.eventTypeId!),
+          columns: { isVirtual: true, name: true, durationMinutes: true },
+        })
+      : undefined,
+  ]);
+
+  if (!customer) return;
+
+  const dedupKey = `${BOOKING_TEMPLATE_KEY}:email:${appointment.id}`;
+  const inserted = await db
+    .insert(messageDedup)
+    .values({ dedupKey })
+    .onConflictDoNothing()
+    .returning();
+
+  if (inserted.length === 0) {
+    return;
+  }
+
+  const timezone = settings?.timezone ?? "UTC";
+  const dateFormatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    dateStyle: "medium",
+  });
+  const timeFormatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: timezone,
+    timeStyle: "short",
+  });
+
+  const isVirtual = eventType?.isVirtual ?? false;
+  const serviceName = eventType?.name ?? "your appointment";
+  const date = dateFormatter.format(appointment.startsAt);
+  const startTime = timeFormatter.format(appointment.startsAt);
+  const endTime = timeFormatter.format(appointment.endsAt);
+  const durationMinutes =
+    eventType?.durationMinutes ??
+    Math.round(
+      (appointment.endsAt.getTime() - appointment.startsAt.getTime()) /
+        (1000 * 60)
+    );
+
+  const subject = `Confirmed: ${escapeHtml(serviceName)} on ${date} at ${startTime}`;
+
+  const paidLine = payment
+    ? `<p>${escapeHtml(formatCurrency(payment.amountCents, payment.currency))} paid.</p>`
+    : "";
+
+  const manageLink = appointment.bookingUrl
+    ? `<p><a href="${escapeHtml(appointment.bookingUrl)}">Manage your booking</a></p>`
+    : "";
+
+  const meetSection =
+    isVirtual && appointment.meetLink
+      ? `<p><a href="${escapeHtml(appointment.meetLink)}">Join your video call</a></p>`
+      : "";
+
+  const renderedBody = `<!DOCTYPE html>
+<html lang="en">
+  <body>
+    <p>Hi ${escapeHtml(customer.fullName)},</p>
+    <p>Your ${escapeHtml(serviceName)} is confirmed.</p>
+    <p>Date: ${escapeHtml(date)}</p>
+    <p>Time: ${escapeHtml(startTime)} - ${escapeHtml(endTime)} (${escapeHtml(timezone)})</p>
+    <p>Duration: ${durationMinutes} minutes</p>
+    ${paidLine}
+    ${meetSection}
+    ${manageLink}
+    <p>Need to change or cancel? Use the link above.</p>
+  </body>
+</html>`;
+
+  try {
+    const emailResult = await sendEmail({
+      to: customer.email,
+      subject,
+      html: renderedBody,
+    });
+
+    if (!emailResult.success) {
+      await logMessage({
+        shopId: appointment.shopId,
+        appointmentId: appointment.id,
+        customerId: appointment.customerId,
+        purpose: "booking_confirmation",
+        channel: "email",
+        recipient: customer.email,
+        provider: "resend",
+        status: "failed",
+        templateId: null,
+        templateKey: BOOKING_TEMPLATE_KEY,
+        templateVersion: DEFAULT_TEMPLATE_VERSION,
+        renderedBody,
+        retryCount: 1,
+        errorMessage: emailResult.error ?? "Email send failed",
+      });
+      return;
+    }
+
+    await logMessage({
+      shopId: appointment.shopId,
+      appointmentId: appointment.id,
+      customerId: appointment.customerId,
+      purpose: "booking_confirmation",
+      channel: "email",
+      recipient: customer.email,
+      provider: "resend",
+      status: "sent",
+      templateId: null,
+      templateKey: BOOKING_TEMPLATE_KEY,
+      templateVersion: DEFAULT_TEMPLATE_VERSION,
+      renderedBody,
+      externalMessageId: emailResult.messageId ?? null,
+      sentAt: new Date(),
+    });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error("[booking-email] Exception:", error);
+
+    await logMessage({
+      shopId: appointment.shopId,
+      appointmentId: appointment.id,
+      customerId: appointment.customerId,
+      purpose: "booking_confirmation",
+      channel: "email",
+      recipient: customer.email,
+      provider: "resend",
+      status: "failed",
+      templateId: null,
+      templateKey: BOOKING_TEMPLATE_KEY,
+      templateVersion: DEFAULT_TEMPLATE_VERSION,
+      renderedBody,
+      retryCount: 1,
+      errorMessage: message,
+    });
+  }
+};
+
 export type ReminderSendResult =
   | "sent"
   | "already_sent"
