@@ -528,52 +528,24 @@ const upsertCustomer = async (
     email: string;
   }
 ): Promise<typeof customers.$inferSelect> => {
-  const byPhone = await tx.query.customers.findFirst({
+  const existing = await tx.query.customers.findFirst({
     where: (table, { and, eq }) =>
-      and(eq(table.shopId, input.shopId), eq(table.phone, input.phone)),
+      and(
+        eq(table.shopId, input.shopId),
+        eq(table.phone, input.phone),
+        eq(table.email, input.email),
+      ),
   });
 
-  if (byPhone) {
-    const updates: Partial<typeof customers.$inferInsert> = {};
-    if (byPhone.fullName !== input.fullName) updates.fullName = input.fullName;
-    if (!byPhone.email && input.email) updates.email = input.email;
-    if (!byPhone.phone && input.phone) updates.phone = input.phone;
-
-    if (Object.keys(updates).length > 0) {
-      await tx.update(customers).set(updates).where(eq(customers.id, byPhone.id));
-      return {
-        ...byPhone,
-        fullName: updates.fullName ?? byPhone.fullName,
-        email: updates.email ?? byPhone.email,
-        phone: updates.phone ?? byPhone.phone,
-      };
+  if (existing) {
+    if (existing.fullName !== input.fullName) {
+      await tx
+        .update(customers)
+        .set({ fullName: input.fullName })
+        .where(eq(customers.id, existing.id));
+      return { ...existing, fullName: input.fullName };
     }
-
-    return byPhone;
-  }
-
-  const byEmail = await tx.query.customers.findFirst({
-    where: (table, { and, eq }) =>
-      and(eq(table.shopId, input.shopId), eq(table.email, input.email)),
-  });
-
-  if (byEmail) {
-    const updates: Partial<typeof customers.$inferInsert> = {};
-    if (byEmail.fullName !== input.fullName) updates.fullName = input.fullName;
-    if (!byEmail.email && input.email) updates.email = input.email;
-    if (!byEmail.phone && input.phone) updates.phone = input.phone;
-
-    if (Object.keys(updates).length > 0) {
-      await tx.update(customers).set(updates).where(eq(customers.id, byEmail.id));
-      return {
-        ...byEmail,
-        fullName: updates.fullName ?? byEmail.fullName,
-        email: updates.email ?? byEmail.email,
-        phone: updates.phone ?? byEmail.phone,
-      };
-    }
-
-    return byEmail;
+    return existing;
   }
 
   const [created] = await tx
