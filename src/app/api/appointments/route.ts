@@ -14,6 +14,7 @@ import { getShopBySlug } from "@/lib/queries/shops";
 const createAppointmentSchema = z.object({
   shop: z.string().min(1),
   startsAt: z.string().datetime(),
+  eventTypeId: z.string().uuid().optional(),
   customer: z.object({
     fullName: z.string().trim().min(1).max(120),
     phone: z.string().trim().min(1),
@@ -86,6 +87,7 @@ export async function POST(req: Request) {
       customer: customerData,
       bookingBaseUrl,
       paymentsEnabled: shop.stripeOnboardingStatus === "complete",
+      eventTypeId: parsed.data.eventTypeId ?? null,
     });
     // Send confirmation SMS + email for free bookings (paid bookings get notifications via payment webhook)
     const isFreeBooking =
