@@ -423,11 +423,17 @@ export const sendBookingConfirmationSMS = async (appointmentId: string) => {
 export const sendBookingConfirmationEmail = async (
   appointmentId: string
 ) => {
+  console.log("[booking-email] Starting for appointment:", appointmentId);
+
   const appointment = await db.query.appointments.findFirst({
     where: (table, { eq }) => eq(table.id, appointmentId),
   });
 
-  if (!appointment) return;
+  if (!appointment) {
+    console.error("[booking-email] Appointment not found:", appointmentId);
+    return;
+  }
+  console.log("[booking-email] Found appointment, customerId:", appointment.customerId);
 
   const [customer, payment, settings, eventType] = await Promise.all([
     db.query.customers.findFirst({
@@ -448,9 +454,14 @@ export const sendBookingConfirmationEmail = async (
       : undefined,
   ]);
 
-  if (!customer) return;
+  if (!customer) {
+    console.error("[booking-email] Customer not found for:", appointment.customerId);
+    return;
+  }
+  console.log("[booking-email] Found customer:", customer.email);
 
   const dedupKey = `${BOOKING_TEMPLATE_KEY}:email:${appointment.id}`;
+  console.log("[booking-email] Inserting dedup key:", dedupKey);
   const inserted = await db
     .insert(messageDedup)
     .values({ dedupKey })
@@ -458,8 +469,10 @@ export const sendBookingConfirmationEmail = async (
     .returning();
 
   if (inserted.length === 0) {
+    console.log("[booking-email] Dedup key already exists, skipping");
     return;
   }
+  console.log("[booking-email] Dedup inserted, building email");
 
   const timezone = settings?.timezone ?? "UTC";
   const dateFormatter = new Intl.DateTimeFormat("en-US", {
@@ -514,11 +527,13 @@ export const sendBookingConfirmationEmail = async (
 </html>`;
 
   try {
+    console.log("[booking-email] Sending email to:", customer.email, "subject:", subject);
     const emailResult = await sendEmail({
       to: customer.email,
       subject,
       html: renderedBody,
     });
+    console.log("[booking-email] sendEmail result:", JSON.stringify(emailResult));
 
     if (!emailResult.success) {
       await logMessage({
