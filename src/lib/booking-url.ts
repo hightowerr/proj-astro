@@ -1,10 +1,11 @@
-const fallbackOrigin =
-  process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
-
 const normalizeOrigin = (origin: string) => origin.replace(/\/$/, "");
 
 export const buildBookingBaseUrl = (req: Request, shopSlug: string) => {
-  let origin = fallbackOrigin;
+  if (process.env.NEXT_PUBLIC_APP_URL) {
+    return `${normalizeOrigin(process.env.NEXT_PUBLIC_APP_URL)}/book/${shopSlug}`;
+  }
+
+  let origin = "http://localhost:3000";
 
   try {
     const url = new URL(req.url);
@@ -17,7 +18,7 @@ export const buildBookingBaseUrl = (req: Request, shopSlug: string) => {
       origin = url.origin;
     }
   } catch {
-    origin = fallbackOrigin;
+    // keep default
   }
 
   return `${normalizeOrigin(origin)}/book/${shopSlug}`;

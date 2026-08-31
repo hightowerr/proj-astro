@@ -29,7 +29,13 @@ vi.mock("@/lib/twilio", () => ({
   }),
 }));
 
-const [{ db }, { sendBookingConfirmationSMS }, { createAppointment }, { createShop }, schema] =
+const mockSendEmail = vi.fn().mockResolvedValue({ success: true, messageId: "mock_email_123" });
+
+vi.mock("@/lib/email", () => ({
+  sendEmail: (...args: unknown[]) => mockSendEmail(...args),
+}));
+
+const [{ db }, { sendBookingConfirmationSMS, sendBookingConfirmationEmail }, { createAppointment }, { createShop }, schema] =
   await Promise.all([
     import("@/lib/db"),
     import("@/lib/messages"),
@@ -402,6 +408,206 @@ describeIf("Message sending", () => {
       expect(messages).toHaveLength(1);
       const body = messages[0]?.renderedBody ?? "";
       expect(body.length).toBeLessThanOrEqual(160);
+    });
+  });
+
+  describe("sendBookingConfirmationEmail", () => {
+    beforeEach(() => {
+      mockSendEmail.mockClear();
+      mockSendEmail.mockResolvedValue({ success: true, messageId: "mock_email_123" });
+    });
+
+    it("sends email with correct subject and body", async () => {
+      const result = await createTestAppointment(true);
+
+      await sendBookingConfirmationEmail(result.appointment.id);
+
+      expect(mockSendEmail).toHaveBeenCalledOnce();
+      const call = mockSendEmail.mock.calls[0]![0];
+      expect(call.to).toBe("message@example.com");
+      expect(call.subject).toContain("Confirmed:");
+      expect(call.html).toContain("Hi Message Customer,");
+      expect(call.html).toContain("is confirmed");
+      expect(call.html).toContain("Duration:");
+      expect(call.html).toContain("Need to change or cancel?");
+    });
+
+    it("logs sent email to messageLog", async () => {
+      const result = await createTestAppointment(true);
+
+      await sendBookingConfirmationEmail(result.appointment.id);
+
+      const messages = await db.query.messageLog.findMany({
+        where: (table, { and: whereAnd, eq: whereEq }) =>
+          whereAnd(
+            whereEq(table.appointmentId, result.appointment.id),
+            whereEq(table.channel, "email"),
+          ),
+      });
+
+      expect(messages).toHaveLength(1);
+      expect(messages[0]?.status).toBe("sent");
+      expect(messages[0]?.purpose).toBe("booking_confirmation");
+      expect(messages[0]?.channel).toBe("email");
+      expect(messages[0]?.provider).toBe("resend");
+      expect(messages[0]?.templateKey).toBe("booking_confirmation");
+    });
+
+    it("is idempotent - does not send duplicate emails", async () => {
+      const result = await createTestAppointment(true);
+
+      await sendBookingConfirmationEmail(result.appointment.id);
+      await sendBookingConfirmationEmail(result.appointment.id);
+
+      expect(mockSendEmail).toHaveBeenCalledOnce();
+
+      const dedupKeys = await db.query.messageDedup.findMany({
+        where: (table, { eq: whereEq }) =>
+          whereEq(table.dedupKey, `booking_confirmation:email:${result.appointment.id}`),
+      });
+
+      expect(dedupKeys).toHaveLength(1);
+    });
+
+    it("uses separate dedup key from SMS", async () => {
+      const result = await createTestAppointment(true);
+
+      await sendBookingConfirmationSMS(result.appointment.id);
+      await sendBookingConfirmationEmail(result.appointment.id);
+
+      const smsDedup = await db.query.messageDedup.findMany({
+        where: (table, { eq: whereEq }) =>
+          whereEq(table.dedupKey, `booking_confirmation:${result.appointment.id}`),
+      });
+      const emailDedup = await db.query.messageDedup.findMany({
+        where: (table, { eq: whereEq }) =>
+          whereEq(table.dedupKey, `booking_confirmation:email:${result.appointment.id}`),
+      });
+
+      expect(smsDedup).toHaveLength(1);
+      expect(emailDedup).toHaveLength(1);
+    });
+
+    it("logs failure when sendEmail returns error", async () => {
+      mockSendEmail.mockResolvedValue({ success: false, error: "Invalid API key" });
+
+      const result = await createTestAppointment(true);
+
+      await sendBookingConfirmationEmail(result.appointment.id);
+
+      const messages = await db.query.messageLog.findMany({
+        where: (table, { and: whereAnd, eq: whereEq }) =>
+          whereAnd(
+            whereEq(table.appointmentId, result.appointment.id),
+            whereEq(table.channel, "email"),
+          ),
+      });
+
+      expect(messages).toHaveLength(1);
+      expect(messages[0]?.status).toBe("failed");
+      expect(messages[0]?.errorMessage).toBe("Invalid API key");
+    });
+
+    it("does not throw on failure (fire-and-forget)", async () => {
+      mockSendEmail.mockRejectedValue(new Error("Network error"));
+
+      const result = await createTestAppointment(true);
+
+      // Should not throw
+      await expect(
+        sendBookingConfirmationEmail(result.appointment.id)
+      ).resolves.toBeUndefined();
+    });
+
+    it("returns early for missing appointment", async () => {
+      await sendBookingConfirmationEmail(randomUUID());
+
+      expect(mockSendEmail).not.toHaveBeenCalled();
+    });
+
+    it("returns early for missing customer", async () => {
+      const result = await createTestAppointment(true);
+
+      // Delete the customer
+      await db.delete(customers).where(eq(customers.id, result.customer.id));
+
+      await sendBookingConfirmationEmail(result.appointment.id);
+
+      expect(mockSendEmail).not.toHaveBeenCalled();
+    });
+
+    it("includes Meet link for virtual bookings", async () => {
+      const createVirtualAppt = async (meetLink: string | null) => {
+        const shop = await createShop({
+          ownerUserId: userId,
+          name: "Virtual Email Shop",
+          slug: `test-shop-${userId.slice(0, 6)}-veml`,
+        });
+
+        const [et] = await db
+          .insert(eventTypes)
+          .values({
+            shopId: shop.id,
+            name: "Video Consult",
+            durationMinutes: 30,
+            isVirtual: true,
+            isActive: true,
+            isDefault: false,
+            sortOrder: 0,
+          })
+          .returning();
+
+        const dateStr = (() => {
+          const date = new Date();
+          date.setUTCDate(date.getUTCDate() + 1);
+          for (let i = 0; i < 7; i += 1) {
+            const day = date.getUTCDay();
+            if (day >= 1 && day <= 5) return date.toISOString().slice(0, 10);
+            date.setUTCDate(date.getUTCDate() + 1);
+          }
+          return date.toISOString().slice(0, 10);
+        })();
+
+        const startsAt = new Date(`${dateStr}T09:00:00.000Z`);
+        const result = await createAppointment({
+          shopId: shop.id,
+          startsAt,
+          customer: {
+            fullName: "Virtual Email Customer",
+            phone: "+12025550195",
+            email: "virtual-email@example.com",
+            smsOptIn: true,
+          },
+          paymentsEnabled: false,
+        });
+
+        await db
+          .update(appointments)
+          .set({ eventTypeId: et!.id, meetLink })
+          .where(eq(appointments.id, result.appointment.id));
+
+        return result;
+      };
+
+      const result = await createVirtualAppt("https://meet.google.com/abc-defg-hij");
+
+      await sendBookingConfirmationEmail(result.appointment.id);
+
+      expect(mockSendEmail).toHaveBeenCalledOnce();
+      const call = mockSendEmail.mock.calls[0]![0];
+      expect(call.html).toContain("Join your video call");
+      expect(call.html).toContain("https://meet.google.com/abc-defg-hij");
+    });
+
+    it("uses 'your appointment' fallback when no event type", async () => {
+      const result = await createTestAppointment(true);
+
+      await sendBookingConfirmationEmail(result.appointment.id);
+
+      expect(mockSendEmail).toHaveBeenCalledOnce();
+      const call = mockSendEmail.mock.calls[0]![0];
+      expect(call.subject).toContain("your appointment");
+      expect(call.html).toContain("Your your appointment is confirmed");
     });
   });
 });

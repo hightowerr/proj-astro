@@ -536,8 +536,7 @@ const upsertCustomer = async (
   if (byPhone) {
     const updates: Partial<typeof customers.$inferInsert> = {};
     if (byPhone.fullName !== input.fullName) updates.fullName = input.fullName;
-    if (!byPhone.email && input.email) updates.email = input.email;
-    if (!byPhone.phone && input.phone) updates.phone = input.phone;
+    if (byPhone.email !== input.email) updates.email = input.email;
 
     if (Object.keys(updates).length > 0) {
       await tx.update(customers).set(updates).where(eq(customers.id, byPhone.id));
@@ -545,10 +544,8 @@ const upsertCustomer = async (
         ...byPhone,
         fullName: updates.fullName ?? byPhone.fullName,
         email: updates.email ?? byPhone.email,
-        phone: updates.phone ?? byPhone.phone,
       };
     }
-
     return byPhone;
   }
 
@@ -560,19 +557,16 @@ const upsertCustomer = async (
   if (byEmail) {
     const updates: Partial<typeof customers.$inferInsert> = {};
     if (byEmail.fullName !== input.fullName) updates.fullName = input.fullName;
-    if (!byEmail.email && input.email) updates.email = input.email;
-    if (!byEmail.phone && input.phone) updates.phone = input.phone;
+    if (byEmail.phone !== input.phone) updates.phone = input.phone;
 
     if (Object.keys(updates).length > 0) {
       await tx.update(customers).set(updates).where(eq(customers.id, byEmail.id));
       return {
         ...byEmail,
         fullName: updates.fullName ?? byEmail.fullName,
-        email: updates.email ?? byEmail.email,
         phone: updates.phone ?? byEmail.phone,
       };
     }
-
     return byEmail;
   }
 
