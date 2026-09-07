@@ -949,3 +949,15 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   - Wave 1 (sequential chain + parallel UI): 01 schema migration (isVirtual + meetLink, migration 0044), 02 calendar conferenceData + attendee + return type change, 03 transactional booking for virtual (throws on calendar failure, stores meetLink), 04 service settings UI (toggle + banner + wiring), 05 booking page guard (OAuth filter + Virtual chip).
   - Wave 2 (all parallel): 06 confirmation SMS virtual variant + fallback, 07 reminder SMS with video call copy, 08 reminder email with Join call CTA, 09 manage page Join call (4 states: early/open/pending/past), 10 slot recovery virtual copy + calendar guard + 30min expiry.
 - **Unresolved**: Phase 3 VERIFY must run in a separate fresh session.
+
+---
+
+## [2026-09-07] verify-prep | booking-confirmation-email TC5 (GH #81)
+
+- **Picked up**: User asked for step-by-step to run TC5 (dedup on retry) in Bruno.
+- **Result**: Added a staging verification helper so the retry path is reachable over HTTP.
+  - New route `src/app/api/jobs/resend-booking-confirmation/route.ts` — `x-internal-secret` auth (same pattern as offer-loop). GET inspects dedup + message_log state; POST re-runs `sendBookingConfirmationEmail` for an existing appointment and returns `dedupBlocked` / `emailSentByThisCall`.
+  - New Bruno collection `bruno/` with `environments/staging.bru` and 4 requests under `TC5 Dedup/` (create booking → inspect → re-trigger → re-trigger again), with asserts on `dedupRows == 1` and `emailLogRows.length == 1`.
+  - Rationale: no existing endpoint re-sends for the same appointment; re-posting bookings/create makes a new appointment (new dedup key) and Stripe replays are blocked by `processed_stripe_events` before the email code runs.
+  - Lint/typecheck clean for the new files. `pnpm lint` fails repo-wide on untracked `tests/#78`, `tests/#79` recorder assets — pre-existing, unrelated.
+- **Unresolved**: Route must be deployed to the staging branch before Bruno can hit it. TC5 execution itself is Phase 3 and stays with the verifier.

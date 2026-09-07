@@ -1,0 +1,27 @@
+meta {
+  name: 02 Inspect email state
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/jobs/resend-booking-confirmation?appointmentId={{appointmentId}}
+  body: none
+  auth: none
+}
+
+headers {
+  x-internal-secret: {{internalSecret}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.dedupRows: eq 1
+  res.body.emailLogRows: length 1
+  res.body.emailLogRows[0].status: eq sent
+}
+
+docs {
+  Baseline after the first send: one dedup row, one message_log row with status `sent`.
+  Read-only — does not trigger any send.
+}

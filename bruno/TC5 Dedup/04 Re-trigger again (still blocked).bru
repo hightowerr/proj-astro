@@ -1,0 +1,33 @@
+meta {
+  name: 04 Re-trigger again (still blocked)
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/jobs/resend-booking-confirmation
+  body: json
+  auth: none
+}
+
+headers {
+  x-internal-secret: {{internalSecret}}
+}
+
+body:json {
+  {
+    "appointmentId": "{{appointmentId}}"
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.dedupBlocked: eq true
+  res.body.emailSentByThisCall: eq false
+  res.body.dedupRows: eq 1
+  res.body.emailLogRows: length 1
+}
+
+docs {
+  Repeat retry — proves the guard holds for every retry, not only the first.
+}
