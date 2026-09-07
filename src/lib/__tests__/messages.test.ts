@@ -607,7 +607,7 @@ describeIf("Message sending", () => {
       expect(mockSendEmail).toHaveBeenCalledOnce();
       const call = mockSendEmail.mock.calls[0]![0];
       expect(call.subject).toContain("your appointment");
-      expect(call.html).toContain("Your your appointment is confirmed");
+      expect(call.html).toContain("Your booking for your appointment is confirmed");
     });
   });
 });
