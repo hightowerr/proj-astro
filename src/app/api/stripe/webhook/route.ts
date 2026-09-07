@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import Stripe from "stripe";
 import { db } from "@/lib/db";
-import { sendBookingConfirmationSMS } from "@/lib/messages";
+import { sendBookingConfirmationSMS, sendBookingConfirmationEmail } from "@/lib/messages";
 import { syncAppointmentCalendarEvent } from "@/lib/queries/appointments";
 import {
   appointments,
@@ -321,6 +321,15 @@ export async function POST(req: Request) {
       await sendBookingConfirmationSMS(appointmentToNotify);
     } catch (error) {
       console.error("Failed to send booking confirmation SMS", {
+        appointmentId: appointmentToNotify,
+        error,
+      });
+    }
+
+    try {
+      await sendBookingConfirmationEmail(appointmentToNotify);
+    } catch (error) {
+      console.error("Failed to send booking confirmation email", {
         appointmentId: appointmentToNotify,
         error,
       });

@@ -1,32 +1,28 @@
 # Feature Loop Contract
 
 ## Goal
-Implement all specs in deferred-connect (3 waves). Verify each independently.
+Implement all specs in booking-confirmation-email (2 waves). Verify each independently.
 Audit drift with zero unresolved divergences. Log the retrospective.
 
 ## Current state
-- Feature: deferred-connect
-- Surface: fullstack
-- Wave: 3 of 3
-- Phase: COMPLETE
-- Specs in scope: shaping/deferred-connect/ (01–08)
-- Build order: shaping/deferred-connect/BUILD-ORDER.md
-- Design prototypes: shaping/deferred-connect/design/ (3 HTML mockups)
-- Shape: shaping/deferred-connect/shape/deferred-connect-shape.md
-- Slices: shaping/deferred-connect/shape/deferred-connect-slices.md
+- Feature: booking-confirmation-email
+- Surface: backend
+- Wave: 2 of 2
+- Phase: IMPLEMENT COMPLETE — awaiting VERIFY
+- Specs in scope: shaping/booking-confirmation-email/ (01–04 code, 05 staging verification)
+- Build order: shaping/booking-confirmation-email/BUILD-ORDER.md
+- A3 report: docs/output/a3-booking-confirmation-email.md
 
 ## Wave plan
 | Wave | Specs | Status |
 |------|-------|--------|
-| 1 | 01 prefill enhancement, 02 trigger data queries, 06 prompt events schema | Complete |
-| 2 | 03 connect card visibility gate, 04 data-driven copy | Complete |
-| 3 | 05 appointments banner alignment, 07 prompt event logging, 08 drip alignment | Complete |
+| 1 | 01 confirmation email function | Complete |
+| 2 | 02 wire free booking, 03 wire paid booking, 04 unit tests | Complete |
 
 ## Backlog
-- Waves remaining: none
-- Deferred specs: none
+- Waves remaining: 0 (code complete)
+- Deferred specs: 05 (staging verification — manual, Phase 3, requires deployment)
 - Blocked specs: none
-- All phases complete: SHAPE → IMPLEMENT → VERIFY → DRIFT AUDIT → RETRO
 
 ## Timeline
 | Date | Wave | Phase | Duration | Notes |

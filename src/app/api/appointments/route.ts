@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { buildBookingBaseUrl } from "@/lib/booking-url";
 import { createManageToken } from "@/lib/manage-tokens";
-import { sendBookingConfirmationSMS } from "@/lib/messages";
+import { sendBookingConfirmationSMS, sendBookingConfirmationEmail } from "@/lib/messages";
 import { normalizePhoneNumber } from "@/lib/phone";
 import {
   createAppointment,
@@ -14,6 +14,7 @@ import { getShopBySlug } from "@/lib/queries/shops";
 const createAppointmentSchema = z.object({
   shop: z.string().min(1),
   startsAt: z.string().datetime(),
+  eventTypeId: z.string().uuid().optional(),
   customer: z.object({
     fullName: z.string().trim().min(1).max(120),
     phone: z.string().trim().min(1),
@@ -85,22 +86,35 @@ export async function POST(req: Request) {
       startsAt,
       customer: customerData,
       bookingBaseUrl,
-      paymentsEnabled: true,
+      paymentsEnabled: shop.stripeOnboardingStatus === "complete",
+      eventTypeId: parsed.data.eventTypeId ?? null,
     });
-    // Send confirmation SMS for free bookings (paid bookings get SMS via payment webhook)
-    const smsPromise =
-      !result.paymentRequired && result.appointment.status === "booked"
-        ? sendBookingConfirmationSMS(result.appointment.id).catch((error) => {
-            console.error("Failed to send booking confirmation SMS", {
-              appointmentId: result.appointment.id,
-              error,
-            });
-          })
-        : undefined;
+    // Send confirmation SMS + email for free bookings (paid bookings get notifications via payment webhook)
+    const isFreeBooking =
+      !result.paymentRequired && result.appointment.status === "booked";
+
+    const smsPromise = isFreeBooking
+      ? sendBookingConfirmationSMS(result.appointment.id).catch((error) => {
+          console.error("Failed to send booking confirmation SMS", {
+            appointmentId: result.appointment.id,
+            error,
+          });
+        })
+      : undefined;
+
+    const emailPromise = isFreeBooking
+      ? sendBookingConfirmationEmail(result.appointment.id).catch((error) => {
+          console.error("Failed to send booking confirmation email", {
+            appointmentId: result.appointment.id,
+            error,
+          });
+        })
+      : undefined;
 
     const [manageToken] = await Promise.all([
       createManageToken(result.appointment.id),
       smsPromise,
+      emailPromise,
     ]);
 
     return Response.json({

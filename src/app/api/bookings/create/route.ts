@@ -6,7 +6,7 @@ import {
   validateBookingConflict,
 } from "@/lib/calendar-conflicts";
 import { createManageToken } from "@/lib/manage-tokens";
-import { sendBookingConfirmationSMS } from "@/lib/messages";
+import { sendBookingConfirmationSMS, sendBookingConfirmationEmail } from "@/lib/messages";
 import { normalizePhoneNumber } from "@/lib/phone";
 import {
   createAppointment,
@@ -190,20 +190,32 @@ export async function POST(req: Request) {
       eventTypeDepositCents,
       eventTypeBufferMinutes,
     });
-    // Send confirmation SMS for free bookings (paid bookings get SMS via payment webhook)
-    const smsPromise =
-      !result.paymentRequired && result.appointment.status === "booked"
-        ? sendBookingConfirmationSMS(result.appointment.id).catch((error) => {
-            console.error("Failed to send booking confirmation SMS", {
-              appointmentId: result.appointment.id,
-              error,
-            });
-          })
-        : undefined;
+    // Send confirmation SMS + email for free bookings (paid bookings get notifications via payment webhook)
+    const isFreeBooking =
+      !result.paymentRequired && result.appointment.status === "booked";
+
+    const smsPromise = isFreeBooking
+      ? sendBookingConfirmationSMS(result.appointment.id).catch((error) => {
+          console.error("Failed to send booking confirmation SMS", {
+            appointmentId: result.appointment.id,
+            error,
+          });
+        })
+      : undefined;
+
+    const emailPromise = isFreeBooking
+      ? sendBookingConfirmationEmail(result.appointment.id).catch((error) => {
+          console.error("Failed to send booking confirmation email", {
+            appointmentId: result.appointment.id,
+            error,
+          });
+        })
+      : undefined;
 
     const [manageToken] = await Promise.all([
       createManageToken(result.appointment.id),
       smsPromise,
+      emailPromise,
     ]);
     console.warn("[booking-create] success", {
       shopId: shop.id,

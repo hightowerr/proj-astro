@@ -26,6 +26,7 @@
 # misc
 .DS_Store
 *.pem
+__pycache__/
 
 # debug
 npm-debug.log*
@@ -68,3 +69,4 @@ tests/screens/proj-astro-seven.vercel.app_register.png
 tests/screens/vercel.com_hightowerrs-projects_proj-astro_settings_environment-variables.png
 tests/number-40-connect.zip
 tests/number-40.zip
+tests/#*

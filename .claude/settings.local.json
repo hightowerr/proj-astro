@@ -91,7 +91,11 @@
       "mcp__plugin_playwright_playwright__browser_evaluate",
       "Bash(curl:*)",
       "mcp__plugin_playwright_playwright__browser_console_messages",
-      "Bash(gh pr:*)"
+      "Bash(gh pr:*)",
+      "Bash(vercel env:*)",
+      "Bash(pnpm vitest:*)",
+      "Bash(vercel ls:*)",
+      "Bash(vercel inspect:*)"
     ]
   },
   "enableAllProjectMcpServers": true,

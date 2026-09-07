@@ -4,6 +4,18 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-08-26] implement | booking-confirmation-email waves 1-2
+
+- **Picked up**: Phase 2 IMPLEMENT for booking-confirmation-email feature (4 specs, 2 waves, backend).
+- **Result**: All 4 specs implemented. `pnpm typecheck` clean after each wave. 21 tests passing (10 new email tests + 11 existing SMS tests). 1 deviation: removed `shop` from email function query (not needed — SMS uses shop name but email uses service name only). Customer field is `fullName` not `name` (fixed during wave 1 typecheck).
+  - **Wave 1** (1 slice): Spec 01 — `sendBookingConfirmationEmail()` function in messages.ts. Standard + virtual HTML variants. Dedup key `booking_confirmation:email:{id}`. Fire-and-forget with message logging.
+  - **Wave 2** (3 slices, parallel): Spec 02 — wired email to free booking path in bookings/create/route.ts. Spec 03 — wired email to paid booking path in stripe/webhook/route.ts. Spec 04 — 10 unit tests in messages.test.ts (standard, virtual, dedup, failure, isolation).
+  - **Modified files (3)**: `src/lib/messages.ts`, `src/app/api/bookings/create/route.ts`, `src/app/api/stripe/webhook/route.ts`
+  - **Test file modified (1)**: `src/lib/__tests__/messages.test.ts`
+- **Unresolved**: Phase 3 (VERIFY) requires staging deployment and manual test execution (spec 05).
+
+---
+
 ## [2026-08-15] retro | deferred-connect COMPLETE
 
 - **Picked up**: Phase 5 RETRO for deferred-connect feature (all 8 specs, 3 waves).
