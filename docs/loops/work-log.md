@@ -971,6 +971,6 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   - Bruno fixes along the way: pre-request scripts run before `{{var}}` substitution (read env vars via `bru.getEnvVar`); Vercel's dashboard copies the bypass secret as a query string, so a collection-level script normalises it into the header.
   - Staging is behind Vercel Authentication; Protection Bypass for Automation was enabled during the session.
 - **Unresolved**:
-  - Side finding: dedup key is inserted before the send, so a `failed` send permanently blocks retries for that appointment (seen on `b77bb84c-…`). Needs its own issue.
+  - Side finding: dedup key is inserted before the send, so a `failed` send permanently blocks retries for that appointment (seen on `b77bb84c-…`). Filed as #92.
   - `feat/tc5-resend-booking-confirmation` is merged to `staging` but has no PR to `master` yet.
   - Preview `NEXT_PUBLIC_APP_URL` points booking URLs at `proj-astro-preview-test.vercel.app`, not the git-staging alias.
