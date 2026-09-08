@@ -974,3 +974,14 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   - Side finding: dedup key is inserted before the send, so a `failed` send permanently blocks retries for that appointment (seen on `b77bb84c-…`). Filed as #92.
   - `feat/tc5-resend-booking-confirmation` is merged to `staging` but has no PR to `master` yet.
   - Preview `NEXT_PUBLIC_APP_URL` points booking URLs at `proj-astro-preview-test.vercel.app`, not the git-staging alias.
+
+---
+
+## [2026-09-08] verify-prep | booking-confirmation-email TC6 (GH #82)
+
+- **Picked up**: Prep for TC6 after #93 merged. Steps 2–3 of the pre-TC6 recommendation.
+- **Result**:
+  - `resend-booking-confirmation` inspect now also returns `smsDedupRows` / `smsLogRows` (plus `errorMessage` on log rows), so Bruno can assert "email failed, SMS sent" without SQL. POST response spreads the same shape.
+  - New Bruno folder `TC6 Email failure`: 01 creates a booking with a Resend-rejected address (`tc6-reject@example.com`, request-level var), 02 asserts email row `failed` + SMS row `sent`.
+  - Spec deviation (EVOLUTION, to be logged with the TC6 result): #82 says to break `RESEND_API_KEY` in Preview and redeploy. A rejected recipient hits the same `success: false` branch with no env change and no blast radius on TC7.
+- **Unresolved**: TC6 execution itself (Phase 3, separate session). The TC6 booking will be permanently un-notifiable until #92 is fixed.

@@ -43,34 +43,50 @@ const authorize = (req: Request): Response | null => {
   return null;
 };
 
+const confirmationLogRows = (appointmentId: string, channel: "email" | "sms") =>
+  db
+    .select({
+      id: messageLog.id,
+      status: messageLog.status,
+      providerMessageId: messageLog.providerMessageId,
+      errorMessage: messageLog.errorMessage,
+      createdAt: messageLog.createdAt,
+      sentAt: messageLog.sentAt,
+    })
+    .from(messageLog)
+    .where(
+      and(
+        eq(messageLog.appointmentId, appointmentId),
+        eq(messageLog.purpose, "booking_confirmation"),
+        eq(messageLog.channel, channel)
+      )
+    );
+
 const inspect = async (appointmentId: string) => {
   const dedupKey = `booking_confirmation:email:${appointmentId}`;
-  const [dedupRows, emailLogRows] = await Promise.all([
+  const smsDedupKey = `booking_confirmation:${appointmentId}`;
+  const [dedupRows, smsDedupRows, emailLogRows, smsLogRows] = await Promise.all([
     db.select().from(messageDedup).where(eq(messageDedup.dedupKey, dedupKey)),
-    db
-      .select({
-        id: messageLog.id,
-        status: messageLog.status,
-        providerMessageId: messageLog.providerMessageId,
-        createdAt: messageLog.createdAt,
-        sentAt: messageLog.sentAt,
-      })
-      .from(messageLog)
-      .where(
-        and(
-          eq(messageLog.appointmentId, appointmentId),
-          eq(messageLog.purpose, "booking_confirmation"),
-          eq(messageLog.channel, "email")
-        )
-      ),
+    db.select().from(messageDedup).where(eq(messageDedup.dedupKey, smsDedupKey)),
+    confirmationLogRows(appointmentId, "email"),
+    confirmationLogRows(appointmentId, "sms"),
   ]);
-  return { appointmentId, dedupKey, dedupRows: dedupRows.length, emailLogRows };
+  return {
+    appointmentId,
+    dedupKey,
+    dedupRows: dedupRows.length,
+    emailLogRows,
+    smsDedupKey,
+    smsDedupRows: smsDedupRows.length,
+    smsLogRows,
+  };
 };
 
 /**
  * Staging verification helper (GH #81 / TC5).
  *
- * GET  ?appointmentId=... — inspect dedup + message_log state, no send.
+ * GET  ?appointmentId=... — inspect dedup + message_log state for both the
+ *                            email and SMS confirmation, no send.
  * POST { appointmentId }  — re-run the booking confirmation email path for an
  *                            existing appointment, then return before/after state.
  *
@@ -102,10 +118,7 @@ export async function POST(req: Request) {
   const after = await inspect(body.appointmentId);
 
   return Response.json({
-    appointmentId: body.appointmentId,
-    dedupKey: after.dedupKey,
-    dedupRows: after.dedupRows,
-    emailLogRows: after.emailLogRows,
+    ...after,
     emailSentByThisCall: after.emailLogRows.length > before.emailLogRows.length,
     dedupBlocked:
       before.dedupRows === 1 && after.emailLogRows.length === before.emailLogRows.length,
