@@ -28,6 +28,11 @@ body:json {
   }
 }
 
+assert {
+  res.status: eq 200
+  res.body.appointment.id: isDefined
+}
+
 script:pre-request {
   // Runs before variable substitution, so read the env var directly.
   // Only attach eventTypeId when one is set; blank = default booking path.
@@ -46,11 +51,6 @@ script:post-response {
   if (res.getStatus() === 200 && res.getBody().appointment) {
     bru.setVar("appointmentId", res.getBody().appointment.id);
   }
-}
-
-assert {
-  res.status: eq 200
-  res.body.appointment.id: isDefined
 }
 
 docs {
