@@ -961,3 +961,16 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   - Rationale: no existing endpoint re-sends for the same appointment; re-posting bookings/create makes a new appointment (new dedup key) and Stripe replays are blocked by `processed_stripe_events` before the email code runs.
   - Lint/typecheck clean for the new files. `pnpm lint` fails repo-wide on untracked `tests/#78`, `tests/#79` recorder assets — pre-existing, unrelated.
 - **Unresolved**: Route must be deployed to the staging branch before Bruno can hit it. TC5 execution itself is Phase 3 and stays with the verifier.
+
+---
+
+## [2026-09-08] verify | booking-confirmation-email TC5 (GH #81) — PASS
+
+- **Picked up**: Ran TC5 against staging through Bruno (`bruno/TC5 Dedup`), shop `trimz`.
+- **Result**: PASS. Appointment `10f69dff-…`: one `sent` log row with Resend id, one dedup row; two re-triggers both `dedupBlocked: true`, no new rows. Posted on #81, closed it, ticked TC5 in #76.
+  - Bruno fixes along the way: pre-request scripts run before `{{var}}` substitution (read env vars via `bru.getEnvVar`); Vercel's dashboard copies the bypass secret as a query string, so a collection-level script normalises it into the header.
+  - Staging is behind Vercel Authentication; Protection Bypass for Automation was enabled during the session.
+- **Unresolved**:
+  - Side finding: dedup key is inserted before the send, so a `failed` send permanently blocks retries for that appointment (seen on `b77bb84c-…`). Needs its own issue.
+  - `feat/tc5-resend-booking-confirmation` is merged to `staging` but has no PR to `master` yet.
+  - Preview `NEXT_PUBLIC_APP_URL` points booking URLs at `proj-astro-preview-test.vercel.app`, not the git-staging alias.
