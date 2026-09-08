@@ -1,0 +1,41 @@
+meta {
+  name: 02 Inspect email failed, SMS sent
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/jobs/resend-booking-confirmation?appointmentId={{tc6AppointmentId}}
+  body: none
+  auth: none
+}
+
+params:query {
+  appointmentId: {{tc6AppointmentId}}
+}
+
+headers {
+  x-vercel-protection-bypass: {{vercelBypass}}
+  x-internal-secret: {{internalSecret}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.emailLogRows: length 1
+  res.body.emailLogRows[0].status: eq failed
+  res.body.emailLogRows[0].providerMessageId: isNull
+  res.body.smsLogRows: length 1
+  res.body.smsLogRows[0].status: eq sent
+  res.body.smsLogRows[0].providerMessageId: isDefined
+}
+
+docs {
+  Expected after TC6 01:
+  - Booking exists (01 returned 200 / booked).
+  - Email: one `message_log` row, `status: failed`, no provider id, `errorMessage` set.
+  - SMS: one `message_log` row, `status: sent`, Twilio SID present. Check the phone.
+
+  Note (see #92): `dedupRows` will be 1 even though the email failed — the key is
+  claimed before the send, so this appointment can never be re-notified. Record it
+  in the TC6 comment; it is expected under current behaviour.
+}

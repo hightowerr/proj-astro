@@ -1,0 +1,73 @@
+meta {
+  name: 01 Create booking with rejected email
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/bookings/create
+  body: json
+  auth: none
+}
+
+headers {
+  x-vercel-protection-bypass: {{vercelBypass}}
+}
+
+body:json {
+  {
+    "shop": "{{shopSlug}}",
+    "startsAt": "{{startsAt}}",
+    "customer": {
+      "fullName": "{{customerName}}",
+      "phone": "{{customerPhone}}",
+      "email": "{{tc6RejectedEmail}}",
+      "smsOptIn": true,
+      "emailOptIn": true
+    }
+  }
+}
+
+vars:pre-request {
+  tc6RejectedEmail: tc6-reject@example.com
+}
+
+script:pre-request {
+  // Runs before variable substitution, so read the env var directly.
+  // Only attach eventTypeId when one is set; blank = default booking path.
+  let body = req.getBody();
+  if (typeof body === "string") body = JSON.parse(body);
+  const eventTypeId = (bru.getEnvVar("eventTypeId") || "").trim();
+  if (eventTypeId) {
+    body.eventTypeId = eventTypeId;
+  } else {
+    delete body.eventTypeId;
+  }
+  req.setBody(body);
+}
+
+script:post-response {
+  if (res.getStatus() === 200 && res.getBody().appointment) {
+    bru.setVar("tc6AppointmentId", res.getBody().appointment.id);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.appointment.id: isDefined
+  res.body.appointment.status: eq booked
+}
+
+docs {
+  TC6 (GH #82): email failure must not break the booking.
+
+  Uses an address Resend rejects (`tc6-reject@example.com`) instead of breaking
+  `RESEND_API_KEY` in the Preview environment. Both hit the same branch in
+  `sendBookingConfirmationEmail` (`sendEmail` returns `success: false`), so the
+  booking path, SMS path, and `failed` log row are exercised identically without
+  redeploying or affecting other test cases. Log this as a spec deviation
+  (EVOLUTION) in the TC6 write-up.
+
+  Use a REAL `customerPhone` in the environment: the SMS must arrive.
+  The phone must not already belong to another `trimz` customer.
+}
