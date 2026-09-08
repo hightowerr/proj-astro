@@ -18,7 +18,6 @@ body:json {
   {
     "shop": "{{shopSlug}}",
     "startsAt": "{{startsAt}}",
-    "eventTypeId": "{{eventTypeId}}",
     "customer": {
       "fullName": "{{customerName}}",
       "phone": "{{customerPhone}}",
@@ -29,24 +28,29 @@ body:json {
   }
 }
 
+assert {
+  res.status: eq 200
+  res.body.appointment.id: isDefined
+}
+
 script:pre-request {
-  // Drop eventTypeId when blank so the free/default booking path is used.
-  const body = req.getBody();
-  if (!body.eventTypeId) {
+  // Runs before variable substitution, so read the env var directly.
+  // Only attach eventTypeId when one is set; blank = default booking path.
+  let body = req.getBody();
+  if (typeof body === "string") body = JSON.parse(body);
+  const eventTypeId = (bru.getEnvVar("eventTypeId") || "").trim();
+  if (eventTypeId) {
+    body.eventTypeId = eventTypeId;
+  } else {
     delete body.eventTypeId;
-    req.setBody(body);
   }
+  req.setBody(body);
 }
 
 script:post-response {
   if (res.getStatus() === 200 && res.getBody().appointment) {
     bru.setVar("appointmentId", res.getBody().appointment.id);
   }
-}
-
-assert {
-  res.status: eq 200
-  res.body.appointment.id: isDefined
 }
 
 docs {

@@ -1,0 +1,17 @@
+script:pre-request {
+  // Accept the bypass secret in either form Vercel's dashboard offers:
+  //   raw secret                                  -> abc123
+  //   query-string copy                           -> ?x-vercel-protection-bypass=abc123
+  // Normalise to the bare secret and send it as the header on every request.
+  const raw = (bru.getEnvVar("vercelBypass") || "").trim();
+  const match = raw.match(/x-vercel-protection-bypass=([^&\s]+)/);
+  const secret = match ? match[1] : raw.replace(/^\?/, "");
+  if (secret) {
+    req.setHeader("x-vercel-protection-bypass", secret);
+  }
+}
+
+docs {
+  proj-astro API collection. Select the `staging` environment and set the two
+  secret vars (`vercelBypass`, `internalSecret`) before running any folder.
+}
