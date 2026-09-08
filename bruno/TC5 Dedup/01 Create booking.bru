@@ -1,0 +1,60 @@
+meta {
+  name: 01 Create booking
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/bookings/create
+  body: json
+  auth: none
+}
+
+headers {
+  x-vercel-protection-bypass: {{vercelBypass}}
+}
+
+body:json {
+  {
+    "shop": "{{shopSlug}}",
+    "startsAt": "{{startsAt}}",
+    "customer": {
+      "fullName": "{{customerName}}",
+      "phone": "{{customerPhone}}",
+      "email": "{{customerEmail}}",
+      "smsOptIn": true,
+      "emailOptIn": true
+    }
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.appointment.id: isDefined
+}
+
+script:pre-request {
+  // Runs before variable substitution, so read the env var directly.
+  // Only attach eventTypeId when one is set; blank = default booking path.
+  let body = req.getBody();
+  if (typeof body === "string") body = JSON.parse(body);
+  const eventTypeId = (bru.getEnvVar("eventTypeId") || "").trim();
+  if (eventTypeId) {
+    body.eventTypeId = eventTypeId;
+  } else {
+    delete body.eventTypeId;
+  }
+  req.setBody(body);
+}
+
+script:post-response {
+  if (res.getStatus() === 200 && res.getBody().appointment) {
+    bru.setVar("appointmentId", res.getBody().appointment.id);
+  }
+}
+
+docs {
+  TC1 setup for TC5 (GH #81). Creates a free, non-virtual booking with SMS + email opt-in.
+  Stores `appointmentId` as a runtime var for the following requests.
+  Check your inbox / Resend dashboard: exactly ONE confirmation email should arrive.
+}
