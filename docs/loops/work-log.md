@@ -985,3 +985,12 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   - New Bruno folder `TC6 Email failure`: 01 creates a booking with a Resend-rejected address (`tc6-reject@example.com`, request-level var), 02 asserts email row `failed` + SMS row `sent`.
   - Spec deviation (EVOLUTION, to be logged with the TC6 result): #82 says to break `RESEND_API_KEY` in Preview and redeploy. A rejected recipient hits the same `success: false` branch with no env change and no blast radius on TC7.
 - **Unresolved**: TC6 execution itself (Phase 3, separate session). The TC6 booking will be permanently un-notifiable until #92 is fixed.
+
+---
+
+## [2026-09-08] verify | booking-confirmation-email TC6 (GH #82) — PASS
+
+- **Picked up**: Ran TC6 on staging via Bruno `TC6 Email failure` after #94 merged.
+- **Result**: PASS. Appointment `3eabe789-…`: booking 200/booked; email row `failed` (Resend: invalid `to` on example.com), SMS row `sent` with Twilio SID 255 ms later. Posted on #82, closed it, ticked TC6 in #76 (TC4/TC5/TC6 done).
+  - Drift audit written: `docs/signals/drift/booking-confirmation-email-staging-verification.md` (2 evolution / 0 shortcut).
+- **Unresolved**: TC1, TC2, TC3, TC7 still open on #76. #92 (dedup-on-failure) unassigned.
