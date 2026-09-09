@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Elements,
@@ -434,6 +434,12 @@ export function BookingForm({
   const [date, setDate] = useState(defaultDate);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  // Mirrors selectedSlot so effects can report what they cleared without
+  // adding it to their dependency lists (GH #84 diagnostics).
+  const selectedSlotRef = useRef<string | null>(null);
+  useEffect(() => {
+    selectedSlotRef.current = selectedSlot;
+  }, [selectedSlot]);
   const [loading, setLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<BookingErrorState | null>(null);
@@ -507,6 +513,14 @@ export function BookingForm({
     const loadAvailability = async () => {
       setLoading(true);
       setAvailabilityError(null);
+      logBookingDiagnostic("slot-cleared", {
+        reason: "availability-reload",
+        date,
+        previousSlot: selectedSlotRef.current,
+        effectiveDurationMinutes,
+        refreshToken,
+        selectedEventTypeId,
+      });
       setSelectedSlot(null);
       setSlots([]);
 
@@ -615,6 +629,11 @@ export function BookingForm({
         const data = (await res.json()) as BookingResponse;
         if (!active) return;
 
+        logBookingDiagnostic("slot-selected", {
+          reason: "resume",
+          slot: data.appointment.startsAt,
+          appointmentId: resumeAppointmentId,
+        });
         setSelectedSlot(data.appointment.startsAt);
         setBookingUrl(data.bookingUrl ?? data.appointment.bookingUrl ?? null);
         setManageToken(data.manageToken ?? null);
@@ -695,6 +714,10 @@ export function BookingForm({
     setResumeLoading(false);
     setIsCancellingBooking(false);
     setShowPaymentDetails(false);
+    logBookingDiagnostic("slot-cleared", {
+      reason: "book-again",
+      previousSlot: selectedSlot,
+    });
     setSelectedSlot(null);
     setRefreshToken((value) => value + 1);
     clearResumeQueryParam();
@@ -730,6 +753,10 @@ export function BookingForm({
       setShowPaymentDetails(false);
       setManageToken(null);
       setBookingUrl(null);
+      logBookingDiagnostic("slot-cleared", {
+        reason: "cancel-booking",
+        previousSlot: selectedSlot,
+      });
       setSelectedSlot(null);
       setResumeFailed(true);
       setError(null);
@@ -752,6 +779,12 @@ export function BookingForm({
     setCancelBookingError(null);
 
     if (!selectedSlot) {
+      logBookingDiagnostic("submit-without-slot", {
+        shopSlug,
+        date,
+        slotCount: slots.length,
+        loading,
+      });
       setError({ message: "Please select a time slot before confirming." });
       return;
     }
@@ -794,6 +827,10 @@ export function BookingForm({
         });
         setError({
           message: data?.error ?? "That slot was just taken. Please pick another.",
+        });
+        logBookingDiagnostic("slot-cleared", {
+          reason: "submit-conflict",
+          previousSlot: selectedSlot,
         });
         setSelectedSlot(null);
         setRefreshToken((value) => value + 1);
@@ -1206,7 +1243,15 @@ export function BookingForm({
                 <button
                   key={slot.startsAt}
                   type="button"
-                  onClick={() => setSelectedSlot(slot.startsAt)}
+                  onClick={() => {
+                    logBookingDiagnostic("slot-selected", {
+                      reason: "click",
+                      slot: slot.startsAt,
+                      date,
+                      previousSlot: selectedSlot,
+                    });
+                    setSelectedSlot(slot.startsAt);
+                  }}
                   data-slot={slot.startsAt}
                   data-booking-slot={slot.startsAt}
                   aria-pressed={selected}
