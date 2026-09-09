@@ -6,7 +6,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-Booking Confirmation Email — IMPLEMENT COMPLETE. 4 specs implemented (01-04), 21 tests passing. Awaiting VERIFY (spec 05 staging verification).
+Booking Confirmation Email — IMPLEMENT COMPLETE. 4 specs implemented (01-04), 21 tests passing. Awaiting VERIFY (spec 05 staging verification): TC4–TC7 PASS on staging (#80–#83, Bruno folders under `bruno/`); TC1–TC3 (#77–#79) open.
 
 ---
 

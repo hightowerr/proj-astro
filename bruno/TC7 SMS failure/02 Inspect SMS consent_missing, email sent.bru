@@ -1,0 +1,45 @@
+meta {
+  name: 02 Inspect SMS consent_missing, email sent
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/jobs/resend-booking-confirmation?appointmentId={{tc7AppointmentId}}
+  body: none
+  auth: none
+}
+
+params:query {
+  appointmentId: {{tc7AppointmentId}}
+}
+
+headers {
+  x-vercel-protection-bypass: {{vercelBypass}}
+  x-internal-secret: {{internalSecret}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.dedupRows: eq 1
+  res.body.emailLogRows: length 1
+  res.body.emailLogRows[0].status: eq sent
+  res.body.emailLogRows[0].providerMessageId: isDefined
+  res.body.emailLogRows[0].errorMessage: isNull
+  res.body.smsLogRows: length 1
+  res.body.smsLogRows[0].status: eq failed
+  res.body.smsLogRows[0].providerMessageId: isNull
+  res.body.smsLogRows[0].errorMessage: eq SMS opt-in not found
+}
+
+docs {
+  Expected after TC7 01:
+  - Email: one `message_log` row, `status: sent`, Resend id present. Check the
+    `+tc7a` inbox / Resend dashboard.
+  - SMS: one `message_log` row, `status: failed`, no provider id,
+    `errorMessage: "SMS opt-in not found"` (errorCode `consent_missing` in the DB).
+  - Separate rows per channel: the SMS outcome never touched the email path.
+
+  #83 allows "no SMS row" when consent is missing; this codebase writes an explicit
+  `failed` row instead, which is stricter and easier to assert on.
+}

@@ -1,0 +1,87 @@
+meta {
+  name: 03 Create booking via /api/appointments (Twilio-rejected phone)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/appointments
+  body: json
+  auth: none
+}
+
+headers {
+  x-vercel-protection-bypass: {{vercelBypass}}
+}
+
+body:json {
+  {
+    "shop": "{{shopSlug}}",
+    "startsAt": "{{startsAt2}}",
+    "customer": {
+      "fullName": "TC7 Twilio Reject",
+      "phone": "{{tc7RejectedPhone}}",
+      "email": "{{tc7RejectedEmail}}",
+      "smsOptIn": true,
+      "emailOptIn": true
+    }
+  }
+}
+
+vars:pre-request {
+  tc7RejectedPhone: +15005550001
+}
+
+script:pre-request {
+  // Runs before variable substitution, so read env vars directly.
+  let body = req.getBody();
+  if (typeof body === "string") body = JSON.parse(body);
+
+  // Fresh customer via a +tc7b plus-address (see request 01 for why).
+  const base = (bru.getEnvVar("customerEmail") || "").trim();
+  const at = base.indexOf("@");
+  body.customer.email = at > 0 ? `${base.slice(0, at)}+tc7b${base.slice(at)}` : base;
+
+  const eventTypeId = (bru.getEnvVar("eventTypeId") || "").trim();
+  if (eventTypeId) {
+    body.eventTypeId = eventTypeId;
+  } else {
+    delete body.eventTypeId;
+  }
+  req.setBody(body);
+}
+
+script:post-response {
+  if (res.getStatus() === 200 && res.getBody().appointment) {
+    bru.setVar("tc7TwilioAppointmentId", res.getBody().appointment.id);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.appointment.id: isDefined
+  res.body.appointment.status: eq booked
+}
+
+docs {
+  TC7 (GH #83), Twilio-error variant, through /api/appointments (the route the
+  booking form uses when shop payments are disabled; 01 covers /api/bookings/create).
+
+  Consent IS given here, so the app calls Twilio. The phone `+15005550001` is
+  Twilio's "invalid number" magic number. It passes the app's `isPossible()` check,
+  and Twilio LIVE credentials reject it synchronously (verified 2026-09-09:
+  "Message cannot be sent with the current combination of 'To' ... and/or 'From'").
+  That lands in the `catch` branch of `sendBookingConfirmationSMS`: a `failed`
+  row with the Twilio error message and `retryCount: 1`.
+
+  This is the "break Twilio credentials" step of #83 without touching `TWILIO_*`
+  env vars or redeploying (spec deviation: EVOLUTION, same reasoning as TC6's
+  rejected Resend address).
+
+  Do NOT substitute a fictional UK number: Twilio accepted the Ofcom drama landline
+  `+442079460083` and returned a SID, so the app logged `sent` (accepted, not
+  delivered) and the test proved nothing.
+
+  Needs `startsAt2`: a free slot different from `startsAt`.
+  Stores `tc7TwilioAppointmentId` for request 04.
+}
