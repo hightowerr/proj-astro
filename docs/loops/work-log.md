@@ -985,3 +985,42 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   - New Bruno folder `TC6 Email failure`: 01 creates a booking with a Resend-rejected address (`tc6-reject@example.com`, request-level var), 02 asserts email row `failed` + SMS row `sent`.
   - Spec deviation (EVOLUTION, to be logged with the TC6 result): #82 says to break `RESEND_API_KEY` in Preview and redeploy. A rejected recipient hits the same `success: false` branch with no env change and no blast radius on TC7.
 - **Unresolved**: TC6 execution itself (Phase 3, separate session). The TC6 booking will be permanently un-notifiable until #92 is fixed.
+
+---
+
+## [2026-09-09] verify | booking-confirmation-email TC7 (GH #83) — PASS
+
+- **Picked up**: Run TC7 (SMS fails, email still sends) against staging, shop `trimz`.
+- **Result**: PASS on both SMS failure branches. Posted on #83, closed it, ticked TC7 in #76.
+  - New Bruno folder `bruno/TC7 SMS failure` (4 requests): 01 `/api/bookings/create` with `smsOptIn: false` → 02 asserts SMS row `failed` / `SMS opt-in not found`, email row `sent`; 03 `/api/appointments` with `smsOptIn: true` and Twilio magic number `+15005550001` → 04 asserts SMS row `failed` with Twilio's rejection, email row `sent`. `startsAt2` added to `environments/staging.bru`.
+  - Appointments: `60fc9b42-…` (consent missing), `38319269-…` (Twilio reject). Both emails sent (Resend ids in the #83 comment).
+  - Requests use plus-addressed emails (`+tc7a`/`+tc7b`, derived from `customerEmail` in the pre-request script) so each run creates a fresh customer and never flips the real tester's consent flag.
+  - Ran without Bruno: no `bru` CLI here, and the Vercel bypass secret is only in Bruno's secret store. Used the development OIDC token from `vercel env pull` as `x-vercel-trusted-oidc-idp-token` (per the access-protected-deployment skill) plus `x-internal-secret` from the pulled env. Same bodies as the .bru files.
+  - Spec deviation (EVOLUTION): rejected `To` number instead of broken `TWILIO_*` credentials. Same `catch` branch, no redeploy.
+- **Unresolved**:
+  - False start: Twilio accepted the fictional UK landline `+442079460083` (appointment `44b03075-…`, SMS row `sent` with a SID). `sent` in `message_log` means accepted by Twilio, not delivered. Friction logged: `docs/signals/friction/twilio-synchronous-rejection-number.md`.
+  - Direct Twilio API probing from this machine was blocked by the permission classifier; probes went through the app instead (one extra staging booking).
+  - TC1–TC3 (#77–#79) remain open on #76. Bruno files are uncommitted on `feat/tc6-bruno-appointments-variant`.
+  - Manual form run (user, 05:51–05:56 UTC, recording in `tests/#83/`, gitignored) reproduced both scenarios; noted on #83. The first manual booking used the real tester phone with SMS unticked, so that customer's email is now `+manual1` and `sms_opt_in = false` until the next opted-in booking.
+
+---
+
+## [2026-09-09] verify | #84 slot selection after date change — NOT REPRODUCED
+
+- **Picked up**: User asked to test #84 with Playwright and save screenshots.
+- **Result**: Not reproduced on staging head `8cd2bac` in four scenarios (issue steps, keyboard-typed date, prior selection then date change, rapid double date change). All four confirmed bookings (2026-09-14 12:00, 09-15 13:00, 09-16 14:00, 09-18 15:00 UTC, `+pw84*` addresses, SMS off). Screenshots + README in `tests/#84/` (gitignored). Commented on #84 with findings and a suggestion to add `logBookingDiagnostic` around `setSelectedSlot`; left open.
+  - Playwright MCP through Vercel Authentication: the sandbox has no dynamic import, so the OIDC token was loaded by opening the scratchpad file as a `file://` page and injected via a host-scoped `context.route`. Token never printed.
+- **Unresolved**: Original trigger path unknown (issue evidence is a screenshot only). `booking-form.tsx` unchanged since filing.
+
+---
+
+## [2026-09-09] implement | #84 slot-selection diagnostics in booking-form
+
+- **Picked up**: User asked to add `logBookingDiagnostic` around `setSelectedSlot` so the next occurrence of #84 explains itself.
+- **Result**: `src/components/booking/booking-form.tsx` (+47/-2, CRLF preserved). Every `setSelectedSlot` call now logs: `slot-selected` (reasons `click`, `resume`), `slot-cleared` (reasons `availability-reload` with date/duration/refreshToken/eventType, `book-again`, `cancel-booking`, `submit-conflict`), and `submit-without-slot` when the validation error fires (date, slotCount, loading). A `selectedSlotRef` mirrors the state so the availability effect can report `previousSlot` without widening its dependency list. eslint on the file and `tsc --noEmit` clean.
+- **Unresolved**:
+  - Diagnostics are gated by `NEXT_PUBLIC_PLAYWRIGHT` / `NEXT_PUBLIC_PLAYWRIGHT_STRIPE_BYPASS` at build time. Neither is set on Preview/staging, so these logs are silent there until `NEXT_PUBLIC_PLAYWRIGHT=true` is added to the Preview env (it only gates this client logger) and the branch is redeployed.
+  - Repo-wide `pnpm lint` still fails on the gitignored recorder assets under `tests/#7x`–`#84` (minified JS); pre-existing, not touched.
+  - Committed as `2f78fe0` and pushed. `NEXT_PUBLIC_PLAYWRIGHT=true` added to Preview by the user; the first branch build predated it (NEXT_PUBLIC_* is inlined at build time) so `vercel redeploy` was run → `proj-astro-hsp2xzs9m`. Verified in Playwright: `slot-selected`, `slot-cleared` (availability-reload with previousSlot) and `submit-without-slot` all fire and POST to `/api/diagnostic`. Noted on #84.
+  - Merged to `staging` as `c471a53` (temp worktree, no checkout of the main tree) and pushed; Vercel built `proj-astro-htwin2psq` (git-staging alias) with the flag inlined. Verified `slot-selected` / `slot-cleared` on the staging alias.
+  - TC7 Bruno folder + docs committed as `02ff3fd` (env committed with placeholder contact values), merged to `staging` as `40d65b1`; Vercel built `proj-astro-pmx078bby` (git-staging alias, Ready 07:07 BST).

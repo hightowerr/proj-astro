@@ -1,0 +1,5 @@
+- Date: 2026-09-09
+- Spec: booking-confirmation-email 05 (staging verification), TC7 (#83)
+- Description: To exercise the "Twilio send throws" branch without breaking credentials, the test needs a `To` number that passes the app's `isPossible()` check but is rejected by Twilio synchronously. First guess (Ofcom fictional London landline `+442079460083`) was accepted by Twilio with a SID, so the app logged `sent` and the run proved nothing. Twilio's magic number `+15005550001` is rejected by live credentials ("current combination of 'To' and/or 'From'") and works.
+- Root cause: EXTERNAL — Twilio validates UK landlines as SMS-capable and only fails them asynchronously; `message_log.status = sent` records acceptance, not delivery, and nothing in the app reads Twilio status callbacks for booking confirmations.
+- Suggested fix: Keep `+15005550001` as the documented rejection number (now in `bruno/TC7 SMS failure/03`). If delivery outcome ever matters for verification, add a Twilio status-callback consumer or a job that polls message status and updates `message_log`.
