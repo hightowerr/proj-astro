@@ -1,0 +1,83 @@
+meta {
+  name: 01 Create booking, SMS opt-in disabled
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/bookings/create
+  body: json
+  auth: none
+}
+
+headers {
+  x-vercel-protection-bypass: {{vercelBypass}}
+}
+
+body:json {
+  {
+    "shop": "{{shopSlug}}",
+    "startsAt": "{{startsAt}}",
+    "customer": {
+      "fullName": "TC7 No Consent",
+      "phone": "{{tc7NoConsentPhone}}",
+      "email": "{{tc7NoConsentEmail}}",
+      "smsOptIn": false,
+      "emailOptIn": true
+    }
+  }
+}
+
+vars:pre-request {
+  tc7NoConsentPhone: +447700900083
+}
+
+script:pre-request {
+  // Runs before variable substitution, so read env vars directly.
+  let body = req.getBody();
+  if (typeof body === "string") body = JSON.parse(body);
+
+  // Plus-address the tester's inbox so this booking creates a FRESH customer
+  // (customers are matched by phone, then email). The real tester record and
+  // its SMS consent are left untouched. Gmail delivers +tags to the same inbox.
+  const base = (bru.getEnvVar("customerEmail") || "").trim();
+  const at = base.indexOf("@");
+  body.customer.email = at > 0 ? `${base.slice(0, at)}+tc7a${base.slice(at)}` : base;
+
+  // Only attach eventTypeId when one is set; blank = default booking path.
+  const eventTypeId = (bru.getEnvVar("eventTypeId") || "").trim();
+  if (eventTypeId) {
+    body.eventTypeId = eventTypeId;
+  } else {
+    delete body.eventTypeId;
+  }
+  req.setBody(body);
+}
+
+script:post-response {
+  if (res.getStatus() === 200 && res.getBody().appointment) {
+    bru.setVar("tc7AppointmentId", res.getBody().appointment.id);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.appointment.id: isDefined
+  res.body.appointment.status: eq booked
+}
+
+docs {
+  TC7 (GH #83), consent-missing variant: SMS must not send, email must still send.
+
+  `smsOptIn: false` makes `sendBookingConfirmationSMS` take the `consent_missing`
+  branch (src/lib/messages.ts): a `failed` message_log row with
+  `errorMessage: "SMS opt-in not found"`, and Twilio is never called.
+  `sendBookingConfirmationEmail` runs in parallel and is unaffected.
+
+  The phone is an Ofcom drama-range number (+44 7700 900xxx): it passes the
+  app's `isPossible()` check and no real handset is involved. Twilio is never
+  reached on this path, so the number's routability does not matter.
+
+  `startsAt` must be a free slot (GET /api/availability?shop=trimz&date=YYYY-MM-DD).
+  Stores `tc7AppointmentId` for request 02.
+}

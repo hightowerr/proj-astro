@@ -1,0 +1,41 @@
+meta {
+  name: 04 Inspect SMS Twilio failed, email sent
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/jobs/resend-booking-confirmation?appointmentId={{tc7TwilioAppointmentId}}
+  body: none
+  auth: none
+}
+
+params:query {
+  appointmentId: {{tc7TwilioAppointmentId}}
+}
+
+headers {
+  x-vercel-protection-bypass: {{vercelBypass}}
+  x-internal-secret: {{internalSecret}}
+}
+
+assert {
+  res.status: eq 200
+  res.body.dedupRows: eq 1
+  res.body.emailLogRows: length 1
+  res.body.emailLogRows[0].status: eq sent
+  res.body.emailLogRows[0].providerMessageId: isDefined
+  res.body.smsLogRows: length 1
+  res.body.smsLogRows[0].status: eq failed
+  res.body.smsLogRows[0].providerMessageId: isNull
+  res.body.smsLogRows[0].errorMessage: contains combination of 'To'
+}
+
+docs {
+  Expected after TC7 03:
+  - Email: one row `sent` with a Resend id (check the `+tc7b` inbox).
+  - SMS: one row `failed`, no Twilio SID, `errorMessage` =
+    "Message cannot be sent with the current combination of 'To' (+1500555XXXX)
+    and/or 'From' (...) parameters".
+  Same shape as TC6 02/04 with the channels swapped.
+}
