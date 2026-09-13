@@ -1024,3 +1024,27 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   - Committed as `2f78fe0` and pushed. `NEXT_PUBLIC_PLAYWRIGHT=true` added to Preview by the user; the first branch build predated it (NEXT_PUBLIC_* is inlined at build time) so `vercel redeploy` was run → `proj-astro-hsp2xzs9m`. Verified in Playwright: `slot-selected`, `slot-cleared` (availability-reload with previousSlot) and `submit-without-slot` all fire and POST to `/api/diagnostic`. Noted on #84.
   - Merged to `staging` as `c471a53` (temp worktree, no checkout of the main tree) and pushed; Vercel built `proj-astro-htwin2psq` (git-staging alias) with the flag inlined. Verified `slot-selected` / `slot-cleared` on the staging alias.
   - TC7 Bruno folder + docs committed as `02ff3fd` (env committed with placeholder contact values), merged to `staging` as `40d65b1`; Vercel built `proj-astro-pmx078bby` (git-staging alias, Ready 07:07 BST).
+
+---
+
+## [2026-09-13] shape | resend-emails refresh — password reset + verification still console stubs
+
+- **Picked up**: User asked whether ShowUp has a password reset mechanism and any service emails. Review found `sendResetPassword` (`src/lib/auth.ts:249`) and `sendVerificationEmail` (`:258`) are still `console.log` stubs from the 2026-02-06 template — the `/forgot-password` UI reports success and no email is ever sent; the form copy still says "Check your terminal". Five other email types (booking confirmation, dispute, Connect re-engagement, onboarding drip, Polar billing) do send via Resend. The fix was already shaped in `docs/shaping/resend-emails/` (9 specs, 2026-07-06) and never implemented or logged here.
+- **Result**: Refreshed all 9 specs + BUILD-ORDER in place. Astro → ShowUp copy (specs predate the 2026-07-13 rebrand); pattern reference moved from connect-reengagement to the Polar billing email in `auth.ts` (current house template, `em-*` classes); designer mockups dropped; line refs corrected (53–57 → ~249, 62–66 → ~258); `sendEmail` import noted as already present; verification expiry corrected 24 h → 1 h (better-auth default); spec 04 folded into 05/06; specs 01 and 08 downgraded to checks since `env.ts` already requires `RESEND_API_KEY`/`EMAIL_FROM_ADDRESS` and other emails send in prod; spec 06 gained a failure-semantics decision (verification = log-and-swallow, reset = throw) to stay consistent with spec 09's no-gate position; spec 08 gained a production smoke test. Status table added to BUILD-ORDER. Remaining effort ~30–45 min implement.
+- **Unresolved**: IMPLEMENT not started. VERIFY must run in a separate session. Blocks the ShowUp completion criterion "production deployment live with real merchant sign-up".
+
+---
+
+## [2026-09-13] capture | #100 auth email stubs, #101 sign-up confirmation gap
+
+- **Picked up**: User asked to capture the sign-up / registration-confirmation gap as a GitHub issue and record it in current-issues and roadmap.
+- **Result**: Two issues. **#100** (bug) — password reset + verification handlers are console stubs; added to `current-issues.md` High, points at `docs/shaping/resend-emails/`. **#101** (enhancement) — no email at signup; welcome drip keyed to shop `createdAt` and the 00:00 UTC cron (up to 24 h delay, nothing for users who never create a shop); added to `roadmap.md` Parked with the direction "reframe the verification email as the registration confirmation once #100 lands", and a follow-up note in spec 03.
+- **Unresolved**: #100 IMPLEMENT not started; #101 not shaped, depends on #100.
+
+---
+
+## [2026-09-13] shape | resend-emails design prototypes added (#100)
+
+- **Picked up**: User added `docs/shaping/resend-emails/design/Password Reset Email (standalone).html` and `Verification Email (standalone).html` (Claude Design exports) and asked for the shaping to be updated.
+- **Result**: Rendered both over local http in Playwright (`file://` is blocked; the exports are JS-unpacked). Copy matches specs 02/03 exactly, plus two elements the specs lacked — an h1 heading ("Reset your password" / "Verify your email address") and an account-security footnote ("This is an account-security message from ShowUp. Please don't reply to this email."). Specs 02/03 now name the prototypes as source of truth and include both elements in the HTML and plain-text copy; BUILD-ORDER status table and designer brief updated (02/03 → designed). Removed a stray `:Zone.Identifier` download artefact. Placeholders in the prototypes: `{{firstName}}`, `{{url}}`.
+- **Unresolved**: IMPLEMENT (specs 05, 06, 07) still not started. #100 unchanged.

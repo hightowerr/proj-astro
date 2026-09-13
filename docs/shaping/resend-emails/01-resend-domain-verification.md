@@ -1,7 +1,7 @@
 # Spec: Resend Domain Verification
 
 ## Summary
-Verify `showup.dev` as a sender domain in Resend so production emails send from `Astro <noreply@showup.dev>`.
+Verify `showup.dev` as a sender domain in Resend so production emails send from `ShowUp <noreply@showup.dev>`.
 
 ## Type
 Infrastructure / DNS
@@ -28,3 +28,6 @@ None (DNS + dashboard only)
 
 ## Effort
 15 min (excluding DNS propagation wait)
+
+## Refresh note (2026-09-13)
+Likely **already satisfied**: five other transactional emails (booking confirmation, dispute notification, Connect re-engagement, onboarding drip, Polar billing) send through the same `sendEmail()` and `EMAIL_FROM_ADDRESS`. Before doing any DNS work, check Resend → Domains for `showup.dev` = `verified`. If it is, mark this spec done and move on.

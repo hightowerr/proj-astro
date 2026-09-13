@@ -8,7 +8,7 @@ _(none)_
 
 #### High — breaks core trust contracts, no workaround
 
-_(none)_
+- **Password reset and verification emails never send (#100)** — `sendResetPassword` (`src/lib/auth.ts:249`) and `sendVerificationEmail` (`:258`) are still the `console.log` stubs from the 2026-02-06 template scaffold. The `/forgot-password` → `/reset-password` UI, rate limits and `revokeSessionsOnPasswordReset` all exist, so the flow looks complete, but a production merchant who clicks "Forgot password?" sees a success message and receives nothing; the form copy still says "Check your terminal for the reset URL." Five other email types send via Resend, so only these two handlers were never wired. **Fix already shaped**: `docs/shaping/resend-emails/` (9 specs, shaped 2026-07-06, refreshed 2026-09-13 — ShowUp rebrand, Polar billing email as template, corrected line refs, 1 h expiry, spec 04 folded into 05/06, 01/08 downgraded to checks). Remaining: specs 05, 06, 07 + templates (~30–45 min), separate-session VERIFY, production smoke test. **Deps: independent. Blocks: ShowUp completion criterion "real merchant sign-up"; #101.** **Discovered**: 2026-09-13 pipeline review — the shaping sat unlogged for 9 weeks.
 
 ### Resolved
 

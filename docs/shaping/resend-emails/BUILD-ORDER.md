@@ -1,4 +1,18 @@
-# Build Order: Wire Email Verification to Resend
+# Build Order: Wire Auth Emails to Resend
+
+> **Status (refreshed 2026-09-13):** Shaped 2026-07-06, never implemented. Both `sendResetPassword` and `sendVerificationEmail` in `src/lib/auth.ts` are still `console.log` stubs — a production merchant who clicks "Forgot password?" gets a success message and no email. Specs refreshed for the ShowUp rebrand (2026-07-13), the current house email template (Polar billing email), current line numbers, and the correct 1 h token expiry.
+>
+> | Spec | State | Note |
+> |------|-------|------|
+> | 01 | **check, likely done** | 5 other email types already send via Resend |
+> | 02, 03 | **designed** | prototypes in `design/` (added 2026-09-13) — implement from them |
+> | 04 | **folded into 05/06** | guard already exists; add it inside the handlers |
+> | 05, 06, 07 | **todo — the real work** | ~30 min |
+> | 08 | **check** | `env.ts` already requires the vars; verify the prod value |
+> | 09 | done | decision record, no code |
+>
+> **Effective remaining effort:** ~30–45 min implement + separate-session VERIFY + production smoke test (spec 08).
+> **Blocks:** ShowUp completion criterion "production deployment live with real merchant sign-up" (`wiki/pipeline/projects/showup.md`).
 
 ## Dependency Graph
 
@@ -25,14 +39,14 @@
 
 | Spec | Description | Type | Effort | Designer? |
 |------|-------------|------|--------|-----------|
-| `01` | Verify `showup.dev` in Resend (DNS records) | Infra | 15 min | No |
-| `02` | Password reset email template (HTML + plain text) | Design | 15 min | **Yes** |
-| `03` | Verification email template (HTML + plain text) | Design | 10 min | **Yes** |
-| `04` | E2E test guards (`isPlaywrightE2E` in both handlers) | Code | 5 min | No |
+| `01` | Verify `showup.dev` in Resend (DNS records) — **check first, likely already verified** | Infra | 2 min check | No |
+| `02` | Password reset email template — prototype `design/Password Reset Email (standalone).html` | Code | 10 min | Done |
+| `03` | Verification email template — prototype `design/Verification Email (standalone).html` | Code | 5 min | Done |
+| `04` | E2E test guards — **folded into 05/06** | Code | 0 min | No |
 | `07` | Fix stale "terminal" copy in forgot-password UI | Code | 5 min | No |
 | `09` | Decision record: no verification gate | Doc | 0 min | No |
 
-**Phase 1 total: ~50 min elapsed (parallel), 6 specs**
+**Phase 1 total: ~20 min elapsed (parallel), 6 specs (2 are checks, 2 are done)**
 
 ---
 
@@ -51,7 +65,7 @@
 
 | Spec | Description | Depends on | Effort | Designer? |
 |------|-------------|------------|--------|-----------|
-| `08` | Set `EMAIL_FROM_ADDRESS` in Vercel production env | `01`, `05`, `06` | 5 min | No |
+| `08` | Check `EMAIL_FROM_ADDRESS` in Vercel prod + production smoke test | `01`, `05`, `06` | 5 min | No |
 
 **Phase 3 total: ~5 min, 1 spec**
 
@@ -73,22 +87,27 @@ The actual bottleneck is DNS propagation for `01-resend-domain-verification` (mi
 
 ## Designer Brief
 
-### Pages needing mockups: 2 email templates
+### Email prototypes: 2 — DONE (2026-09-13)
 
-Both emails share an identical layout — only the copy differs. A single mockup showing the shared structure with variant copy callouts is sufficient.
+| Asset | File | Status |
+|-------|------|--------|
+| Password reset | `design/Password Reset Email (standalone).html` | rendered + copy checked against spec 02 |
+| Verification | `design/Verification Email (standalone).html` | rendered + copy checked against spec 03 |
+
+Both are Claude Design standalone exports (JS-unpacked — serve over http to view; `file://` won't render in Playwright). Placeholders: `{{firstName}}`, `{{url}}`. Both add an h1 heading and an account-security footnote to the billing-email layout; specs 02/03 updated to match. Copy differences:
 
 | Asset | Template | Key elements |
 |-------|----------|-------------|
 | Email: Password Reset | `02` | Heading "Reset your password", CTA "Reset password →", expiry note "1 hour" |
-| Email: Verification | `03` | Heading "Verify your email address", CTA "Verify email →", expiry note "24 hours" |
+| Email: Verification | `03` | Heading "Verify your email address", CTA "Verify email →", expiry note "1 hour" (better-auth default) |
 
-### Shared layout spec (match existing product emails)
+### Shared layout spec (= Polar billing email in `src/lib/auth.ts`)
 
 - **Width:** 600px max, `44px 56px` padding (desktop), `28px 24px` (mobile)
-- **Header:** "Astro" text logo — 22px, weight 800, `#001e40`
+- **Header:** "ShowUp" text logo — 22px, weight 800, `#001e40`
 - **Body text:** 15.5px, line-height 1.65, `#111827`
 - **CTA button:** `#001e40` bg, white text, 12px radius, `14px 36px` padding. Full-width on mobile
-- **Footer:** 12px, `#9ca3af`, separated by 1px `#e5e7eb` rule
+- **Footer:** 11.5px, `#737780`, separated by 1px `#e5e7eb` rule, then the `SHOWUP · Stop losing money to no-shows.` line
 - **Dark mode:** Inverts bg to `#0f1117`, text to `#e8eaf0`, muted to `#9ca3af`
 
 ### Pages with copy-only changes (no mockup needed)
@@ -112,7 +131,7 @@ Both emails share an identical layout — only the copy differs. A single mockup
 
 | Phase | Specs | Code time | Blocked by |
 |-------|-------|-----------|------------|
-| 1 | 6 | ~50 min (parallel) | Nothing |
+| 1 | 6 | ~20 min (parallel) | Nothing |
 | 2 | 2 | ~15 min (parallel) | Phase 1 |
 | 3 | 1 | ~5 min | Phase 2 + DNS verification |
-| **Total** | **9** | **~70 min** | **DNS propagation (async)** |
+| **Total** | **9** | **~40 min** | **Nothing (DNS almost certainly already verified)** |
