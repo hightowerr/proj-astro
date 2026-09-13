@@ -1,10 +1,10 @@
 # Verification Report: resend-emails Wave 1
 
 **Verifier:** Independent agent (did not implement)
-**Date:** 2026-09-13
+**Date:** 2026-09-13 (automated verification); updated the same day with human check results
 **Surface:** Backend (unit tests + code review)
 **Branch:** `feat/auth-emails` vs `master`
-**Slices verified:** auth-emails (specs 02–06), stale-copy (spec 07)
+**Slices verified:** auth-emails (specs 02–06), stale-copy (spec 07); human checks for specs 01 and 08
 **Files reviewed:** `src/lib/auth-emails.ts`, `src/lib/__tests__/auth-emails.test.ts`, `src/lib/auth.ts`, `src/app/(auth)/forgot-password/page.tsx`, `src/components/auth/forgot-password-form.tsx`
 
 ---
@@ -88,9 +88,16 @@ Line endings: both files keep their CRLF counts (form 23, page 2) between `maste
 |------|-------|---------|----------|
 | 01 | Resend dashboard shows `showup.dev` = verified | **PASS (human, 2026-09-13)** | Owner confirmed the dashboard status; #104 closed. Public DNS shows the DKIM, SPF and MX records, and Preview sent from `noreply@showup.dev` (TC1). |
 | 08 | Vercel Production `EMAIL_FROM_ADDRESS` set to the branded sender | **PASS (human, 2026-09-13)** | Owner confirmed Production and Preview = `noreply@showup.dev`; #105 closed. The spec's `ShowUp <…>` form fails the zod `.email()` check in `src/lib/env.ts:50–53`, so the bare address is the only valid value. Spec 08 corrected. |
-| 08 | Production smoke test: request a reset, email arrives, link completes the reset | **BLOCKED (human)** | Requires a deploy and a real inbox. |
+| 08 | Production smoke test: request a reset, email arrives, link completes the reset | **PENDING (human)** | Needs the production deploy; tracked in #106. The same flow passed on Preview (TC1 below). |
 
-GitHub tracking for the human checks: #102 (parent) → #103 TC1 local smoke test, #104 TC2 Resend domain, #105 TC3 Vercel env, #106 TC4 production smoke test. Each issue carries junior-tester steps and an expected-results table.
+GitHub tracking for the human checks (parent #102). Each issue carries junior-tester steps and an expected-results table.
+
+| TC | Issue | Scope | Status |
+|----|-------|-------|--------|
+| TC1 | #103 | Smoke test on the Preview deployment (or localhost) | PASS 2026-09-13 — result posted, issue open for the optional negative checks |
+| TC2 | #104 | Resend dashboard: `showup.dev` verified | PASS — closed |
+| TC3 | #105 | Vercel Production `EMAIL_FROM_ADDRESS` | PASS — closed; spec 08 corrected |
+| TC4 | #106 | Production smoke test | PENDING — needs merge to `master` and a production deploy |
 
 #### Preview smoke test result (TC1, #103) — 2026-09-13
 
@@ -130,9 +137,22 @@ Observations that are not flags:
 
 ## 4. Summary
 
-- Output: **13/13** criteria passed (auth-emails 9/9, stale-copy 4/4); 4/4 additional checks passed; 3 human checks BLOCKED (specs 01, 08).
+- Output: **13/13** criteria passed (auth-emails 9/9, stale-copy 4/4); 4/4 additional checks passed.
+- Human checks: **2/3 PASS** (spec 01 Resend domain, spec 08 env value); the production smoke test (spec 08, #106) waits for the deploy.
+- Preview smoke test (TC1, #103): **PASS** — both emails delivered from `noreply@showup.dev`, reset completed, sign-in with the new password succeeded.
+- Spec correction: spec 08's `ShowUp <noreply@showup.dev>` fails the zod `.email()` check in `env.ts`; the bare address is correct. Display-name follow-up parked in `current-issues.md` (Low).
 - Trajectory: **1** flag raised (unused renderer `text` output) → `docs/signals/friction/unused-renderer-text-output.md`, root cause AGENT.
 - Codebase friction (not a trajectory flag): repo-wide `pnpm check` fails on gitignored `tests/#*` recorder assets → `docs/signals/friction/lint-scans-gitignored-recorder-assets.md`, root cause CODEBASE.
 - Verdict: **PASS WITH FLAGS**
 
-Next: Phase 4 DRIFT AUDIT. Expected divergences to classify: handler extraction to `auth-emails.ts` (EVOLUTION, decided at SHAPE), spec-exact text built in senders, named input interfaces, all builder inputs escaped.
+Next: Phase 4 DRIFT AUDIT (fresh session). TC4 can run in parallel once production is deployed. Expected divergences to classify: handler extraction to `auth-emails.ts` (EVOLUTION, decided at SHAPE), spec-exact text built in senders, named input interfaces, all builder inputs escaped.
+
+---
+
+## 5. Change log
+
+| Date | Change |
+|------|--------|
+| 2026-09-13 | Automated verification: 13/13 criteria, 1 trajectory flag, verdict PASS WITH FLAGS. |
+| 2026-09-13 | Human checks filed as #102–#106. Branch pushed; Preview deployment used for TC1. |
+| 2026-09-13 | TC1 PASS on Preview (recording `tests/service emails/TC1 - 13-09-2026.html`, gitignored). TC2 PASS (#104 closed). TC3 PASS (#105 closed); spec 08 sender value corrected. |
