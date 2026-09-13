@@ -1,0 +1,220 @@
+import { sendEmail } from "./email"
+import { escapeHtml } from "./html"
+
+// Same guard as auth.ts: Playwright E2E runs print the link to the terminal
+// instead of sending a real email.
+const isPlaywrightE2E =
+  process.env.PLAYWRIGHT === "true" && process.env.NODE_ENV !== "production"
+
+export interface AuthEmailUser {
+  email: string
+  name?: string | null
+}
+
+export interface AuthEmailInput {
+  user: AuthEmailUser
+  url: string
+}
+
+export interface RenderAuthEmailInput {
+  heading: string
+  firstName: string
+  /** Body paragraphs, plain text — the builder escapes them. */
+  paragraphs: string[]
+  ctaLabel: string
+  ctaUrl: string
+  expiryNote: string
+  footer: string
+  footnote: string
+}
+
+const TEXT_STYLE = "font-size:15.5px;line-height:1.65;color:#111827"
+const MUTED_STYLE = "font-size:13px;line-height:1.55;color:#737780"
+
+/**
+ * Render a ShowUp account-security email (password reset, verification).
+ * Layout follows the Polar billing email in `auth.ts` and the design
+ * prototypes under `docs/shaping/resend-emails/design/`.
+ */
+export function renderAuthEmail(input: RenderAuthEmailInput): { html: string; text: string } {
+  const firstNameHtml = escapeHtml(input.firstName)
+  const paragraphsHtml = input.paragraphs
+    .map((p) => `<p class="em-text" style="${TEXT_STYLE}">${escapeHtml(p)}</p>`)
+    .join("\n    ")
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <meta name="supported-color-schemes" content="light dark">
+  <style>
+    @media (prefers-color-scheme: dark) {
+      .em-body  { background-color: #0f1117 !important; }
+      .em-wrap  { background-color: #0f1117 !important; }
+      .em-logo  { color: #e8eaf0 !important; }
+      .em-text  { color: #e8eaf0 !important; }
+      .em-muted { color: #9ca3af !important; }
+      .em-foot  { color: #6b7280 !important; }
+      .em-hr    { border-top-color: #2d3748 !important; }
+    }
+    [data-ogsc] .em-body  { background-color: #0f1117 !important; }
+    [data-ogsc] .em-wrap  { background-color: #0f1117 !important; }
+    [data-ogsc] .em-logo  { color: #e8eaf0 !important; }
+    [data-ogsc] .em-text  { color: #e8eaf0 !important; }
+    [data-ogsc] .em-muted { color: #9ca3af !important; }
+    [data-ogsc] .em-foot  { color: #6b7280 !important; }
+    [data-ogsc] .em-hr    { border-top-color: #2d3748 !important; }
+    @media (max-width: 600px) {
+      .em-wrap { padding: 28px 24px !important; }
+      .em-cta  { display: block !important; text-align: center !important; box-sizing: border-box !important; width: 100% !important; padding-left: 16px !important; padding-right: 16px !important; }
+    }
+  </style>
+</head>
+<body class="em-body" style="margin:0;padding:16px 0;background-color:#ffffff">
+  <div class="em-wrap" style="max-width:600px;margin:0 auto;padding:44px 56px;font-family:system-ui,sans-serif;background-color:#ffffff">
+    <div style="margin-bottom:36px">
+      <span class="em-logo" style="font-size:22px;font-weight:800;letter-spacing:-0.5px;color:#001e40">ShowUp</span>
+    </div>
+    <h1 class="em-text" style="font-size:24px;font-weight:800;line-height:1.25;color:#001e40;margin:0 0 18px">${escapeHtml(input.heading)}</h1>
+    <p class="em-text" style="${TEXT_STYLE}">Hi ${firstNameHtml},</p>
+    ${paragraphsHtml}
+    <div style="text-align:center;margin:32px 0">
+      <a href="${input.ctaUrl}" class="em-cta" style="display:inline-block;padding:14px 36px;background:#001e40;color:#fff;text-decoration:none;border-radius:12px;font-size:15.5px;font-weight:700;min-height:50px">${escapeHtml(input.ctaLabel)} &rarr;</a>
+    </div>
+    <p class="em-muted" style="${MUTED_STYLE};margin:0 0 6px">Or copy this link into your browser:</p>
+    <p style="margin:0 0 24px"><a href="${input.ctaUrl}" class="em-muted" style="font-size:12px;line-height:1.6;color:#737780;text-decoration:underline;word-break:break-all">${input.ctaUrl}</a></p>
+    <p class="em-muted" style="${MUTED_STYLE}">${escapeHtml(input.expiryNote)}</p>
+    <p class="em-text" style="${TEXT_STYLE}">${escapeHtml(input.footer)}</p>
+    <p class="em-text" style="${TEXT_STYLE}">&mdash; ShowUp</p>
+    <hr class="em-hr" style="border:none;border-top:1px solid #e5e7eb;margin:32px 0">
+    <p class="em-foot" style="font-size:11.5px;color:#737780;line-height:1.6">${escapeHtml(input.footnote)}</p>
+    <p style="font-size:11.5px;color:#737780;margin:0;padding:16px 0 0"><span style="font-weight:800;letter-spacing:.14em;text-transform:uppercase">SHOWUP</span><span style="padding:0 7px">&middot;</span>Stop losing money to no-shows.</p>
+  </div>
+</body>
+</html>`
+
+  const text = [
+    input.heading,
+    `Hi ${input.firstName},`,
+    ...input.paragraphs,
+    `${input.ctaLabel}: ${input.ctaUrl}`,
+    input.expiryNote,
+    input.footer,
+    "— ShowUp",
+    input.footnote,
+  ].join("\n\n")
+
+  return { html, text }
+}
+
+function firstNameOf(user: AuthEmailUser): string {
+  return (user.name ?? "").split(" ")[0] || "there"
+}
+
+function logE2EBanner(title: string, urlLabel: string, input: AuthEmailInput): void {
+  // eslint-disable-next-line no-console
+  console.log(`\n${"=".repeat(60)}\n${title}\nUser: ${input.user.email}\n${urlLabel}: ${input.url}\n${"=".repeat(60)}\n`)
+}
+
+const FOOTNOTE = "This is an account-security message from ShowUp. Please don't reply to this email."
+const EXPIRY_NOTE = "This link expires in 1 hour."
+
+/**
+ * Password reset email (spec 02). Throws when the send fails so the user
+ * sees an error instead of a false "link sent" message.
+ */
+export async function sendPasswordResetEmail(input: AuthEmailInput): Promise<void> {
+  if (isPlaywrightE2E) {
+    logE2EBanner("PASSWORD RESET REQUEST", "Reset URL", input)
+    return
+  }
+
+  const firstName = firstNameOf(input.user)
+  const { html } = renderAuthEmail({
+    heading: "Reset your password",
+    firstName,
+    paragraphs: [
+      "You asked to reset the password for your ShowUp account. Click the button below to choose a new one.",
+    ],
+    ctaLabel: "Reset password",
+    ctaUrl: input.url,
+    expiryNote: EXPIRY_NOTE,
+    footer: "If you didn't ask for this, you can ignore this email. Your password won't change.",
+    footnote: FOOTNOTE,
+  })
+  const text = [
+    "Reset your password",
+    `Hi ${firstName},`,
+    "You asked to reset the password for your ShowUp account.",
+    `Reset your password: ${input.url}`,
+    EXPIRY_NOTE,
+    "If you didn't ask for this, you can ignore this email. Your password won't change.",
+    "— ShowUp",
+    FOOTNOTE,
+  ].join("\n\n")
+
+  const result = await sendEmail({
+    to: input.user.email,
+    subject: "Reset your ShowUp password",
+    html,
+    text,
+  })
+
+  if (!result.success) {
+    console.error("[auth-email] password reset send failed", {
+      email: input.user.email,
+      error: result.error,
+    })
+    throw new Error(result.error || "Failed to send password reset email")
+  }
+}
+
+/**
+ * Email verification (spec 03). Best-effort: verification is not gated, so a
+ * failed send is logged and never blocks signup.
+ */
+export async function sendVerificationEmail(input: AuthEmailInput): Promise<void> {
+  if (isPlaywrightE2E) {
+    logE2EBanner("EMAIL VERIFICATION", "Verification URL", input)
+    return
+  }
+
+  const firstName = firstNameOf(input.user)
+  const { html } = renderAuthEmail({
+    heading: "Verify your email address",
+    firstName,
+    paragraphs: [
+      "Thanks for signing up for ShowUp. Click the button below to confirm this is your email address.",
+    ],
+    ctaLabel: "Verify email",
+    ctaUrl: input.url,
+    expiryNote: EXPIRY_NOTE,
+    footer: "If you didn't create a ShowUp account, you can ignore this email.",
+    footnote: FOOTNOTE,
+  })
+  const text = [
+    "Verify your email address",
+    `Hi ${firstName},`,
+    "Thanks for signing up for ShowUp. Confirm this is your email address:",
+    input.url,
+    EXPIRY_NOTE,
+    "If you didn't create a ShowUp account, you can ignore this email.",
+    "— ShowUp",
+    FOOTNOTE,
+  ].join("\n\n")
+
+  const result = await sendEmail({
+    to: input.user.email,
+    subject: "Verify your ShowUp email",
+    html,
+    text,
+  })
+
+  if (!result.success) {
+    console.error("[auth-email] verification send failed", {
+      email: input.user.email,
+      error: result.error,
+    })
+  }
+}
