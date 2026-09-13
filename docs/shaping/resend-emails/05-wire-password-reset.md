@@ -68,3 +68,7 @@ sendResetPassword: async ({ user, url }) => {
 
 ## Refresh note (2026-09-13)
 Line refs updated (53–57 → ~249–253); import already present; subject re-branded; `firstName` greeting added to match the billing email; error log added. Spec 04 guard folded in.
+
+## Implemented (2026-09-13) — Shape B
+The send logic lives in `src/lib/auth-emails.ts` as `sendPasswordResetEmail()`, not inline in `auth.ts`. The `auth.ts` handler is a one-line delegation. See `shape/resend-emails-shape.md` and `docs/signals/drift/resend-emails-wave-1.md` (D1, EVOLUTION).
+

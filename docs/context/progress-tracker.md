@@ -6,7 +6,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-Auth Emails (resend-emails, #100) — IMPLEMENT COMPLETE (2026-09-13). Wave 1: 2 slices, 9 tests passing, `pnpm typecheck` and `eslint src` clean. Awaiting VERIFY in a new session (`docs/shaping/resend-emails/shape/wave-1/verify-prompt.md`), then specs 01 and 08 (Resend domain check, prod env check, production smoke test). Branch `feat/auth-emails`, not pushed.
+Auth Emails (resend-emails, #100) — LOOP COMPLETE (2026-09-13). VERIFY 13/13 PASS WITH FLAGS; Preview smoke test PASS (#103); Resend domain and env confirmed (#104, #105 closed). Drift 4 evolution / 1 shortcut (20%). Retro logged. Remaining: merge `feat/auth-emails`, deploy, production smoke test (#106).
 
 Previous: Booking Confirmation Email — IMPLEMENT COMPLETE. 4 specs implemented (01-04), 21 tests passing. Awaiting VERIFY (spec 05 staging verification): TC4–TC7 PASS on staging (#80–#83, Bruno folders under `bruno/`); TC1–TC3 (#77–#79) open.
 
@@ -20,7 +20,7 @@ Deploy booking confirmation email to staging. Run spec 05 manual verification (7
 
 ## Completed
 
-- **Auth Emails (resend-emails, #100)** — 9 specs, 1 code wave, 2 slices. Password reset and email verification now send through Resend instead of logging to the console. IMPLEMENT COMPLETE (2026-09-13). Awaiting VERIFY.
+- **Auth Emails (resend-emails, #100)** — 9 specs, 1 code wave, 2 slices. Password reset and email verification now send through Resend instead of logging to the console. Feature loop COMPLETE (2026-09-13): VERIFY 13/13 PASS WITH FLAGS (1 flag: unused renderer `text`), Preview smoke test PASS, drift 4 evolution / 1 shortcut (20%), 1 pattern extracted (planned-divergence-in-slice-plan), 5 friction signals. Production smoke test #106 pending deploy. Shaping: `docs/shaping/resend-emails/`.
   - **Slice auth-emails** (specs 02–06): new `src/lib/auth-emails.ts` — `renderAuthEmail` (layout from the design prototypes, `em-*` classes and dark-mode styles from the Polar billing email), `sendPasswordResetEmail` (throws on send failure), `sendVerificationEmail` (logs and continues — no gate, spec 09). Both keep the console banner when `PLAYWRIGHT=true`. `auth.ts` handlers delegate. 9 unit tests.
   - **Slice stale-copy** (spec 07): forgot-password subtitle and success copy no longer mention the terminal.
   - **New files (2)**: `src/lib/auth-emails.ts`, `src/lib/__tests__/auth-emails.test.ts`

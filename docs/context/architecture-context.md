@@ -284,6 +284,15 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 5. Refund on original deposit, new charge for earlier slot
 6. Vacated slot enters general recovery (with customer exclusion guard)
 
+### Auth Emails (Password Reset + Verification)
+
+1. `better-auth` calls `sendResetPassword` (on `/request-password-reset`) or `sendVerificationEmail` (on sign-up, `sendOnSignUp: true`).
+2. `src/lib/auth.ts` delegates to `sendPasswordResetEmail()` / `sendVerificationEmail()` in `src/lib/auth-emails.ts`.
+3. `renderAuthEmail()` builds the HTML from the design prototypes (`docs/shaping/resend-emails/design/`); `sendEmail()` (Resend) sends from `EMAIL_FROM_ADDRESS`.
+4. Reset: a failed send throws, so the user sees an error and can retry. Verification: a failed send logs `[auth-email]` and returns — verification is best-effort and **not gated** (`docs/shaping/resend-emails/09-no-verification-gate.md`); unverified users reach the dashboard.
+5. `PLAYWRIGHT=true` (non-production) prints the URL banner to the console instead of sending; E2E tests rely on this.
+6. Token expiry is the better-auth default (1 hour) for both; `revokeSessionsOnPasswordReset: true`; rate limits `/request-password-reset` and `/reset-password` at 5/60 s.
+
 ## 8. Authorization Model
 
 | Operation | Who | Enforcement | Location |
@@ -316,7 +325,7 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 | `POLAR_ACCESS_TOKEN` | Polar API access (required) | Runtime |
 | `POLAR_WEBHOOK_SECRET` | Polar webhook signature validation (optional, required in prod) | Runtime |
 | `TWILIO_ACCOUNT_SID` / `AUTH_TOKEN` / `PHONE_NUMBER` | SMS sending | Runtime |
-| `RESEND_API_KEY` / `EMAIL_FROM_ADDRESS` | Email sending | Runtime |
+| `RESEND_API_KEY` / `EMAIL_FROM_ADDRESS` | Email sending — booking, reminders, disputes, re-engagement, drips, billing, **auth (reset + verification)**. `EMAIL_FROM_ADDRESS` must be a bare address (zod `.email()`); Production and Preview use `noreply@showup.dev` | Runtime |
 | `UPSTASH_REDIS_REST_URL` / `TOKEN` | Redis cache + locks | Runtime |
 | `GOOGLE_CLIENT_ID` / `SECRET` / `REDIRECT_URI` | Calendar OAuth | Runtime |
 | `CALENDAR_ENCRYPTION_KEY` | Token encryption (base64 32-byte) | Runtime |

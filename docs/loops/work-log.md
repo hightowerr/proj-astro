@@ -1078,3 +1078,16 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   - Branch pushed (`090f0e1`); Preview `proj-astro-git-feat-auth-emails-…vercel.app` Ready. #103 gained a Path A (Preview) route. User ran TC1 on Preview: **PASS** — both emails arrived from `noreply@showup.dev`, reset completed, sign-in OK (recording `tests/service emails/TC1 - 13-09-2026.html`, not gitignored). Findings: Preview already uses the branded sender (spec 08 assumption wrong, #105 corrected); no `ShowUp` display name shown; negative checks and dark mode not exercised.
   - TC2 (#104): owner confirmed `showup.dev` verified in the Resend dashboard — spec 01 PASS, issue closed.
   - TC3 (#105): owner confirmed Production and Preview `EMAIL_FROM_ADDRESS` = `noreply@showup.dev` — spec 08 PASS, issue closed. Spec 08's `ShowUp <…>` value is invalid (zod `.email()` in `env.ts`); spec corrected. Display-name follow-up parked in `current-issues.md` (Low).
+
+---
+
+## [2026-09-13 14:30] drift-audit + retro | resend-emails wave 1 COMPLETE
+
+- **Picked up**: Phase 4 DRIFT AUDIT and Phase 5 RETRO after the independent VERIFY (PASS WITH FLAGS) and the human checks TC1–TC3.
+- **Result**: Loop COMPLETE for code.
+  - Drift: 5 divergences. 4 evolution (D1 handler extraction decided at SHAPE; D3 named interfaces; D4 all builder inputs escaped; D5 spec 08 sender value corrected to the bare address `env.ts` accepts). 1 shortcut (D2 renderer `text` unused). Ratio 20%. `docs/signals/drift/resend-emails-wave-1.md`. Specs 05/06 and the slice plan annotated.
+  - Patterns: 1 — `planned-divergence-in-slice-plan`.
+  - Friction analysis (5): CODEBASE ×2 → refactoring issues in current-issues (eslint ignores for `tests/#*` recorder assets; typed mock-call helper). SPEC ×2 → shaping heuristics: name a readable markup reference when a prototype is a bundled export; do not put `text` on a shared renderer when specs carry per-email plain text. AGENT ×1 → tech debt (unused renderer `text`).
+  - Architecture context: §7 new "Auth Emails" flow; §9 Resend env row updated (bare address, auth emails). Queued updates cleared.
+  - Loop contract timeline and backlog updated; progress tracker marks the loop complete.
+- **Unresolved**: Production smoke test #106 — needs merge to `master` and a production deploy. Follow-ups: #101 (sign-up confirmation + drip anchor), sender display name (Low).

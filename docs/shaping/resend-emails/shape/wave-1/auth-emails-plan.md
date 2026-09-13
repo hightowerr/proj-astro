@@ -93,3 +93,7 @@ Specs 05 and 06 show the send code inline in `auth.ts`. This plan moves it to `a
 - Do not send a real email.
 - Do not refactor the Polar billing email.
 - Do not edit spec files to match the code. Log deviations in the work-log entry.
+
+## Drift audit note (2026-09-13)
+`renderAuthEmail` returns a `text` body that no sender uses; each sender builds spec-exact plain text (D2, SHORTCUT). Tech debt: remove `text` from the renderer or feed it a per-email text template. Logged in `docs/context/current-issues.md`.
+

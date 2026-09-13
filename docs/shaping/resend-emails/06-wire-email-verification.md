@@ -71,3 +71,7 @@ Same shape as spec 05: mock `sendEmail`, assert call, assert E2E no-call, assert
 
 ## Refresh note (2026-09-13)
 Line refs updated (62–66 → ~258–262); subject re-branded; failure-semantics decision added — the original spec's unconditional throw conflicts with spec 09's "verification is best-effort" position.
+
+## Implemented (2026-09-13) — Shape B
+The send logic lives in `src/lib/auth-emails.ts` as `sendVerificationEmail()`, not inline in `auth.ts`. The `auth.ts` handler is a one-line delegation. See `shape/resend-emails-shape.md` and `docs/signals/drift/resend-emails-wave-1.md` (D1, EVOLUTION).
+
