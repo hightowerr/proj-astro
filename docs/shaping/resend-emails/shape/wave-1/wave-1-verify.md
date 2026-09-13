@@ -86,11 +86,24 @@ Line endings: both files keep their CRLF counts (form 23, page 2) between `maste
 
 | Spec | Check | Verdict | Evidence |
 |------|-------|---------|----------|
-| 01 | Resend dashboard shows `showup.dev` = verified | **BLOCKED (human)** | Public DNS shows the Resend records: `resend._domainkey.showup.dev` DKIM TXT, `send.showup.dev` MX → `feedback-smtp.eu-west-1.amazonses.com`, SPF `v=spf1 include:amazonses.com ~all`. Dashboard status needs a human. |
-| 08 | Vercel Production `EMAIL_FROM_ADDRESS` = `ShowUp <noreply@showup.dev>` | **BLOCKED (human)** | `vercel env ls production` lists `EMAIL_FROM_ADDRESS` (Production, Preview) and `RESEND_API_KEY` (Production). A pull returned an empty value, which indicates a sensitive variable; a second read was denied by the permission classifier. Confirm the value in the Vercel dashboard. |
+| 01 | Resend dashboard shows `showup.dev` = verified | **PASS (human, 2026-09-13)** | Owner confirmed the dashboard status; #104 closed. Public DNS shows the DKIM, SPF and MX records, and Preview sent from `noreply@showup.dev` (TC1). |
+| 08 | Vercel Production `EMAIL_FROM_ADDRESS` set to the branded sender | **PASS (human, 2026-09-13)** | Owner confirmed Production and Preview = `noreply@showup.dev`; #105 closed. The spec's `ShowUp <…>` form fails the zod `.email()` check in `src/lib/env.ts:50–53`, so the bare address is the only valid value. Spec 08 corrected. |
 | 08 | Production smoke test: request a reset, email arrives, link completes the reset | **BLOCKED (human)** | Requires a deploy and a real inbox. |
 
 GitHub tracking for the human checks: #102 (parent) → #103 TC1 local smoke test, #104 TC2 Resend domain, #105 TC3 Vercel env, #106 TC4 production smoke test. Each issue carries junior-tester steps and an expected-results table.
+
+#### Preview smoke test result (TC1, #103) — 2026-09-13
+
+| Check | Verdict | Evidence |
+|-------|---------|----------|
+| Sign-up sends the verification email | **PASS** | Recording `tests/service emails/TC1 - 13-09-2026.html` step 19: subject `Verify your ShowUp email`, all copy elements present, link opens the app. |
+| Forgot password sends the reset email | **PASS** | Steps 25–27: subtitle and success copy correct; subject `Reset your ShowUp password`; all copy elements present. |
+| Reset link completes the reset | **PASS** | Steps 28–39: `/login?reset=success` banner, then sign-in with the new password reaches `/app`. |
+| Sender domain | **PASS** | Preview sent from `noreply@showup.dev`, so Resend treats `showup.dev` as verified (supports spec 01). |
+| Sender display name | **FOLLOW-UP** | Gmail shows the bare address. A display name needs a code change in `src/lib/email.ts`, not a config change. Parked in `current-issues.md`. |
+| Negative checks, session revocation, dark mode, phone | **NOT EXERCISED** | The recording covers the happy path only. |
+
+Spec 08 assumed Preview uses `onboarding@resend.dev`; Preview already uses the branded domain. #105 corrected.
 
 ---
 
