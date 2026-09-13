@@ -1060,3 +1060,18 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   - Merged branch: `pnpm typecheck` clean, `eslint src` 0 errors. Repo-wide `pnpm check` fails only on gitignored `tests/#7x–#84` recorder assets (pre-existing, absent from worktrees).
   - Shape decision recorded before build: handlers moved to `auth-emails.ts` (shape B, pattern extract-for-testability). Not drift.
 - **Unresolved**: VERIFY must run in a new session — prompt at `docs/shaping/resend-emails/shape/wave-1/verify-prompt.md`. Specs 01 and 08 (Resend domain, prod env, smoke test) are human checks after deploy. DRIFT AUDIT and RETRO follow VERIFY.
+
+---
+
+## [2026-09-13 12:30] verify | resend-emails wave 1 — PASS WITH FLAGS
+
+- **Picked up**: Phase 3 VERIFY for resend-emails (#100) on `feat/auth-emails`, fresh session, read-only on `src/`. Prompt: `docs/shaping/resend-emails/shape/wave-1/verify-prompt.md`.
+- **Result**: Report at `docs/shaping/resend-emails/shape/wave-1/wave-1-verify.md`. Output 13/13 criteria PASS (auth-emails 9/9, stale-copy 4/4). Additional checks PASS: auth config unchanged, name escaped, guard expression identical to `auth.ts:14`, no `console.log` in `auth.ts`.
+  - Tests: `auth-emails.test.ts` 9/9; `email.test.ts` + `auth-origins.test.ts` 9/9; `tsc` clean; `eslint src` 0 errors.
+  - Copy: rendered both emails through a scratchpad vitest file with `sendEmail` mocked. HTML text, hrefs, subjects and plain text match specs 02/03 and the two design prototypes element for element. Plain text is byte-for-byte equal to the spec blocks.
+  - Prototype layout is table-based with `40px 44px` wrap padding; implementation uses the billing-email div layout (`44px 56px`) as the plan directed. Noted, not a divergence.
+  - Trajectory: 1 flag — `renderAuthEmail` returns a `text` body that no sender uses. Logged `docs/signals/friction/unused-renderer-text-output.md` (AGENT).
+  - Codebase friction: repo-wide `pnpm check` fails only on gitignored `tests/#*` recorder assets. Logged `docs/signals/friction/lint-scans-gitignored-recorder-assets.md` (CODEBASE).
+  - Spec 01: public DNS shows Resend DKIM, SPF and MX records on `showup.dev`. Spec 08: `vercel env ls production` lists `EMAIL_FROM_ADDRESS` and `RESEND_API_KEY`; the value read returned empty (sensitive variable) and a second read was denied by the permission classifier.
+- **Unresolved**: Human checks — Resend dashboard `showup.dev` = verified (spec 01); Production `EMAIL_FROM_ADDRESS` value and the production smoke test (spec 08). Phase 4 DRIFT AUDIT and Phase 5 RETRO not started. No entry added to `current-issues.md` (no output FAIL).
+  - Follow-up (same session): human checks filed as GitHub issues with junior-tester steps — #102 parent, #103 TC1 local smoke test, #104 TC2 Resend domain, #105 TC3 Vercel env, #106 TC4 production smoke test. Status comment left on #100.
