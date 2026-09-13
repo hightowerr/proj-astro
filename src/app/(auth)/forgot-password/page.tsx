@@ -16,7 +16,7 @@ export default async function ForgotPasswordPage() {
       heroHeadline="We've Got You."
       heroBody="A fresh start is just one email away."
       formTitle="Reset your password"
-      formSubtitle="Enter your email and we'll send a reset link to your terminal."
+      formSubtitle="Enter your email and we'll send you a reset link."
     >
       <ForgotPasswordForm />
     </AuthShell>
