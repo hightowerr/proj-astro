@@ -6,7 +6,9 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-Booking Confirmation Email — IMPLEMENT COMPLETE. 4 specs implemented (01-04), 21 tests passing. Awaiting VERIFY (spec 05 staging verification): TC4–TC7 PASS on staging (#80–#83, Bruno folders under `bruno/`); TC1–TC3 (#77–#79) open.
+Auth Emails (resend-emails, #100) — IMPLEMENT COMPLETE (2026-09-13). Wave 1: 2 slices, 9 tests passing, `pnpm typecheck` and `eslint src` clean. Awaiting VERIFY in a new session (`docs/shaping/resend-emails/shape/wave-1/verify-prompt.md`), then specs 01 and 08 (Resend domain check, prod env check, production smoke test). Branch `feat/auth-emails`, not pushed.
+
+Previous: Booking Confirmation Email — IMPLEMENT COMPLETE. 4 specs implemented (01-04), 21 tests passing. Awaiting VERIFY (spec 05 staging verification): TC4–TC7 PASS on staging (#80–#83, Bruno folders under `bruno/`); TC1–TC3 (#77–#79) open.
 
 ---
 
@@ -17,6 +19,14 @@ Deploy booking confirmation email to staging. Run spec 05 manual verification (7
 ---
 
 ## Completed
+
+- **Auth Emails (resend-emails, #100)** — 9 specs, 1 code wave, 2 slices. Password reset and email verification now send through Resend instead of logging to the console. IMPLEMENT COMPLETE (2026-09-13). Awaiting VERIFY.
+  - **Slice auth-emails** (specs 02–06): new `src/lib/auth-emails.ts` — `renderAuthEmail` (layout from the design prototypes, `em-*` classes and dark-mode styles from the Polar billing email), `sendPasswordResetEmail` (throws on send failure), `sendVerificationEmail` (logs and continues — no gate, spec 09). Both keep the console banner when `PLAYWRIGHT=true`. `auth.ts` handlers delegate. 9 unit tests.
+  - **Slice stale-copy** (spec 07): forgot-password subtitle and success copy no longer mention the terminal.
+  - **New files (2)**: `src/lib/auth-emails.ts`, `src/lib/__tests__/auth-emails.test.ts`
+  - **Modified files (3)**: `src/lib/auth.ts`, `src/app/(auth)/forgot-password/page.tsx`, `src/components/auth/forgot-password-form.tsx`
+  - **Deviations (3, auth-emails)**: senders build spec-exact plain text themselves and use only `html` from the renderer; two named input interfaces added; all builder inputs escaped, not just name and paragraphs.
+  - **Deferred to VERIFY / human**: spec 01 (Resend domain), spec 08 (Vercel prod `EMAIL_FROM_ADDRESS`, production smoke test).
 
 - **Deferred Connect Onboarding** — 8 specs, 3 waves. Defer Connect card until trigger fires (first no-show OR trial day >= 7). Prefill 5 Stripe KYC fields. Data-driven copy with endowment→loss→near-miss structure. Appointments banner aligned with trigger. Prompt event logging (shown + clicked). Day 3 drip replaced with value check-in. Shaping: `shaping/deferred-connect/`. IMPLEMENT COMPLETE (2026-08-15). Awaiting VERIFY.
   - **Wave 1** (foundations): Spec 01 (prefill), spec 02 (trigger data queries), spec 06 (prompt events schema + migration 0047).

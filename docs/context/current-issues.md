@@ -32,6 +32,7 @@ _(none)_
 
 #### Low — accepted trade-offs, dormant risks, or gated on product decisions
 
+- **Transactional email template duplicated (billing vs auth)** — `src/lib/auth-emails.ts` `renderAuthEmail` and the Polar billing email in `src/lib/auth.ts` carry the same `<style>` block and layout. Migrating the billing email to the shared renderer was out of scope for #100 (no tests cover it). Extract when a third caller appears or when the template changes. **Deps: independent. Blocks: nothing.**
 - **Deferred Connect: duplicated trigger logic across 2 pages** — `getTrialDay()` and the noShowCount query are duplicated in `dashboard/page.tsx` and `appointments/page.tsx`. Spec 05 recommended extracting to `getConnectTriggerState(shopId)`. Accepted shortcut — only 2 consumers, different query contexts. Extract if a third consumer appears or if trial duration changes from 14 days. **Deps: independent. Blocks: nothing.** **Loop artifacts**: `docs/signals/drift/deferred-connect-all-waves.md` (D4).
 - **Deferred Connect: type assertion on prompt event API** — `connect-prompt-event/route.ts` uses `body as {...}` instead of runtime enum validation. Invalid values hit Postgres constraint (500) instead of 400. No security risk. **Deps: independent. Blocks: nothing.**
 - **Deferred Connect: hardcoded hex in amber card copy** — `connect-card.tsx` uses `#7a4715` and `#8a5a2a`. No matching `--al-*` tokens exist. Values from design prototype. Create tokens when palette is formalized. **Deps: independent. Blocks: nothing.**

@@ -1048,3 +1048,15 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Picked up**: User added `docs/shaping/resend-emails/design/Password Reset Email (standalone).html` and `Verification Email (standalone).html` (Claude Design exports) and asked for the shaping to be updated.
 - **Result**: Rendered both over local http in Playwright (`file://` is blocked; the exports are JS-unpacked). Copy matches specs 02/03 exactly, plus two elements the specs lacked — an h1 heading ("Reset your password" / "Verify your email address") and an account-security footnote ("This is an account-security message from ShowUp. Please don't reply to this email."). Specs 02/03 now name the prototypes as source of truth and include both elements in the HTML and plain-text copy; BUILD-ORDER status table and designer brief updated (02/03 → designed). Removed a stray `:Zone.Identifier` download artefact. Placeholders in the prototypes: `{{firstName}}`, `{{url}}`.
 - **Unresolved**: IMPLEMENT (specs 05, 06, 07) still not started. #100 unchanged.
+
+---
+
+## [2026-09-13 08:00] implement | resend-emails wave 1
+
+- **Picked up**: Phase 2 IMPLEMENT for resend-emails (#100). Two slices in parallel worktrees: `auth-emails` (specs 02–06) and `stale-copy` (spec 07).
+- **Result**: Both slices complete and merged into `feat/auth-emails` (not pushed).
+  - `auth-emails`: new `src/lib/auth-emails.ts` and `src/lib/__tests__/auth-emails.test.ts`; `auth.ts` handlers delegate (+3/−10). 9/9 tests pass. 3 deviations (spec-exact plain text built in senders; two named input interfaces; all builder inputs escaped). 1 CODEBASE friction, 2 SPEC friction logged.
+  - `stale-copy`: 2 files, 3 lines. `grep terminal` clean. 0 deviations.
+  - Merged branch: `pnpm typecheck` clean, `eslint src` 0 errors. Repo-wide `pnpm check` fails only on gitignored `tests/#7x–#84` recorder assets (pre-existing, absent from worktrees).
+  - Shape decision recorded before build: handlers moved to `auth-emails.ts` (shape B, pattern extract-for-testability). Not drift.
+- **Unresolved**: VERIFY must run in a new session — prompt at `docs/shaping/resend-emails/shape/wave-1/verify-prompt.md`. Specs 01 and 08 (Resend domain, prod env, smoke test) are human checks after deploy. DRIFT AUDIT and RETRO follow VERIFY.
