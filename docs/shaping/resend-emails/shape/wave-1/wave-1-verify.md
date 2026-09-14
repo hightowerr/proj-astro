@@ -33,7 +33,7 @@ Method for copy checks: a scratch vitest file in the session scratchpad mocked `
 | 2 | `sendVerificationEmail` calls the module function and contains no `console.log` | **PASS** | `src/lib/auth.ts:255` delegates in one line; same grep result. |
 | 3 | `renderAuthEmail` output contains every copy element in spec 02 | **PASS** | Rendered reset email: subject, h1, `Hi Jane,`, body, `Reset password →`, copy-link line, expiry, footer, `— ShowUp`, footnote, brand line all match spec 02 and the prototype. |
 | 4 | `renderAuthEmail` output contains every copy element in spec 03 | **PASS** | Rendered verification email: subject, h1, greeting, body, `Verify email →`, copy-link line, expiry, footer, `— ShowUp`, footnote, brand line all match spec 03 and the prototype. |
-| 5 | The reset send throws when `sendEmail` fails | **PASS** | `src/lib/auth-emails.ts:164–170` logs and throws; test "throws when sendEmail returns success: false" passes. |
+| 5 | The reset send throws when `sendEmail` fails | **PASS → INVALIDATED** (2026-09-14) | Original: `auth-emails.ts:164–170` logs and throws; test passes. PR review found the criterion tested a proxy, not the outcome: better-auth's `runInBackgroundOrAwait` swallows the throw and `/request-password-reset` returns 200 regardless, so spec 05's acceptance line "the user sees an error" was never met. Throw removed; criterion now reads "does not throw, logs `[auth-email]`" and the test asserts `resolves`. See spec 05 "Failure semantics". |
 | 6 | The verification send does not throw when `sendEmail` fails | **PASS** | `src/lib/auth-emails.ts:214–219` logs only; test "resolves without throwing" passes. |
 | 7 | Neither function calls `sendEmail` when `PLAYWRIGHT=true` | **PASS** | Guard at `auth-emails.ts:128` and `:178`; both E2E tests assert `sendEmailMock` not called and the banner logged once. |
 | 8 | All nine tests pass | **PASS** | `9 passed (9)` in 44 ms. |
@@ -130,7 +130,7 @@ Spec 08 assumed Preview uses `onboarding@resend.dev`; Preview already uses the b
 | stale-copy | Complexity | OK | Minimal change. |
 
 Observations that are not flags:
-- `ctaUrl` is inserted raw into `href` and as link text, per the plan ("better-auth supplies it"). A `&` in a callback query string would be valid HTML5 but not strict XHTML. No action needed.
+- `ctaUrl` is inserted raw into `href` and as link text, per the plan ("better-auth supplies it"). A `&` in a callback query string would be valid HTML5 but not strict XHTML. No action needed. **Corrected 2026-09-14 (PR #107 review):** now passed through `escapeHtml` at both insertion points, so the template has no unescaped field left to rely on upstream URL construction. Test 10 asserts `&` → `&amp;` and `"` → `&quot;` in the `href`, and the verbatim URL in plain text.
 - The `AuthEmailInput` and `RenderAuthEmailInput` named interfaces replace the plan's inline types. This is a readability improvement with no behaviour change.
 
 ---

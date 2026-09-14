@@ -49,7 +49,7 @@ Keep `sendOnSignUp: !isPlaywrightE2E` unchanged. Remove the stale `(no email int
 - (a) throw — user sees an error and can log in anyway; or
 - (b) log and swallow — signup always succeeds, verification is best-effort.
 
-Default to **(b)** for verification only (it is not gated, so a failed send must not block signup). Password reset (spec 05) keeps the throw because the user genuinely needs that email.
+Default to **(b)**. (Originally password reset kept the throw "because the user genuinely needs that email" — corrected 2026-09-14: better-auth swallows the throw via `runInBackgroundOrAwait`, so option (a) is not actually available for either handler. Both are best-effort; see spec 05 "Failure semantics".)
 
 ## Files Changed
 | File | Change |

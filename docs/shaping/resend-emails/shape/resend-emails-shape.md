@@ -12,7 +12,7 @@ The specs, build order and design prototypes in this folder already define the w
 - R1: A signup sends a verification email through `sendEmail()`.
 - R2: Both emails use the prototypes in `design/` as the source of truth.
 - R3: When `PLAYWRIGHT=true`, both handlers log to the console and do not call `sendEmail()`.
-- R4: A failed reset send throws, so the user sees an error.
+- R4: A failed reset send is logged with the `[auth-email]` prefix and does not throw. (Corrected 2026-09-14 — was "throws, so the user sees an error"; better-auth swallows callback rejections, see spec 05 "Failure semantics".)
 - R5: A failed verification send logs and does not block signup (spec 09: no gate).
 - R6: The auth UI does not mention "terminal" or "console".
 - R7: Unit tests cover the send call, the E2E guard and both failure paths.
@@ -37,7 +37,7 @@ The specs, build order and design prototypes in this folder already define the w
 
 1. Template helper: `auth-emails.ts` owns one `renderAuthEmail()` builder for both emails. The Polar billing email in `auth.ts` keeps its own copy. Migrating it is out of scope (no tests cover it). Log as Low tech debt.
 2. Greeting fallback: `firstName` falls back to `there`, as in the billing email.
-3. Verification failure: log and continue (R5). Reset failure: throw (R4).
+3. Verification failure: log and continue (R5). Reset failure: log and continue (R4, corrected 2026-09-14 — a throw is swallowed by better-auth and never reaches the user).
 4. Specs 01 and 08 are dashboard checks and a production smoke test. They belong to VERIFY and to the human, not to a code slice.
 
 ## Spikes

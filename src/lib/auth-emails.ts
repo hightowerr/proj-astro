@@ -1,10 +1,22 @@
+import { isPlaywrightE2E } from "./e2e"
 import { sendEmail } from "./email"
 import { escapeHtml } from "./html"
 
-// Same guard as auth.ts: Playwright E2E runs print the link to the terminal
-// instead of sending a real email.
-const isPlaywrightE2E =
-  process.env.PLAYWRIGHT === "true" && process.env.NODE_ENV !== "production"
+/**
+ * Link lifetimes. `auth.ts` passes these to better-auth
+ * (`resetPasswordTokenExpiresIn`, `emailVerification.expiresIn`) and the
+ * emails derive their "expires in" copy from the same numbers, so the two
+ * cannot drift.
+ */
+export const RESET_LINK_TTL_SECONDS = 60 * 60
+export const VERIFICATION_LINK_TTL_SECONDS = 60 * 60
+
+/** "This link expires in 1 hour." / "… 2 hours." / "… 15 minutes." */
+export function expiryNote(ttlSeconds: number): string {
+  const unit = ttlSeconds % 3600 === 0 ? "hour" : "minute"
+  const n = unit === "hour" ? ttlSeconds / 3600 : Math.round(ttlSeconds / 60)
+  return `This link expires in ${n} ${unit}${n === 1 ? "" : "s"}.`
+}
 
 export interface AuthEmailUser {
   email: string
@@ -32,12 +44,16 @@ const TEXT_STYLE = "font-size:15.5px;line-height:1.65;color:#111827"
 const MUTED_STYLE = "font-size:13px;line-height:1.55;color:#737780"
 
 /**
- * Render a ShowUp account-security email (password reset, verification).
- * Layout follows the Polar billing email in `auth.ts` and the design
- * prototypes under `docs/shaping/resend-emails/design/`.
+ * Render the HTML for a ShowUp account-security email (password reset,
+ * verification). Layout follows the Polar billing email in `auth.ts` and the
+ * design prototypes under `docs/shaping/resend-emails/design/`. Plain text is
+ * built by each sender from its spec, not here.
  */
-export function renderAuthEmail(input: RenderAuthEmailInput): { html: string; text: string } {
+export function renderAuthEmail(input: RenderAuthEmailInput): string {
   const firstNameHtml = escapeHtml(input.firstName)
+  // Attribute-escape the URL like every other field: better-auth's URLs carry a
+  // raw `&` between query params, and entity-encoding never breaks an href.
+  const ctaUrlHtml = escapeHtml(input.ctaUrl)
   const paragraphsHtml = input.paragraphs
     .map((p) => `<p class="em-text" style="${TEXT_STYLE}">${escapeHtml(p)}</p>`)
     .join("\n    ")
@@ -80,10 +96,10 @@ export function renderAuthEmail(input: RenderAuthEmailInput): { html: string; te
     <p class="em-text" style="${TEXT_STYLE}">Hi ${firstNameHtml},</p>
     ${paragraphsHtml}
     <div style="text-align:center;margin:32px 0">
-      <a href="${input.ctaUrl}" class="em-cta" style="display:inline-block;padding:14px 36px;background:#001e40;color:#fff;text-decoration:none;border-radius:12px;font-size:15.5px;font-weight:700;min-height:50px">${escapeHtml(input.ctaLabel)} &rarr;</a>
+      <a href="${ctaUrlHtml}" class="em-cta" style="display:inline-block;padding:14px 36px;background:#001e40;color:#fff;text-decoration:none;border-radius:12px;font-size:15.5px;font-weight:700;min-height:50px">${escapeHtml(input.ctaLabel)} &rarr;</a>
     </div>
     <p class="em-muted" style="${MUTED_STYLE};margin:0 0 6px">Or copy this link into your browser:</p>
-    <p style="margin:0 0 24px"><a href="${input.ctaUrl}" class="em-muted" style="font-size:12px;line-height:1.6;color:#737780;text-decoration:underline;word-break:break-all">${input.ctaUrl}</a></p>
+    <p style="margin:0 0 24px"><a href="${ctaUrlHtml}" class="em-muted" style="font-size:12px;line-height:1.6;color:#737780;text-decoration:underline;word-break:break-all">${ctaUrlHtml}</a></p>
     <p class="em-muted" style="${MUTED_STYLE}">${escapeHtml(input.expiryNote)}</p>
     <p class="em-text" style="${TEXT_STYLE}">${escapeHtml(input.footer)}</p>
     <p class="em-text" style="${TEXT_STYLE}">&mdash; ShowUp</p>
@@ -94,18 +110,7 @@ export function renderAuthEmail(input: RenderAuthEmailInput): { html: string; te
 </body>
 </html>`
 
-  const text = [
-    input.heading,
-    `Hi ${input.firstName},`,
-    ...input.paragraphs,
-    `${input.ctaLabel}: ${input.ctaUrl}`,
-    input.expiryNote,
-    input.footer,
-    "— ShowUp",
-    input.footnote,
-  ].join("\n\n")
-
-  return { html, text }
+  return html
 }
 
 function firstNameOf(user: AuthEmailUser): string {
@@ -118,11 +123,15 @@ function logE2EBanner(title: string, urlLabel: string, input: AuthEmailInput): v
 }
 
 const FOOTNOTE = "This is an account-security message from ShowUp. Please don't reply to this email."
-const EXPIRY_NOTE = "This link expires in 1 hour."
+const RESET_EXPIRY_NOTE = expiryNote(RESET_LINK_TTL_SECONDS)
+const VERIFICATION_EXPIRY_NOTE = expiryNote(VERIFICATION_LINK_TTL_SECONDS)
 
 /**
- * Password reset email (spec 02). Throws when the send fails so the user
- * sees an error instead of a false "link sent" message.
+ * Password reset email (spec 02). Best-effort: better-auth wraps this
+ * callback in `runInBackgroundOrAwait`, which catches and logs any rejection
+ * and returns `200 { status: true }` regardless — so a throw here can never
+ * reach the user. We log with the `[auth-email]` prefix and return; surfacing
+ * a send failure to the user would need a custom endpoint (see spec 05).
  */
 export async function sendPasswordResetEmail(input: AuthEmailInput): Promise<void> {
   if (isPlaywrightE2E) {
@@ -131,7 +140,7 @@ export async function sendPasswordResetEmail(input: AuthEmailInput): Promise<voi
   }
 
   const firstName = firstNameOf(input.user)
-  const { html } = renderAuthEmail({
+  const html = renderAuthEmail({
     heading: "Reset your password",
     firstName,
     paragraphs: [
@@ -139,7 +148,7 @@ export async function sendPasswordResetEmail(input: AuthEmailInput): Promise<voi
     ],
     ctaLabel: "Reset password",
     ctaUrl: input.url,
-    expiryNote: EXPIRY_NOTE,
+    expiryNote: RESET_EXPIRY_NOTE,
     footer: "If you didn't ask for this, you can ignore this email. Your password won't change.",
     footnote: FOOTNOTE,
   })
@@ -148,7 +157,7 @@ export async function sendPasswordResetEmail(input: AuthEmailInput): Promise<voi
     `Hi ${firstName},`,
     "You asked to reset the password for your ShowUp account.",
     `Reset your password: ${input.url}`,
-    EXPIRY_NOTE,
+    RESET_EXPIRY_NOTE,
     "If you didn't ask for this, you can ignore this email. Your password won't change.",
     "— ShowUp",
     FOOTNOTE,
@@ -166,7 +175,6 @@ export async function sendPasswordResetEmail(input: AuthEmailInput): Promise<voi
       email: input.user.email,
       error: result.error,
     })
-    throw new Error(result.error || "Failed to send password reset email")
   }
 }
 
@@ -181,7 +189,7 @@ export async function sendVerificationEmail(input: AuthEmailInput): Promise<void
   }
 
   const firstName = firstNameOf(input.user)
-  const { html } = renderAuthEmail({
+  const html = renderAuthEmail({
     heading: "Verify your email address",
     firstName,
     paragraphs: [
@@ -189,7 +197,7 @@ export async function sendVerificationEmail(input: AuthEmailInput): Promise<void
     ],
     ctaLabel: "Verify email",
     ctaUrl: input.url,
-    expiryNote: EXPIRY_NOTE,
+    expiryNote: VERIFICATION_EXPIRY_NOTE,
     footer: "If you didn't create a ShowUp account, you can ignore this email.",
     footnote: FOOTNOTE,
   })
@@ -198,7 +206,7 @@ export async function sendVerificationEmail(input: AuthEmailInput): Promise<void
     `Hi ${firstName},`,
     "Thanks for signing up for ShowUp. Confirm this is your email address:",
     input.url,
-    EXPIRY_NOTE,
+    VERIFICATION_EXPIRY_NOTE,
     "If you didn't create a ShowUp account, you can ignore this email.",
     "— ShowUp",
     FOOTNOTE,

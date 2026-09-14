@@ -82,12 +82,14 @@ describe("auth-emails", () => {
       expect(html).not.toContain("<script>")
     })
 
-    it("throws when sendEmail returns success: false", async () => {
+    // better-auth swallows rejections from sendResetPassword, so throwing would
+    // only duplicate the log line — the send is best-effort and must resolve.
+    it("resolves without throwing when sendEmail fails, and logs with console.error", async () => {
       const { sendPasswordResetEmail } = await loadModule()
       const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
       sendEmailMock.mockResolvedValue({ success: false, error: "Resend down" })
 
-      await expect(sendPasswordResetEmail({ user, url })).rejects.toThrow("Resend down")
+      await expect(sendPasswordResetEmail({ user, url })).resolves.toBeUndefined()
       expect(errorSpy).toHaveBeenCalledWith(
         "[auth-email] password reset send failed",
         expect.objectContaining({ email: user.email, error: "Resend down" }),
@@ -145,11 +147,36 @@ describe("auth-emails", () => {
     })
   })
 
+  describe("expiryNote", () => {
+    it("derives the copy from the TTL and pluralises", async () => {
+      const { expiryNote, RESET_LINK_TTL_SECONDS, VERIFICATION_LINK_TTL_SECONDS } = await loadModule()
+
+      expect(expiryNote(RESET_LINK_TTL_SECONDS)).toBe("This link expires in 1 hour.")
+      expect(expiryNote(VERIFICATION_LINK_TTL_SECONDS)).toBe("This link expires in 1 hour.")
+      expect(expiryNote(2 * 3600)).toBe("This link expires in 2 hours.")
+      expect(expiryNote(15 * 60)).toBe("This link expires in 15 minutes.")
+      expect(expiryNote(60)).toBe("This link expires in 1 minute.")
+    })
+
+    it("is what both senders put in the email", async () => {
+      const { sendPasswordResetEmail, sendVerificationEmail, expiryNote, RESET_LINK_TTL_SECONDS, VERIFICATION_LINK_TTL_SECONDS } =
+        await loadModule()
+
+      await sendPasswordResetEmail({ user, url })
+      await sendVerificationEmail({ user, url })
+
+      expect(sentParams(0).html).toContain(expiryNote(RESET_LINK_TTL_SECONDS))
+      expect(sentParams(0).text).toContain(expiryNote(RESET_LINK_TTL_SECONDS))
+      expect(sentParams(1).html).toContain(expiryNote(VERIFICATION_LINK_TTL_SECONDS))
+      expect(sentParams(1).text).toContain(expiryNote(VERIFICATION_LINK_TTL_SECONDS))
+    })
+  })
+
   describe("renderAuthEmail", () => {
     it("output contains the heading, the footnote and the SHOWUP brand line", async () => {
       const { renderAuthEmail } = await loadModule()
 
-      const { html, text } = renderAuthEmail({
+      const html = renderAuthEmail({
         heading: "Reset your password",
         firstName: "Jane",
         paragraphs: ["First paragraph.", "Second paragraph."],
@@ -168,8 +195,27 @@ describe("auth-emails", () => {
       expect(html).toContain("This link expires in 1 hour.")
       expect(html).toContain("Reset password &rarr;")
       expect(html).toContain(`href="${url}"`)
-      expect(text).toContain("Reset your password")
-      expect(text).toContain("This is an account-security message from ShowUp. Please don't reply to this email.")
+    })
+
+    it("attribute-escapes ctaUrl so a raw & or quote cannot break the href", async () => {
+      const { renderAuthEmail } = await loadModule()
+      const verifyUrl = 'http://localhost:3000/verify-email?token=abc&callbackURL=%2Fapp"x'
+
+      const html = renderAuthEmail({
+        heading: "Verify your email address",
+        firstName: "Jane",
+        paragraphs: ["Body."],
+        ctaLabel: "Verify email",
+        ctaUrl: verifyUrl,
+        expiryNote: "This link expires in 1 hour.",
+        footer: "Footer.",
+        footnote: "Footnote.",
+      })
+
+      const escaped = "http://localhost:3000/verify-email?token=abc&amp;callbackURL=%2Fapp&quot;x"
+      expect(html).toContain(`href="${escaped}"`)
+      expect(html).not.toContain(`href="${verifyUrl}"`)
+      expect(html.match(/href="/g)).toHaveLength(2)
     })
   })
 })
