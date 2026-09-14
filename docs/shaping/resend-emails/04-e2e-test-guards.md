@@ -40,3 +40,6 @@ This matches the existing pattern: `sendOnSignUp: !isPlaywrightE2E` (line 61).
 
 ## Effort
 5 min
+
+## Refresh note (2026-09-13)
+`isPlaywrightE2E` now lives at `src/lib/auth.ts:14` (multi-line const, not line 7) and is already used for `rateLimit.enabled` (line ~238) and `sendOnSignUp` (line ~257). The handlers themselves are at ~249 (`sendResetPassword`) and ~258 (`sendVerificationEmail`) and are still pure `console.log` stubs. This spec collapses into specs 05/06: add the guard as the first statement of each handler when wiring them. No standalone slice needed.

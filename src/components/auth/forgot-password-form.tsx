@@ -47,8 +47,8 @@ export function ForgotPasswordForm() {
       <div className="w-full space-y-5 text-center">
         {/* BOUNDARY: auth-redesign-v2 keeps the existing reset-link flow and only restyles the truthful dev delivery state. */}
         <p className="text-sm text-muted-foreground">
-          If an account exists with that email, a password reset link has been sent.
-          Check your terminal for the reset URL.
+          If an account exists with that email, we've sent a password reset link.
+          Check your inbox.
         </p>
         <Link href="/login" className={SECONDARY_LINK_CLASS_NAME}>
           Back to sign in

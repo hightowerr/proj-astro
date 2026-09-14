@@ -1024,3 +1024,87 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   - Committed as `2f78fe0` and pushed. `NEXT_PUBLIC_PLAYWRIGHT=true` added to Preview by the user; the first branch build predated it (NEXT_PUBLIC_* is inlined at build time) so `vercel redeploy` was run → `proj-astro-hsp2xzs9m`. Verified in Playwright: `slot-selected`, `slot-cleared` (availability-reload with previousSlot) and `submit-without-slot` all fire and POST to `/api/diagnostic`. Noted on #84.
   - Merged to `staging` as `c471a53` (temp worktree, no checkout of the main tree) and pushed; Vercel built `proj-astro-htwin2psq` (git-staging alias) with the flag inlined. Verified `slot-selected` / `slot-cleared` on the staging alias.
   - TC7 Bruno folder + docs committed as `02ff3fd` (env committed with placeholder contact values), merged to `staging` as `40d65b1`; Vercel built `proj-astro-pmx078bby` (git-staging alias, Ready 07:07 BST).
+
+---
+
+## [2026-09-13] shape | resend-emails refresh — password reset + verification still console stubs
+
+- **Picked up**: User asked whether ShowUp has a password reset mechanism and any service emails. Review found `sendResetPassword` (`src/lib/auth.ts:249`) and `sendVerificationEmail` (`:258`) are still `console.log` stubs from the 2026-02-06 template — the `/forgot-password` UI reports success and no email is ever sent; the form copy still says "Check your terminal". Five other email types (booking confirmation, dispute, Connect re-engagement, onboarding drip, Polar billing) do send via Resend. The fix was already shaped in `docs/shaping/resend-emails/` (9 specs, 2026-07-06) and never implemented or logged here.
+- **Result**: Refreshed all 9 specs + BUILD-ORDER in place. Astro → ShowUp copy (specs predate the 2026-07-13 rebrand); pattern reference moved from connect-reengagement to the Polar billing email in `auth.ts` (current house template, `em-*` classes); designer mockups dropped; line refs corrected (53–57 → ~249, 62–66 → ~258); `sendEmail` import noted as already present; verification expiry corrected 24 h → 1 h (better-auth default); spec 04 folded into 05/06; specs 01 and 08 downgraded to checks since `env.ts` already requires `RESEND_API_KEY`/`EMAIL_FROM_ADDRESS` and other emails send in prod; spec 06 gained a failure-semantics decision (verification = log-and-swallow, reset = throw) to stay consistent with spec 09's no-gate position; spec 08 gained a production smoke test. Status table added to BUILD-ORDER. Remaining effort ~30–45 min implement.
+- **Unresolved**: IMPLEMENT not started. VERIFY must run in a separate session. Blocks the ShowUp completion criterion "production deployment live with real merchant sign-up".
+
+---
+
+## [2026-09-13] capture | #100 auth email stubs, #101 sign-up confirmation gap
+
+- **Picked up**: User asked to capture the sign-up / registration-confirmation gap as a GitHub issue and record it in current-issues and roadmap.
+- **Result**: Two issues. **#100** (bug) — password reset + verification handlers are console stubs; added to `current-issues.md` High, points at `docs/shaping/resend-emails/`. **#101** (enhancement) — no email at signup; welcome drip keyed to shop `createdAt` and the 00:00 UTC cron (up to 24 h delay, nothing for users who never create a shop); added to `roadmap.md` Parked with the direction "reframe the verification email as the registration confirmation once #100 lands", and a follow-up note in spec 03.
+- **Unresolved**: #100 IMPLEMENT not started; #101 not shaped, depends on #100.
+
+---
+
+## [2026-09-13] shape | resend-emails design prototypes added (#100)
+
+- **Picked up**: User added `docs/shaping/resend-emails/design/Password Reset Email (standalone).html` and `Verification Email (standalone).html` (Claude Design exports) and asked for the shaping to be updated.
+- **Result**: Rendered both over local http in Playwright (`file://` is blocked; the exports are JS-unpacked). Copy matches specs 02/03 exactly, plus two elements the specs lacked — an h1 heading ("Reset your password" / "Verify your email address") and an account-security footnote ("This is an account-security message from ShowUp. Please don't reply to this email."). Specs 02/03 now name the prototypes as source of truth and include both elements in the HTML and plain-text copy; BUILD-ORDER status table and designer brief updated (02/03 → designed). Removed a stray `:Zone.Identifier` download artefact. Placeholders in the prototypes: `{{firstName}}`, `{{url}}`.
+- **Unresolved**: IMPLEMENT (specs 05, 06, 07) still not started. #100 unchanged.
+
+---
+
+## [2026-09-13 08:00] implement | resend-emails wave 1
+
+- **Picked up**: Phase 2 IMPLEMENT for resend-emails (#100). Two slices in parallel worktrees: `auth-emails` (specs 02–06) and `stale-copy` (spec 07).
+- **Result**: Both slices complete and merged into `feat/auth-emails` (not pushed).
+  - `auth-emails`: new `src/lib/auth-emails.ts` and `src/lib/__tests__/auth-emails.test.ts`; `auth.ts` handlers delegate (+3/−10). 9/9 tests pass. 3 deviations (spec-exact plain text built in senders; two named input interfaces; all builder inputs escaped). 1 CODEBASE friction, 2 SPEC friction logged.
+  - `stale-copy`: 2 files, 3 lines. `grep terminal` clean. 0 deviations.
+  - Merged branch: `pnpm typecheck` clean, `eslint src` 0 errors. Repo-wide `pnpm check` fails only on gitignored `tests/#7x–#84` recorder assets (pre-existing, absent from worktrees).
+  - Shape decision recorded before build: handlers moved to `auth-emails.ts` (shape B, pattern extract-for-testability). Not drift.
+- **Unresolved**: VERIFY must run in a new session — prompt at `docs/shaping/resend-emails/shape/wave-1/verify-prompt.md`. Specs 01 and 08 (Resend domain, prod env, smoke test) are human checks after deploy. DRIFT AUDIT and RETRO follow VERIFY.
+
+---
+
+## [2026-09-13 12:30] verify | resend-emails wave 1 — PASS WITH FLAGS
+
+- **Picked up**: Phase 3 VERIFY for resend-emails (#100) on `feat/auth-emails`, fresh session, read-only on `src/`. Prompt: `docs/shaping/resend-emails/shape/wave-1/verify-prompt.md`.
+- **Result**: Report at `docs/shaping/resend-emails/shape/wave-1/wave-1-verify.md`. Output 13/13 criteria PASS (auth-emails 9/9, stale-copy 4/4). Additional checks PASS: auth config unchanged, name escaped, guard expression identical to `auth.ts:14`, no `console.log` in `auth.ts`.
+  - Tests: `auth-emails.test.ts` 9/9; `email.test.ts` + `auth-origins.test.ts` 9/9; `tsc` clean; `eslint src` 0 errors.
+  - Copy: rendered both emails through a scratchpad vitest file with `sendEmail` mocked. HTML text, hrefs, subjects and plain text match specs 02/03 and the two design prototypes element for element. Plain text is byte-for-byte equal to the spec blocks.
+  - Prototype layout is table-based with `40px 44px` wrap padding; implementation uses the billing-email div layout (`44px 56px`) as the plan directed. Noted, not a divergence.
+  - Trajectory: 1 flag — `renderAuthEmail` returns a `text` body that no sender uses. Logged `docs/signals/friction/unused-renderer-text-output.md` (AGENT).
+  - Codebase friction: repo-wide `pnpm check` fails only on gitignored `tests/#*` recorder assets. Logged `docs/signals/friction/lint-scans-gitignored-recorder-assets.md` (CODEBASE).
+  - Spec 01: public DNS shows Resend DKIM, SPF and MX records on `showup.dev`. Spec 08: `vercel env ls production` lists `EMAIL_FROM_ADDRESS` and `RESEND_API_KEY`; the value read returned empty (sensitive variable) and a second read was denied by the permission classifier.
+- **Unresolved**: Human checks — Resend dashboard `showup.dev` = verified (spec 01); Production `EMAIL_FROM_ADDRESS` value and the production smoke test (spec 08). Phase 4 DRIFT AUDIT and Phase 5 RETRO not started. No entry added to `current-issues.md` (no output FAIL).
+  - Follow-up (same session): human checks filed as GitHub issues with junior-tester steps — #102 parent, #103 TC1 local smoke test, #104 TC2 Resend domain, #105 TC3 Vercel env, #106 TC4 production smoke test. Status comment left on #100.
+  - Branch pushed (`090f0e1`); Preview `proj-astro-git-feat-auth-emails-…vercel.app` Ready. #103 gained a Path A (Preview) route. User ran TC1 on Preview: **PASS** — both emails arrived from `noreply@showup.dev`, reset completed, sign-in OK (recording `tests/service emails/TC1 - 13-09-2026.html`, not gitignored). Findings: Preview already uses the branded sender (spec 08 assumption wrong, #105 corrected); no `ShowUp` display name shown; negative checks and dark mode not exercised.
+  - TC2 (#104): owner confirmed `showup.dev` verified in the Resend dashboard — spec 01 PASS, issue closed.
+  - TC3 (#105): owner confirmed Production and Preview `EMAIL_FROM_ADDRESS` = `noreply@showup.dev` — spec 08 PASS, issue closed. Spec 08's `ShowUp <…>` value is invalid (zod `.email()` in `env.ts`); spec corrected. Display-name follow-up parked in `current-issues.md` (Low).
+
+---
+
+## [2026-09-13 14:30] drift-audit + retro | resend-emails wave 1 COMPLETE
+
+- **Picked up**: Phase 4 DRIFT AUDIT and Phase 5 RETRO after the independent VERIFY (PASS WITH FLAGS) and the human checks TC1–TC3.
+- **Result**: Loop COMPLETE for code.
+  - Drift: 5 divergences. 4 evolution (D1 handler extraction decided at SHAPE; D3 named interfaces; D4 all builder inputs escaped; D5 spec 08 sender value corrected to the bare address `env.ts` accepts). 1 shortcut (D2 renderer `text` unused). Ratio 20%. `docs/signals/drift/resend-emails-wave-1.md`. Specs 05/06 and the slice plan annotated.
+  - Patterns: 1 — `planned-divergence-in-slice-plan`.
+  - Friction analysis (5): CODEBASE ×2 → refactoring issues in current-issues (eslint ignores for `tests/#*` recorder assets; typed mock-call helper). SPEC ×2 → shaping heuristics: name a readable markup reference when a prototype is a bundled export; do not put `text` on a shared renderer when specs carry per-email plain text. AGENT ×1 → tech debt (unused renderer `text`).
+  - Architecture context: §7 new "Auth Emails" flow; §9 Resend env row updated (bare address, auth emails). Queued updates cleared.
+  - Loop contract timeline and backlog updated; progress tracker marks the loop complete.
+- **Unresolved**: Production smoke test #106 — needs merge to `master` and a production deploy. Follow-ups: #101 (sign-up confirmation + drip anchor), sender display name (Low).
+
+---
+
+## [2026-09-14 06:30] pr-review fix | resend-emails — reset send is best-effort, not throw
+
+- **Picked up**: `/review-pr #107` finding 1 — the "throw on send failure so the user sees an error" design in `sendPasswordResetEmail` cannot work: better-auth 1.4.18 wraps `sendResetPassword` in `runInBackgroundOrAwait` (`node_modules/better-auth/dist/context/create-context.mjs:185–195`), which swallows the rejection; `/request-password-reset` returns `200 { status: true }` unconditionally (`dist/api/routes/password.mjs:72–80`). User asked to fix it.
+- **Result**: Chose "accept and document" over a custom endpoint (the latter reintroduces an enumeration side channel for a marginal UX gain).
+  - `src/lib/auth-emails.ts`: `throw` removed; doc comment explains why the send is best-effort. `console.error("[auth-email] password reset send failed", …)` kept.
+  - `src/lib/__tests__/auth-emails.test.ts`: reset failure test now asserts `resolves.toBeUndefined()` + the error log (mirrors the verification test). 9/9 pass; `tsc` clean; eslint clean on touched files.
+  - Docs corrected: spec 05 (summary, sample, tests, acceptance, new "Failure semantics" section), spec 06 (reset-keeps-throw line), shape R4 + decision 3, plan tests 4 / acceptance 5, verify report row 5 → INVALIDATED, architecture §7 (new invariant: neither handler throws), progress tracker.
+  - Drift D6 added (SHORTCUT; ratio now 2/6 = 33%). Friction `verify-checked-proxy-not-outcome.md` (SPEC + AGENT).
+- **Finding 2 (same session)**: `renderAuthEmail` now runs `ctaUrl` through `escapeHtml` for both the `href` and the visible link text (`src/lib/auth-emails.ts`); plain text unchanged. Test 10 asserts `&` → `&amp;`, `"` → `&quot;`, exactly two `href=` attributes, verbatim URL in text. 10/10 pass; `tsc` + eslint clean. Plan line 41, verify report trajectory note and drift D4 annotated.
+- **Finding 3 (same session)**: new `src/lib/background-tasks.ts` exports `runAfterResponse(promise)` — hands the promise to Next `after()` (keeps the Vercel function alive past the response), falls back to floating it when `after()` throws outside a request scope. Wired as `advanced.backgroundTasks.handler` in `auth.ts`, so every better-auth email send runs after the response and `/request-password-reset` returns at the same latency on both paths; sign-up no longer waits on Resend. 3 unit tests (`background-tasks.test.ts`). Architecture §7 step 5 + invariant added; spec 05 timing note.
+- **Finding 4 (same session)**: (a) `renderAuthEmail` returns `string` — dead `text` builder removed, current-issues tech debt + drift D2 + friction signal marked resolved. (b) `isPlaywrightE2E` moved to `src/lib/e2e.ts`, imported by `auth.ts` and `auth-emails.ts`. (c) `RESET_LINK_TTL_SECONDS` / `VERIFICATION_LINK_TTL_SECONDS` exported from `auth-emails.ts`, passed to better-auth (`resetPasswordTokenExpiresIn`, `emailVerification.expiresIn`) and rendered by `expiryNote()`; 2 tests pin the copy to the constants. `auth-emails.test.ts` 12/12; architecture §7 steps 7–8 rewritten.
+- **Improvement 7 (same session)**: `EMAIL_FROM_NAME` env var (default `ShowUp`) in `env.ts`; `email.ts` sends `ShowUp <addr>`. `email.test.ts` 5/5 updated. current-issues Low item resolved; architecture §9 row and spec 08 updated.
+- **Finding 5 (same session)**: chore commits (`.gitattributes`, CRLF→LF renormalize + symlink copies, screenshot modes) split into `chore/line-endings` → PR #108, rebuilt from `master` with `git add --renormalize .` and diffed against the original. `feat/auth-emails` rebased onto it (`-X renormalize`); rebased tip tree byte-identical to the old tip (kept locally as `backup/feat-auth-emails-pre-split`). Force-pushed with lease; PR #107 retargeted to `chore/line-endings` (612 → 43 files). Merge #108 first.
+- **Unresolved**: none from the PR #107 review. Reset token still persists before the send (better-auth behaviour, noted in spec 05). Reset token dangles on send failure (better-auth persists before calling the handler) — negligible, noted in spec 05.

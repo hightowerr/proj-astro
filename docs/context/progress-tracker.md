@@ -6,7 +6,9 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-Booking Confirmation Email — IMPLEMENT COMPLETE. 4 specs implemented (01-04), 21 tests passing. Awaiting VERIFY (spec 05 staging verification): TC4–TC7 PASS on staging (#80–#83, Bruno folders under `bruno/`); TC1–TC3 (#77–#79) open.
+Auth Emails (resend-emails, #100) — LOOP COMPLETE (2026-09-13). VERIFY 13/13 PASS WITH FLAGS; Preview smoke test PASS (#103); Resend domain and env confirmed (#104, #105 closed). Drift 4 evolution / 1 shortcut (20%). Retro logged. Remaining: merge `feat/auth-emails`, deploy, production smoke test (#106).
+
+Previous: Booking Confirmation Email — IMPLEMENT COMPLETE. 4 specs implemented (01-04), 21 tests passing. Awaiting VERIFY (spec 05 staging verification): TC4–TC7 PASS on staging (#80–#83, Bruno folders under `bruno/`); TC1–TC3 (#77–#79) open.
 
 ---
 
@@ -17,6 +19,14 @@ Deploy booking confirmation email to staging. Run spec 05 manual verification (7
 ---
 
 ## Completed
+
+- **Auth Emails (resend-emails, #100)** — 9 specs, 1 code wave, 2 slices. Password reset and email verification now send through Resend instead of logging to the console. Feature loop COMPLETE (2026-09-13): VERIFY 13/13 PASS WITH FLAGS (1 flag: unused renderer `text`), Preview smoke test PASS, drift 4 evolution / 1 shortcut (20%), 1 pattern extracted (planned-divergence-in-slice-plan), 5 friction signals. Production smoke test #106 pending deploy. Shaping: `docs/shaping/resend-emails/`.
+  - **Slice auth-emails** (specs 02–06): new `src/lib/auth-emails.ts` — `renderAuthEmail` (layout from the design prototypes, `em-*` classes and dark-mode styles from the Polar billing email), `sendPasswordResetEmail` and `sendVerificationEmail` (both log and continue — reset was originally spec'd to throw, but better-auth swallows the throw; corrected 2026-09-14 during PR #107 review, see spec 05 "Failure semantics"; verification is best-effort per spec 09). Both keep the console banner when `PLAYWRIGHT=true`. `auth.ts` handlers delegate. 10 unit tests (2026-09-14: `ctaUrl` now escaped in `href` + link text; test added). 2026-09-14: `advanced.backgroundTasks.handler` = `runAfterResponse` (`src/lib/background-tasks.ts`, Next `after()`, 3 tests) so email sends run after the response and `/request-password-reset` latency no longer reveals whether an account exists. Finding 4: renderer returns HTML only (tech debt closed), `isPlaywrightE2E` shared via `src/lib/e2e.ts`, link TTL constants drive both better-auth config and email copy (`expiryNote()`, +2 tests → 12 in `auth-emails.test.ts`).
+  - **Slice stale-copy** (spec 07): forgot-password subtitle and success copy no longer mention the terminal.
+  - **New files (2)**: `src/lib/auth-emails.ts`, `src/lib/__tests__/auth-emails.test.ts`
+  - **Modified files (3)**: `src/lib/auth.ts`, `src/app/(auth)/forgot-password/page.tsx`, `src/components/auth/forgot-password-form.tsx`
+  - **Deviations (3, auth-emails)**: senders build spec-exact plain text themselves and use only `html` from the renderer; two named input interfaces added; all builder inputs escaped, not just name and paragraphs.
+  - **Deferred to VERIFY / human**: spec 01 (Resend domain), spec 08 (Vercel prod `EMAIL_FROM_ADDRESS`, production smoke test).
 
 - **Deferred Connect Onboarding** — 8 specs, 3 waves. Defer Connect card until trigger fires (first no-show OR trial day >= 7). Prefill 5 Stripe KYC fields. Data-driven copy with endowment→loss→near-miss structure. Appointments banner aligned with trigger. Prompt event logging (shown + clicked). Day 3 drip replaced with value check-in. Shaping: `shaping/deferred-connect/`. IMPLEMENT COMPLETE (2026-08-15). Awaiting VERIFY.
   - **Wave 1** (foundations): Spec 01 (prefill), spec 02 (trigger data queries), spec 06 (prompt events schema + migration 0047).
