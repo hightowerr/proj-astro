@@ -38,7 +38,7 @@ export async function sendEmail({
 
   try {
     const { data, error } = await resend.emails.send({
-      from: env.EMAIL_FROM_ADDRESS,
+      from: `${env.EMAIL_FROM_NAME} <${env.EMAIL_FROM_ADDRESS}>`,
       to,
       subject,
       html,

@@ -327,7 +327,7 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 | `POLAR_ACCESS_TOKEN` | Polar API access (required) | Runtime |
 | `POLAR_WEBHOOK_SECRET` | Polar webhook signature validation (optional, required in prod) | Runtime |
 | `TWILIO_ACCOUNT_SID` / `AUTH_TOKEN` / `PHONE_NUMBER` | SMS sending | Runtime |
-| `RESEND_API_KEY` / `EMAIL_FROM_ADDRESS` | Email sending — booking, reminders, disputes, re-engagement, drips, billing, **auth (reset + verification)**. `EMAIL_FROM_ADDRESS` must be a bare address (zod `.email()`); Production and Preview use `noreply@showup.dev` | Runtime |
+| `RESEND_API_KEY` / `EMAIL_FROM_ADDRESS` / `EMAIL_FROM_NAME` (optional, default `ShowUp`) | Email sending — booking, reminders, disputes, re-engagement, drips, billing, **auth (reset + verification)**. `EMAIL_FROM_ADDRESS` must be a bare address (zod `.email()`); Production and Preview use `noreply@showup.dev` | Runtime |
 | `UPSTASH_REDIS_REST_URL` / `TOKEN` | Redis cache + locks | Runtime |
 | `GOOGLE_CLIENT_ID` / `SECRET` / `REDIRECT_URI` | Calendar OAuth | Runtime |
 | `CALENDAR_ENCRYPTION_KEY` | Token encryption (base64 32-byte) | Runtime |

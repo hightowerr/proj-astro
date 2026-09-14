@@ -11,7 +11,7 @@ Infrastructure / Config
 - `05` + `06` — deployed code that calls `sendEmail()` from the auth handlers
 
 ## Changes
-1. Vercel → Settings → Environment Variables: check `EMAIL_FROM_ADDRESS` for **Production**. Must be a bare address: `noreply@showup.dev`.
+1. Vercel → Settings → Environment Variables: check `EMAIL_FROM_ADDRESS` for **Production**. Must be a bare address: `noreply@showup.dev`. The display name comes from `EMAIL_FROM_NAME` (added 2026-09-14, defaults to `ShowUp`, so inboxes show `ShowUp <noreply@showup.dev>` without any Vercel change).
 2. Preview uses the same value. Development keeps `onboarding@resend.dev` in the local `.env`.
 3. Redeploy only if the value changed.
 

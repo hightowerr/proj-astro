@@ -51,6 +51,9 @@ const serverEnvSchema = z.object({
     .string()
     .trim()
     .email("EMAIL_FROM_ADDRESS must be a valid email"),
+  // Display name shown in inboxes: `ShowUp <noreply@showup.dev>`. Kept apart
+  // from the address because the address is validated as a bare email.
+  EMAIL_FROM_NAME: z.string().trim().min(1).default("ShowUp"),
 
   // App
   NODE_ENV: z
