@@ -347,7 +347,7 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 6. **Phone numbers parsed via `libphonenumber-js`** — raw string phones are never stored. `src/lib/phone.ts`
 7. **Manage tokens are hashed (SHA256)** — raw token shown only once at booking confirmation. `src/lib/manage-tokens.ts`
 8. **Appointment uniqueness: `(shopId, startsAt)` where status IN (pending, booked)** — prevents double-booking. `src/lib/schema.ts`
-9. **Message dedup by body hash** — prevents duplicate SMS/email sends. `src/lib/messages.ts`, `messageDedup` table
+9. **Message dedup key claimed before send, released on failure** — `messageDedup` prevents duplicate *successful* SMS/email sends. The key is inserted before the provider call (`onConflictDoNothing`; a conflict means "already claimed, return"). Every failure branch (`!result.success`, `catch`, reminder throw) calls `releaseDedupKey()` so the next attempt can retry; the `failed` `messageLog` row stays for audit (#92). A `consent_missing` SMS is not a send attempt and keeps its key. Known trade-off: a provider timeout after a real delivery can retry into a duplicate — accepted over permanently un-notifiable bookings. `src/lib/messages.ts`
 10. **Stripe webhook events deduped via `processedStripeEvents`** — prevents reprocessing. `src/app/api/stripe/webhook/route.ts`
 11. **No `src/middleware.ts`** — route protection uses `src/proxy.ts` pattern. `CLAUDE.md`
 12. **No `dynamic` with `ssr: false` in page/layout files.** `CLAUDE.md`

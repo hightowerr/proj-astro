@@ -138,6 +138,15 @@ export const getOrCreateTemplate = async (
   return retryTemplate;
 };
 
+/**
+ * Release a dedup key after a failed send so the next attempt can retry.
+ * The key guards against duplicate *successful* sends, not against ever
+ * retrying a failure (#92). The `failed` message_log row is kept for audit.
+ */
+export const releaseDedupKey = async (dedupKey: string) => {
+  await db.delete(messageDedup).where(eq(messageDedup.dedupKey, dedupKey));
+};
+
 export const shouldSendMessage = async (
   _customerId: string,
   _purpose: MessagePurpose,
@@ -417,6 +426,7 @@ export const sendBookingConfirmationSMS = async (appointmentId: string) => {
       errorCode,
       errorMessage: (error as Error).message ?? "SMS send failed",
     });
+    await releaseDedupKey(dedupKey);
   }
 };
 
@@ -537,6 +547,7 @@ export const sendBookingConfirmationEmail = async (
         retryCount: 1,
         errorMessage: emailResult.error ?? "Email send failed",
       });
+      await releaseDedupKey(dedupKey);
       return;
     }
 
@@ -576,6 +587,7 @@ export const sendBookingConfirmationEmail = async (
       retryCount: 1,
       errorMessage: message,
     });
+    await releaseDedupKey(dedupKey);
   }
 };
 
@@ -730,6 +742,7 @@ export const sendAppointmentReminderEmail = async (params: {
       retryCount: 1,
       errorMessage: emailResult.error ?? "Email send failed",
     });
+    await releaseDedupKey(dedupKey);
     throw new Error(emailResult.error ?? "Email send failed");
   }
 

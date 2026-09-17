@@ -1126,3 +1126,13 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Fix**: `emailEnvSchema` / `twilioEnvSchema` / `stripeConnectEnvSchema` via `serverEnvSchema.pick(...)`; `parseEnvSlice(feature, schema)` logs and throws `[<feature>] Invalid environment variables`; `getEmailEnv` / `getTwilioEnv` / `getStripeConnectEnv` exported. Callers switched: `email.ts`, `twilio.ts`, `stripe/connect-webhook/route.ts`, `twilio/inbound/route.ts`. No hot-path caller of `getServerEnv()` remains.
 - **Verified**: `env.test.ts` 5 tests incl. the #97 shape; same repro through the unmocked SMS path now reaches Twilio `fetch`. Full suite 673/674 (known `appointments/route.test.ts` failure). `tsc` + eslint clean.
 - **Out of scope (noted)**: issue item 4 (run `checkEnv()` at boot on Vercel) and the `/api/diagnostics` follow-up. `docs/context/env-setup.md` still does not exist.
+
+---
+
+## [2026-09-17] pipeline fix | #92 dedup key not released on failed send
+
+- **Picked up**: #92 — `sendBookingConfirmationSMS`, `sendBookingConfirmationEmail` and `sendAppointmentReminderEmail` insert the `message_dedup` row before calling the provider and never delete it on failure; the first failed attempt is final.
+- **Diagnosis**: 7 candidates → primary: claim-before-send with no release in the failure branches; contributing: idempotency tests only covered success→retry, and `email-reminder-integration.test.ts` asserted the dedup row *survives* a provider failure (encoded the bug). Validated with a `[DIAG-92]` log + real-Postgres repro: after a failed send `dedupRowStillPresent: true`, retry made 0 provider calls, `message_log` = `['failed']`.
+- **Fix (Option A)**: `releaseDedupKey(dedupKey)` deletes the row; called in the SMS `catch`, email `!success` and `catch`, and reminder-email failure (before its throw). Claim ordering unchanged. `consent_missing` deliberately keeps its key — not a send attempt; releasing it would only add a `failed` row per retry.
+- **Verified**: `messages.test.ts` +3 (SMS fail→retry→blocked; email `!success` fail→retry→blocked; email throw releases), `email-reminder-integration.test.ts` assertion flipped + fail→retry→409. 30/30; full suite 677/678 (known `appointments/route.test.ts`). `tsc` clean; eslint 0 errors (pre-existing import/order warning at `messages.ts:12` untouched).
+- **Not done (out of scope)**: Option B in-flight Redis lock; an ops re-send endpoint. Trade-off noted in architecture invariant 9: a provider timeout after real delivery can now retry into a duplicate.

@@ -6,6 +6,8 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
+Pipeline fix #92 (2026-09-17) — dedup key claimed before send was never released on failure, so one provider error permanently blocked confirmations/reminders for that appointment. Added `releaseDedupKey()` in `src/lib/messages.ts`, called from the four failure branches (SMS catch, email `!success`, email catch, reminder-email failure). 4 tests (fail → retry sends → third blocked) for SMS, email, reminder. Entry: `wiki/pipeline/daily/2026-09-17.md`.
+
 Pipeline fix #99 (2026-09-17) — env validation blast radius. `getServerEnv()` was called on 4 hot paths and validated the whole schema, so two missing Resend keys took down SMS, the Connect webhook and the inbound STOP/YES handler (#97). Added per-feature slices `getEmailEnv` / `getTwilioEnv` / `getStripeConnectEnv` in `src/lib/env.ts`; callers switched; 5 slice tests. Entry: `wiki/pipeline/daily/2026-09-17.md`.
 
 Auth Emails (resend-emails, #100) — LOOP COMPLETE (2026-09-13). VERIFY 13/13 PASS WITH FLAGS; Preview smoke test PASS (#103); Resend domain and env confirmed (#104, #105 closed). Drift 4 evolution / 1 shortcut (20%). Retro logged. Remaining: merge `feat/auth-emails`, deploy, production smoke test (#106).
