@@ -1108,3 +1108,11 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Improvement 7 (same session)**: `EMAIL_FROM_NAME` env var (default `ShowUp`) in `env.ts`; `email.ts` sends `ShowUp <addr>`. `email.test.ts` 5/5 updated. current-issues Low item resolved; architecture §9 row and spec 08 updated.
 - **Finding 5 (same session)**: chore commits (`.gitattributes`, CRLF→LF renormalize + symlink copies, screenshot modes) split into `chore/line-endings` → PR #108, rebuilt from `master` with `git add --renormalize .` and diffed against the original. `feat/auth-emails` rebased onto it (`-X renormalize`); rebased tip tree byte-identical to the old tip (kept locally as `backup/feat-auth-emails-pre-split`). Force-pushed with lease; PR #107 retargeted to `chore/line-endings` (612 → 43 files). Merge #108 first.
 - **Unresolved**: none from the PR #107 review. Reset token still persists before the send (better-auth behaviour, noted in spec 05). Reset token dangles on send failure (better-auth persists before calling the handler) — negligible, noted in spec 05.
+
+---
+
+## [2026-09-17] close-out | resend-emails — production smoke test PASS
+
+- **Picked up**: Post-merge close-out. #107/#108 merged to master (`4ed6dc8`), production deployed, owner ran TC4.
+- **Result**: Production password reset email delivered and the reset completed (#106 PASS). Closed #106 and the verification parent #102; #100 and #103 were closed on 2026-09-17 after the merge. Loop contract and spec 08 marked done.
+- **Unresolved**: none. Follow-up feature #101 (sign-up confirmation + welcome-drip anchor) is the next loop. The TC1 Preview recording under `tests/service emails/` was lost to a `git clean` during the master sync (2026-09-14); #103 stands on its documented PASS.

@@ -8,7 +8,7 @@ Audit drift with zero unresolved divergences. Log the retrospective.
 - Feature: resend-emails (auth emails — password reset + verification). Issue #100.
 - Surface: backend
 - Wave: 1 of 1
-- Phase: COMPLETE — merged to master 2026-09-14 (#107 via #108, `4ed6dc8`). Drift audit 2/6 shortcuts (33%); retro applied; PR review fixes 1–7 applied. Production smoke test (#106) pending deploy.
+- Phase: COMPLETE — merged to master 2026-09-14 (#107 via #108, `4ed6dc8`). Drift audit 2/6 shortcuts (33%); retro applied; PR review fixes 1–7 applied. Production smoke test (#106) PASS 2026-09-17. Loop closed.
 - Specs in scope: docs/shaping/resend-emails/ (02, 03, 04, 05, 06, 07 as code; 01, 08 as VERIFY checks; 09 done)
 - Build order: docs/shaping/resend-emails/BUILD-ORDER.md
 - Shape: docs/shaping/resend-emails/shape/resend-emails-shape.md
@@ -24,7 +24,7 @@ Audit drift with zero unresolved divergences. Log the retrospective.
 
 ## Backlog
 - Waves remaining: 0
-- Deferred: production smoke test (spec 08, #106) — after merge to master and deploy
+- Deferred: none — spec 08 production smoke test PASS 2026-09-17 (#106 closed)
 - Follow-ups filed: #101 (sign-up confirmation + drip anchor). Sender display name done (`EMAIL_FROM_NAME`, #107 review).
 - Blocked specs: none
 

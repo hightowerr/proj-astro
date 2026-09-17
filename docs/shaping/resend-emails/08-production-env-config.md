@@ -1,7 +1,7 @@
 # Spec: Production Environment Config
 
 ## Summary
-Confirm `EMAIL_FROM_ADDRESS` is `noreply@showup.dev` in Vercel production. (Corrected 2026-09-13: the original `ShowUp <noreply@showup.dev>` fails the zod `.email()` check in `src/lib/env.ts`; Preview already uses the same branded address, not the sandbox sender.)
+**Done 2026-09-17:** production smoke test PASS (#106) — reset email delivered and completed. Confirm `EMAIL_FROM_ADDRESS` is `noreply@showup.dev` in Vercel production. (Corrected 2026-09-13: the original `ShowUp <noreply@showup.dev>` fails the zod `.email()` check in `src/lib/env.ts`; Preview already uses the same branded address, not the sandbox sender.)
 
 ## Type
 Infrastructure / Config
