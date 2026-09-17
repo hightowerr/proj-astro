@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { processConfirmationReply } from "@/lib/confirmation";
 import { db } from "@/lib/db";
-import { getServerEnv } from "@/lib/env";
+import { getTwilioEnv } from "@/lib/env";
 import {
   customerContactPrefs,
   messageOptOuts,
@@ -79,7 +79,7 @@ export async function POST(req: Request) {
 
   // Validate Twilio signature (skip in test mode or Playwright)
   if (process.env.NODE_ENV !== "test" && process.env.PLAYWRIGHT !== "true") {
-    const env = getServerEnv();
+    const env = getTwilioEnv();
     const signature = req.headers.get("X-Twilio-Signature") ?? "";
     const url = req.url;
 

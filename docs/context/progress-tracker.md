@@ -6,6 +6,8 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
+Pipeline fix #99 (2026-09-17) — env validation blast radius. `getServerEnv()` was called on 4 hot paths and validated the whole schema, so two missing Resend keys took down SMS, the Connect webhook and the inbound STOP/YES handler (#97). Added per-feature slices `getEmailEnv` / `getTwilioEnv` / `getStripeConnectEnv` in `src/lib/env.ts`; callers switched; 5 slice tests. Entry: `wiki/pipeline/daily/2026-09-17.md`.
+
 Auth Emails (resend-emails, #100) — LOOP COMPLETE (2026-09-13). VERIFY 13/13 PASS WITH FLAGS; Preview smoke test PASS (#103); Resend domain and env confirmed (#104, #105 closed). Drift 4 evolution / 1 shortcut (20%). Retro logged. Remaining: merge `feat/auth-emails`, deploy, production smoke test (#106).
 
 Previous: Booking Confirmation Email — IMPLEMENT COMPLETE. 4 specs implemented (01-04), 21 tests passing. Awaiting VERIFY (spec 05 staging verification): TC4–TC7 PASS on staging (#80–#83, Bruno folders under `bruno/`); TC1–TC3 (#77–#79) open.

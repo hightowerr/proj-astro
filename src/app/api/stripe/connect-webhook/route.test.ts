@@ -83,7 +83,7 @@ vi.mock("@/lib/stripe-utils", () => ({
 
 // -- @/lib/env ------------------------------------------------------------
 vi.mock("@/lib/env", () => ({
-  getServerEnv: () => ({
+  getStripeConnectEnv: () => ({
     STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_test_connect",
   }),
 }));

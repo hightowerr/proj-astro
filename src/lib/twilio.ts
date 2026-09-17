@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { getServerEnv } from "@/lib/env";
+import { getTwilioEnv } from "@/lib/env";
 
 const DEFAULT_TWILIO_TEST_FROM_NUMBER = "+15005550006";
 
@@ -29,7 +29,7 @@ export const sendTwilioSms = async (input: {
     return { sid: `mock_${randomUUID()}` };
   }
 
-  const env = getServerEnv();
+  const env = getTwilioEnv();
   if (
     !env.TWILIO_ACCOUNT_SID ||
     !env.TWILIO_AUTH_TOKEN

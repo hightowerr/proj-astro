@@ -335,7 +335,7 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 | `OPENROUTER_API_KEY` | AI chat (optional) | Runtime |
 | `BLOB_READ_WRITE_TOKEN` | File storage (optional) | Runtime |
 
-**Validation:** All env vars validated at startup via Zod schema in `src/lib/env.ts`. Server vars are strict; client vars prefixed `NEXT_PUBLIC_`.
+**Validation:** All env vars validated via Zod schema in `src/lib/env.ts`. Server vars are strict; client vars prefixed `NEXT_PUBLIC_`. **Invariant (#99):** hot paths never call `getServerEnv()` — they use a per-feature slice (`getEmailEnv`, `getTwilioEnv`, `getStripeConnectEnv`, `getGoogleCalendarOAuthEnv`, `getCalendarEncryptionKey`) so a missing key degrades only the feature that reads it. Slice failures log `[<feature>] Invalid environment variables:` with the field errors. `getServerEnv()` remains for whole-schema checks only.
 
 ## 10. Invariants
 

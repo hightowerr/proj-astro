@@ -1116,3 +1116,13 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Picked up**: Post-merge close-out. #107/#108 merged to master (`4ed6dc8`), production deployed, owner ran TC4.
 - **Result**: Production password reset email delivered and the reset completed (#106 PASS). Closed #106 and the verification parent #102; #100 and #103 were closed on 2026-09-17 after the merge. Loop contract and spec 08 marked done.
 - **Unresolved**: none. Follow-up feature #101 (sign-up confirmation + welcome-drip anchor) is the next loop. The TC1 Preview recording under `tests/service emails/` was lost to a `git clean` during the master sync (2026-09-14); #103 stands on its documented PASS.
+
+---
+
+## [2026-09-17] pipeline fix | #99 env validation blast radius
+
+- **Picked up**: #99 — `getServerEnv()` validated the whole server schema on 4 hot paths; a missing Resend key threw for SMS, the Connect webhook and the inbound Twilio handler (production outage #97).
+- **Diagnosis**: 7 candidates → primary: monolithic schema with no per-feature isolation; contributing: every test mocks `getServerEnv` to return exactly the caller's keys, so the coupling was invisible. Validated with a temporary `[DIAG-99]` log: `sendTwilioSms` (`twilio.ts:32`) failed with `missing: ['RESEND_API_KEY', 'EMAIL_FROM_ADDRESS']`.
+- **Fix**: `emailEnvSchema` / `twilioEnvSchema` / `stripeConnectEnvSchema` via `serverEnvSchema.pick(...)`; `parseEnvSlice(feature, schema)` logs and throws `[<feature>] Invalid environment variables`; `getEmailEnv` / `getTwilioEnv` / `getStripeConnectEnv` exported. Callers switched: `email.ts`, `twilio.ts`, `stripe/connect-webhook/route.ts`, `twilio/inbound/route.ts`. No hot-path caller of `getServerEnv()` remains.
+- **Verified**: `env.test.ts` 5 tests incl. the #97 shape; same repro through the unmocked SMS path now reaches Twilio `fetch`. Full suite 673/674 (known `appointments/route.test.ts` failure). `tsc` + eslint clean.
+- **Out of scope (noted)**: issue item 4 (run `checkEnv()` at boot on Vercel) and the `/api/diagnostics` follow-up. `docs/context/env-setup.md` still does not exist.
