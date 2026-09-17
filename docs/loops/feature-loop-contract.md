@@ -8,24 +8,24 @@ Audit drift with zero unresolved divergences. Log the retrospective.
 - Feature: resend-emails (auth emails — password reset + verification). Issue #100.
 - Surface: backend
 - Wave: 1 of 1
-- Phase: VERIFY COMPLETE (PASS WITH FLAGS, report in shape/wave-1/wave-1-verify.md) — awaiting DRIFT AUDIT
+- Phase: COMPLETE — merged to master 2026-09-14 (#107 via #108, `4ed6dc8`). Drift audit 2/6 shortcuts (33%); retro applied; PR review fixes 1–7 applied. Production smoke test (#106) pending deploy.
 - Specs in scope: docs/shaping/resend-emails/ (02, 03, 04, 05, 06, 07 as code; 01, 08 as VERIFY checks; 09 done)
 - Build order: docs/shaping/resend-emails/BUILD-ORDER.md
 - Shape: docs/shaping/resend-emails/shape/resend-emails-shape.md
 - Slices: docs/shaping/resend-emails/shape/resend-emails-slices.md
 - Plans: docs/shaping/resend-emails/shape/wave-1/
 - Design prototypes: docs/shaping/resend-emails/design/
-- Branch: feat/auth-emails
+- Branch: merged (feat/auth-emails deleted)
 
 ## Wave plan
 | Wave | Slices | Status |
 |------|--------|--------|
-| 1 | auth-emails (specs 02–06), stale-copy (spec 07) | Verified PASS WITH FLAGS (13/13), awaiting DRIFT AUDIT |
+| 1 | auth-emails (specs 02–06), stale-copy (spec 07) | COMPLETE — merged `4ed6dc8` |
 
 ## Backlog
 - Waves remaining: 0
 - Deferred: production smoke test (spec 08, #106) — after merge to master and deploy
-- Follow-ups filed: #101 (sign-up confirmation + drip anchor), sender display name (current-issues Low)
+- Follow-ups filed: #101 (sign-up confirmation + drip anchor). Sender display name done (`EMAIL_FROM_NAME`, #107 review).
 - Blocked specs: none
 
 ## Timeline
