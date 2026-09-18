@@ -6,7 +6,7 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-Pipeline fix #59 (2026-09-18) — Appointments page 500 on any pipeline-migrated database. Root cause: `drizzle/0045_sooner_alerts.sql` and `0046_slot_offers_source_check.sql` (2026-08-10) were never added to `_journal.json`, so `drizzle-kit migrate` never created `sooner_alerts` / `slot_offers.source`; the page's `soonerSwapCount` query then fails for every shop. Re-sequenced as idempotent `0049`/`0050` with journal entries. Verified on a throwaway journal-only DB. Entry: `wiki/pipeline/daily/2026-09-18.md`. **Deploy note:** the next staging/production build applies them.
+Pipeline fix #59 (2026-09-18) — Appointments page 500 on any pipeline-migrated database. Root cause: `drizzle/0045_sooner_alerts.sql` and `0046_slot_offers_source_check.sql` (2026-08-10) were never added to `_journal.json`, so `drizzle-kit migrate` never created `sooner_alerts` / `slot_offers.source`; the page's `soonerSwapCount` query then fails for every shop. Re-sequenced as idempotent `0049`/`0050` with journal entries. Verified on a throwaway journal-only DB. Entry: `wiki/pipeline/daily/2026-09-18.md`. Deployed and confirmed on staging and production 2026-09-18.
 
 Pipeline fix #92 (2026-09-17) — dedup key claimed before send was never released on failure, so one provider error permanently blocked confirmations/reminders for that appointment. Added `releaseDedupKey()` in `src/lib/messages.ts`, called from the four failure branches (SMS catch, email `!success`, email catch, reminder-email failure). 4 tests (fail → retry sends → third blocked) for SMS, email, reminder. Entry: `wiki/pipeline/daily/2026-09-17.md`.
 
