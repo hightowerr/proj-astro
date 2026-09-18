@@ -1,5 +1,5 @@
 import { Resend } from "resend";
-import { getServerEnv } from "@/lib/env";
+import { getEmailEnv } from "@/lib/env";
 
 export interface SendEmailParams {
   to: string | string[];
@@ -33,12 +33,12 @@ export async function sendEmail({
   html,
   text,
 }: SendEmailParams): Promise<SendEmailResult> {
-  const env = getServerEnv();
+  const env = getEmailEnv();
   const resend = new Resend(env.RESEND_API_KEY);
 
   try {
     const { data, error } = await resend.emails.send({
-      from: env.EMAIL_FROM_ADDRESS,
+      from: `${env.EMAIL_FROM_NAME} <${env.EMAIL_FROM_ADDRESS}>`,
       to,
       subject,
       html,

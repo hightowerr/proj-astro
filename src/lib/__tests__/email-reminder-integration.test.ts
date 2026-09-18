@@ -242,6 +242,30 @@ describeIf("email reminder integration", () => {
     expect(logs[0]?.status).toBe("failed");
     expect(logs[0]?.toPhone).toBe(customer.email);
     expect(logs[0]?.errorMessage).toBe("provider unavailable");
-    expect(dedup).toHaveLength(1);
+    // #92: a failed send must not hold the dedup key.
+    expect(dedup).toHaveLength(0);
+  });
+
+  it("retries after a provider failure, then blocks the third attempt (#92)", async () => {
+    const { appointment } = await makeFixture();
+    sendEmailMock.mockResolvedValueOnce({ success: false, error: "provider unavailable" });
+    const request = () =>
+      POST(new Request("http://localhost", { method: "POST" }), {
+        params: Promise.resolve({ id: appointment.id }),
+      });
+
+    expect((await request()).status).toBe(500);
+    expect((await request()).status).toBe(200);
+    const third = await request();
+
+    const logs = await db.query.messageLog.findMany({
+      where: (table, { eq }) => eq(table.appointmentId, appointment.id),
+      orderBy: (table, { asc }) => asc(table.createdAt),
+    });
+    expect(logs.map((l) => l.status)).toEqual(["failed", "sent"]);
+    expect(sendEmailMock).toHaveBeenCalledTimes(2);
+    expect(third.status).toBe(409);
+    const body = (await third.json()) as { error?: string };
+    expect(body.error).toBe("Email reminder already sent for this appointment");
   });
 });

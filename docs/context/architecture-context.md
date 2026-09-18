@@ -284,6 +284,17 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 5. Refund on original deposit, new charge for earlier slot
 6. Vacated slot enters general recovery (with customer exclusion guard)
 
+### Auth Emails (Password Reset + Verification)
+
+1. `better-auth` calls `sendResetPassword` (on `/request-password-reset`) or `sendVerificationEmail` (on sign-up, `sendOnSignUp: true`).
+2. `src/lib/auth.ts` delegates to `sendPasswordResetEmail()` / `sendVerificationEmail()` in `src/lib/auth-emails.ts`.
+3. `renderAuthEmail()` builds the HTML from the design prototypes (`docs/shaping/resend-emails/design/`); `sendEmail()` (Resend) sends from `EMAIL_FROM_ADDRESS`.
+4. Both sends are best-effort: a failed send logs `[auth-email] … send failed` and returns. **Invariant:** neither handler throws — better-auth wraps them in `runInBackgroundOrAwait`, which swallows rejections and returns 200 regardless, so a throw can never reach the user and only duplicates the log line. Surfacing a reset-send failure to the user would need a custom endpoint and would reintroduce an enumeration side channel; not done (spec 05 "Failure semantics"). Verification is **not gated** (`docs/shaping/resend-emails/09-no-verification-gate.md`); unverified users reach the dashboard.
+5. Sends run **after the response**: `advanced.backgroundTasks.handler` in `auth.ts` is `runAfterResponse` (`src/lib/background-tasks.ts`), which hands the promise to Next's `after()` so the Vercel function stays alive until Resend answers. **Invariant:** `/request-password-reset` must return at the same latency whether or not the account exists — without this handler better-auth awaits the send only on the existing-account path (timing side channel, PR #107 review). Applies to every better-auth email send (reset, verification, change-email, delete-account). Outside a request scope `after()` throws and the promise floats.
+6. `PLAYWRIGHT=true` (non-production) prints the URL banner to the console instead of sending; E2E tests rely on this.
+7. Link TTLs are explicit: `RESET_LINK_TTL_SECONDS` and `VERIFICATION_LINK_TTL_SECONDS` (both 3600) in `auth-emails.ts` feed better-auth's `resetPasswordTokenExpiresIn` / `emailVerification.expiresIn` **and** the emails' "This link expires in …" copy via `expiryNote()`. **Invariant:** change the TTL there, never inline in `auth.ts`, or the copy lies. `revokeSessionsOnPasswordReset: true`; rate limits `/request-password-reset` and `/reset-password` at 5/60 s.
+8. The Playwright guard is `isPlaywrightE2E` from `src/lib/e2e.ts` — the single source for `auth.ts` and `auth-emails.ts`. (`twilio.ts` / `stripe.ts` keep their own broader guards that also fire under `NODE_ENV=test`.)
+
 ## 8. Authorization Model
 
 | Operation | Who | Enforcement | Location |
@@ -316,7 +327,7 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 | `POLAR_ACCESS_TOKEN` | Polar API access (required) | Runtime |
 | `POLAR_WEBHOOK_SECRET` | Polar webhook signature validation (optional, required in prod) | Runtime |
 | `TWILIO_ACCOUNT_SID` / `AUTH_TOKEN` / `PHONE_NUMBER` | SMS sending | Runtime |
-| `RESEND_API_KEY` / `EMAIL_FROM_ADDRESS` | Email sending | Runtime |
+| `RESEND_API_KEY` / `EMAIL_FROM_ADDRESS` / `EMAIL_FROM_NAME` (optional, default `ShowUp`) | Email sending — booking, reminders, disputes, re-engagement, drips, billing, **auth (reset + verification)**. `EMAIL_FROM_ADDRESS` must be a bare address (zod `.email()`); Production and Preview use `noreply@showup.dev` | Runtime |
 | `UPSTASH_REDIS_REST_URL` / `TOKEN` | Redis cache + locks | Runtime |
 | `GOOGLE_CLIENT_ID` / `SECRET` / `REDIRECT_URI` | Calendar OAuth | Runtime |
 | `CALENDAR_ENCRYPTION_KEY` | Token encryption (base64 32-byte) | Runtime |
@@ -324,7 +335,7 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 | `OPENROUTER_API_KEY` | AI chat (optional) | Runtime |
 | `BLOB_READ_WRITE_TOKEN` | File storage (optional) | Runtime |
 
-**Validation:** All env vars validated at startup via Zod schema in `src/lib/env.ts`. Server vars are strict; client vars prefixed `NEXT_PUBLIC_`.
+**Validation:** All env vars validated via Zod schema in `src/lib/env.ts`. Server vars are strict; client vars prefixed `NEXT_PUBLIC_`. **Invariant (#99):** hot paths never call `getServerEnv()` — they use a per-feature slice (`getEmailEnv`, `getTwilioEnv`, `getStripeConnectEnv`, `getGoogleCalendarOAuthEnv`, `getCalendarEncryptionKey`) so a missing key degrades only the feature that reads it. Slice failures log `[<feature>] Invalid environment variables:` with the field errors. `getServerEnv()` remains for whole-schema checks only.
 
 ## 10. Invariants
 
@@ -336,7 +347,7 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 6. **Phone numbers parsed via `libphonenumber-js`** — raw string phones are never stored. `src/lib/phone.ts`
 7. **Manage tokens are hashed (SHA256)** — raw token shown only once at booking confirmation. `src/lib/manage-tokens.ts`
 8. **Appointment uniqueness: `(shopId, startsAt)` where status IN (pending, booked)** — prevents double-booking. `src/lib/schema.ts`
-9. **Message dedup by body hash** — prevents duplicate SMS/email sends. `src/lib/messages.ts`, `messageDedup` table
+9. **Message dedup key claimed before send, released on failure** — `messageDedup` prevents duplicate *successful* SMS/email sends. The key is inserted before the provider call (`onConflictDoNothing`; a conflict means "already claimed, return"). Every failure branch (`!result.success`, `catch`, reminder throw) calls `releaseDedupKey()` so the next attempt can retry; the `failed` `messageLog` row stays for audit (#92). A `consent_missing` SMS is not a send attempt and keeps its key. Known trade-off: a provider timeout after a real delivery can retry into a duplicate — accepted over permanently un-notifiable bookings. `src/lib/messages.ts`
 10. **Stripe webhook events deduped via `processedStripeEvents`** — prevents reprocessing. `src/app/api/stripe/webhook/route.ts`
 11. **No `src/middleware.ts`** — route protection uses `src/proxy.ts` pattern. `CLAUDE.md`
 12. **No `dynamic` with `ssr: false` in page/layout files.** `CLAUDE.md`

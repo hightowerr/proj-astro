@@ -180,6 +180,29 @@ describeIf("Message sending", () => {
       expect(messages[0]?.retryCount).toBe(1);
     });
 
+    it("releases the dedup key on provider failure so a retry sends, then blocks the third attempt (#92)", async () => {
+      const result = await createTestAppointment(true);
+      const dedupKey = `booking_confirmation:${result.appointment.id}`;
+      const findDedup = () =>
+        db.query.messageDedup.findMany({ where: (t, { eq: e }) => e(t.dedupKey, dedupKey) });
+
+      await db.update(customers).set({ phone: "+12025550fail" }).where(eq(customers.id, result.customer.id));
+      await sendBookingConfirmationSMS(result.appointment.id);
+      expect(await findDedup()).toHaveLength(0);
+
+      await db.update(customers).set({ phone: "+12025550123" }).where(eq(customers.id, result.customer.id));
+      await sendBookingConfirmationSMS(result.appointment.id);
+      expect(await findDedup()).toHaveLength(1);
+
+      await sendBookingConfirmationSMS(result.appointment.id);
+
+      const messages = await db.query.messageLog.findMany({
+        where: (table, { eq: e }) => e(table.appointmentId, result.appointment.id),
+        orderBy: (table, { asc }) => asc(table.createdAt),
+      });
+      expect(messages.map((m) => m.status)).toEqual(["failed", "sent"]);
+    });
+
     it("is idempotent - does not send duplicate messages", async () => {
       const result = await createTestAppointment(true);
 
@@ -506,6 +529,43 @@ describeIf("Message sending", () => {
       expect(messages).toHaveLength(1);
       expect(messages[0]?.status).toBe("failed");
       expect(messages[0]?.errorMessage).toBe("Invalid API key");
+    });
+
+    it("releases the dedup key when sendEmail returns an error so a retry sends, then blocks the third attempt (#92)", async () => {
+      const result = await createTestAppointment(true);
+      const dedupKey = `booking_confirmation:email:${result.appointment.id}`;
+      const findDedup = () =>
+        db.query.messageDedup.findMany({ where: (t, { eq: e }) => e(t.dedupKey, dedupKey) });
+
+      mockSendEmail.mockResolvedValueOnce({ success: false, error: "Resend down" });
+      await sendBookingConfirmationEmail(result.appointment.id);
+      expect(await findDedup()).toHaveLength(0);
+
+      mockSendEmail.mockResolvedValue({ success: true, messageId: "retry_ok" });
+      await sendBookingConfirmationEmail(result.appointment.id);
+      expect(await findDedup()).toHaveLength(1);
+
+      await sendBookingConfirmationEmail(result.appointment.id);
+
+      const messages = await db.query.messageLog.findMany({
+        where: (table, { and: whereAnd, eq: whereEq }) =>
+          whereAnd(whereEq(table.appointmentId, result.appointment.id), whereEq(table.channel, "email")),
+        orderBy: (table, { asc }) => asc(table.createdAt),
+      });
+      expect(messages.map((m) => m.status)).toEqual(["failed", "sent"]);
+      expect(mockSendEmail).toHaveBeenCalledTimes(2);
+    });
+
+    it("releases the dedup key when sendEmail throws (#92)", async () => {
+      const result = await createTestAppointment(true);
+      mockSendEmail.mockRejectedValueOnce(new Error("Network error"));
+
+      await sendBookingConfirmationEmail(result.appointment.id);
+
+      const dedup = await db.query.messageDedup.findMany({
+        where: (t, { eq: e }) => e(t.dedupKey, `booking_confirmation:email:${result.appointment.id}`),
+      });
+      expect(dedup).toHaveLength(0);
     });
 
     it("does not throw on failure (fire-and-forget)", async () => {

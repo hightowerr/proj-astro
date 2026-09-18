@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getServerEnvMock, resendSendMock } = vi.hoisted(() => ({
-  getServerEnvMock: vi.fn(),
+const { getEmailEnvMock, resendSendMock } = vi.hoisted(() => ({
+  getEmailEnvMock: vi.fn(),
   resendSendMock: vi.fn(),
 }));
 
 vi.mock("@/lib/env", () => ({
-  getServerEnv: getServerEnvMock,
+  getEmailEnv: getEmailEnvMock,
 }));
 
 vi.mock("resend", () => ({
@@ -24,9 +24,10 @@ const { sendEmail } = await import("@/lib/email");
 describe("sendEmail", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    getServerEnvMock.mockReturnValue({
+    getEmailEnvMock.mockReturnValue({
       RESEND_API_KEY: "re_test_key",
       EMAIL_FROM_ADDRESS: "test@example.com",
+      EMAIL_FROM_NAME: "ShowUp",
     });
   });
 
@@ -47,7 +48,7 @@ describe("sendEmail", () => {
       messageId: "msg_123",
     });
     expect(resendSendMock).toHaveBeenCalledWith({
-      from: "test@example.com",
+      from: "ShowUp <test@example.com>",
       to: "customer@example.com",
       subject: "Test Subject",
       html: "<p>Test content</p>",
@@ -122,7 +123,7 @@ describe("sendEmail", () => {
       messageId: "msg_456",
     });
     expect(resendSendMock).toHaveBeenCalledWith({
-      from: "test@example.com",
+      from: "ShowUp <test@example.com>",
       to: ["customer1@example.com", "customer2@example.com"],
       subject: "Test Subject",
       html: "<p>Test content</p>",

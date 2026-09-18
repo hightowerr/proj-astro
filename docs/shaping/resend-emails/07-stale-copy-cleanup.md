@@ -36,3 +36,6 @@ No — text-only change within existing layout.
 
 ## Effort
 5 min
+
+## Refresh note (2026-09-13)
+Verified still stale: `page.tsx:19` and `forgot-password-form.tsx:51` both still say "terminal". Line numbers unchanged.

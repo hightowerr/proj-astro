@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getServerEnvMock } = vi.hoisted(() => ({
-  getServerEnvMock: vi.fn(),
+const { getTwilioEnvMock } = vi.hoisted(() => ({
+  getTwilioEnvMock: vi.fn(),
 }));
 
 vi.mock("@/lib/env", () => ({
-  getServerEnv: getServerEnvMock,
+  getTwilioEnv: getTwilioEnvMock,
 }));
 
 const { sendTwilioSms, smsIsMocked, smsUsesTwilioTestApi } =
@@ -42,14 +42,14 @@ describe("twilio sms sending", () => {
     expect(smsIsMocked()).toBe(true);
     expect(result.sid).toMatch(/^mock_/);
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(getServerEnvMock).not.toHaveBeenCalled();
+    expect(getTwilioEnvMock).not.toHaveBeenCalled();
   });
 
   it("uses Twilio test API mode with magic from number by default", async () => {
     vi.stubEnv("TWILIO_TEST_MODE", "true");
     const fetchMock = vi.fn(async () => buildOkResponse("SM_test_mode"));
     vi.stubGlobal("fetch", fetchMock);
-    getServerEnvMock.mockReturnValue({
+    getTwilioEnvMock.mockReturnValue({
       TWILIO_ACCOUNT_SID: "AC_test_123",
       TWILIO_AUTH_TOKEN: "auth_token",
       TWILIO_PHONE_NUMBER: "+15550000000",
@@ -87,7 +87,7 @@ describe("twilio sms sending", () => {
     vi.stubEnv("TWILIO_TEST_MODE", "true");
     const fetchMock = vi.fn(async () => buildOkResponse("SM_override"));
     vi.stubGlobal("fetch", fetchMock);
-    getServerEnvMock.mockReturnValue({
+    getTwilioEnvMock.mockReturnValue({
       TWILIO_ACCOUNT_SID: "AC_test_456",
       TWILIO_AUTH_TOKEN: "auth_token_2",
       TWILIO_PHONE_NUMBER: "+15550000000",
@@ -116,7 +116,7 @@ describe("twilio sms sending", () => {
     vi.stubEnv("TWILIO_TEST_MODE", "false");
     const fetchMock = vi.fn(async () => buildOkResponse("SM_live"));
     vi.stubGlobal("fetch", fetchMock);
-    getServerEnvMock.mockReturnValue({
+    getTwilioEnvMock.mockReturnValue({
       TWILIO_ACCOUNT_SID: "AC_live_789",
       TWILIO_AUTH_TOKEN: "live_auth_token",
       TWILIO_PHONE_NUMBER: "+12223334444",
@@ -143,7 +143,7 @@ describe("twilio sms sending", () => {
     vi.stubEnv("TWILIO_TEST_MODE", "false");
     const fetchMock = vi.fn(async () => buildOkResponse());
     vi.stubGlobal("fetch", fetchMock);
-    getServerEnvMock.mockReturnValue({
+    getTwilioEnvMock.mockReturnValue({
       TWILIO_ACCOUNT_SID: "AC_missing_sender",
       TWILIO_AUTH_TOKEN: "missing_sender_token",
     });
