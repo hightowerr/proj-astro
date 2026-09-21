@@ -236,8 +236,6 @@ Session expiry / orphaned session
 |-------|--------|---------|
 | `/api/chat` | POST | AI chat endpoint (Vercel AI SDK) |
 | `/api/search` | GET | Global search |
-| `/api/test-email` | POST | Send test email |
-| `/api/test-template` | POST | Test email template rendering |
 | `/api/diagnostics` | GET | System diagnostics |
 | `/api/diagnostic` | GET | Alternative diagnostics endpoint (possible duplicate) |
 | `/api/debug-env` | GET | Debug environment config (dev only) |

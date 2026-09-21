@@ -4,7 +4,7 @@
 
 #### Critical — active production risk or financial routing error
 
-- **Unauthenticated email-sending routes live in production (JSM audit B1)** — `GET /api/test-email?to=<any>` (`src/app/api/test-email/route.ts:9–66`) and `GET /api/test-template?to=<any>` (`src/app/api/test-template/route.ts:5–74`) send real Resend mail to any address with no session check and no `NODE_ENV` guard; `src/proxy.ts` matches only `/app`, `/profile`, `/dev`, `/chat`, so both are open. Open relay from the production sender domain plus Resend quota/cost abuse. **Fix:** delete both routes (`bruno/TC6 Email failure` and `pnpm verify:sms` already cover the infrastructure check), or gate with `requireAuth()` *and* `NODE_ENV !== "production"` → 404. Found 2026-09-20; see `docs/security/jsmastery-lineage-audit-2026-09-20.md`.
+_(none)_
 
 #### High — breaks core trust contracts, no workaround
 
@@ -13,6 +13,7 @@
 
 ### Resolved
 
+- **Unauthenticated email-sending routes live in production (JSM audit B1, #110)** — **RESOLVED 2026-09-21.** Deleted `src/app/api/test-email/route.ts` and `src/app/api/test-template/route.ts` — both were created as temporary verification helpers (email-reminders V1/V2 plans said "remove after verification") and nothing in `src/`, `tests/` or `bruno/` referenced them. `bruno/TC6 Email failure` and `scripts/send-test-email-reminder.ts` cover the infrastructure check. Rows removed from `docs/app-breadboard.md`. Original: `GET /api/test-email?to=<any>` and `GET /api/test-template?to=<any>` sent real Resend mail to any address with no session check and no `NODE_ENV` guard (`src/proxy.ts` matches only `/app`, `/profile`, `/dev`, `/chat`). Found 2026-09-20; see `docs/security/jsmastery-lineage-audit-2026-09-20.md`.
 - **Sooner Alert: calendar conflict validation missing in acceptSoonerAlert** — **RESOLVED 2026-08-08.** `acceptSoonerAlert()` skipped `validateBookingConflict()`. Added same calendar check pattern from `acceptOffer()`. Non-conflict errors remain non-blocking. `pnpm check` clean. **Loop artifacts**: `docs/signals/friction/sooner-alert-calendar-validation-gap.md`.
 
 - **Homepage: nested `<main>` landmark (spec 04)** — **RESOLVED 2026-07-28.** Changed page.tsx `<main id="main-content">` to `<div>`. RouteChrome provides the single `<main id="main-content">`. Re-verified: `querySelectorAll('main').length === 1`. **Loop artifacts**: `docs/shaping/homepage-redesign/shape/wave-2/wave-2-reverify.md`.
