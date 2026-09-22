@@ -20,8 +20,6 @@ const serverEnvSchema = z.object({
   CALENDAR_ENCRYPTION_KEY: z.string().optional(),
 
   // AI
-  OPENROUTER_API_KEY: z.string().optional(),
-  OPENROUTER_MODEL: z.string().default("openai/gpt-5-mini"),
 
   // Storage
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
@@ -290,10 +288,6 @@ export function checkEnv(): void {
 
   if (!process.env.CALENDAR_ENCRYPTION_KEY) {
     warnings.push("CALENDAR_ENCRYPTION_KEY is not set. Google Calendar token storage will be disabled.");
-  }
-
-  if (!process.env.OPENROUTER_API_KEY) {
-    warnings.push("OPENROUTER_API_KEY is not set. AI chat will not work.");
   }
 
   if (!process.env.BLOB_READ_WRITE_TOKEN) {

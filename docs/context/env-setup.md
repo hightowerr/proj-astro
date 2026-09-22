@@ -16,7 +16,6 @@ Copy `env.example` to `.env` and populate the following values.
 * **Upstash Redis:** * `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
 
 ## Optional Features
-* **AI Chat:** `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`
 * **Storage:** `BLOB_READ_WRITE_TOKEN` (Falls back to local storage if unset).
 * **Google Calendar:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `CALENDAR_ENCRYPTION_KEY`.
 

@@ -9,7 +9,6 @@ type DiagnosticsResponse = {
     BETTER_AUTH_SECRET: boolean;
     GOOGLE_CLIENT_ID: boolean;
     GOOGLE_CLIENT_SECRET: boolean;
-    OPENROUTER_API_KEY: boolean;
     NEXT_PUBLIC_APP_URL: boolean;
   };
   database: {
@@ -20,9 +19,6 @@ type DiagnosticsResponse = {
   auth: {
     configured: boolean;
     routeResponding: boolean | null;
-  };
-  ai: {
-    configured: boolean;
   };
   overallStatus: "ok" | "warn" | "error";
 };
@@ -55,7 +51,6 @@ export function useDiagnostics() {
     data?.auth.configured &&
     data?.database.connected &&
     data?.database.schemaApplied;
-  const isAiReady = data?.ai.configured;
 
   return {
     data,
@@ -63,6 +58,5 @@ export function useDiagnostics() {
     error,
     refetch: fetchDiagnostics,
     isAuthReady: Boolean(isAuthReady),
-    isAiReady: Boolean(isAiReady),
   };
 }
