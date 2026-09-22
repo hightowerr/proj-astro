@@ -74,3 +74,75 @@ describe("per-feature env slices", () => {
     expect(getStripeConnectEnv().STRIPE_CONNECT_WEBHOOK_SECRET).toBe("whsec_test")
   })
 })
+
+// JSM audit B3: a mock switch must never be active in real production, and
+// Vercel Preview (NODE_ENV=production, TWILIO_TEST_MODE set) must still boot.
+describe("production mock-switch guard", () => {
+  const FULL = {
+    POSTGRES_URL: "postgres://test",
+    BETTER_AUTH_SECRET: "auth_secret",
+    STRIPE_SECRET_KEY: "sk_test",
+    STRIPE_WEBHOOK_SECRET: "whsec_test",
+    NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test",
+    TWILIO_ACCOUNT_SID: "AC_test",
+    TWILIO_AUTH_TOKEN: "tok_test",
+    TWILIO_PHONE_NUMBER: "+15550001111",
+    RESEND_API_KEY: "re_test",
+    EMAIL_FROM_ADDRESS: "noreply@example.com",
+    POLAR_ACCESS_TOKEN: "polar_test",
+    STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_connect_test",
+    POLAR_WEBHOOK_SECRET: "polar_whsec_test",
+  }
+  const FLAGS = ["STRIPE_MOCKED", "PLAYWRIGHT", "TWILIO_TEST_MODE"]
+
+  function stubAll(vars: Record<string, string | undefined>) {
+    for (const key of [...Object.keys(FULL), ...FLAGS, "VERCEL_ENV", "NODE_ENV"]) {
+      vi.stubEnv(key, vars[key])
+    }
+  }
+
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+  })
+
+  it.each(FLAGS)("checkEnv throws in production when %s is set", async (flag) => {
+    stubAll({ ...FULL, VERCEL_ENV: "production", NODE_ENV: "production", [flag]: "true" })
+    const { checkEnv } = await loadEnv()
+
+    expect(() => checkEnv()).toThrow(new RegExp(`${flag} must not be set in production`))
+  })
+
+  it("checkEnv passes on Vercel Preview with TWILIO_TEST_MODE set", async () => {
+    stubAll({ ...FULL, VERCEL_ENV: "preview", NODE_ENV: "production", TWILIO_TEST_MODE: "true" })
+    const { checkEnv } = await loadEnv()
+
+    expect(() => checkEnv()).not.toThrow()
+  })
+
+  it("stripeIsMocked and the SMS switches are false in production regardless of the flags", async () => {
+    stubAll({ ...FULL, VERCEL_ENV: "production", NODE_ENV: "production", STRIPE_MOCKED: "true", PLAYWRIGHT: "true", TWILIO_TEST_MODE: "true" })
+    vi.resetModules()
+    const { stripeIsMocked } = await import("@/lib/stripe")
+    const { smsIsMocked, smsUsesTwilioTestApi } = await import("@/lib/twilio")
+
+    expect(stripeIsMocked()).toBe(false)
+    expect(smsIsMocked()).toBe(false)
+    expect(smsUsesTwilioTestApi()).toBe(false)
+  })
+
+  it("the switches still work on preview and locally", async () => {
+    stubAll({ ...FULL, VERCEL_ENV: "preview", NODE_ENV: "production", STRIPE_MOCKED: "true", PLAYWRIGHT: "true", TWILIO_TEST_MODE: "true" })
+    vi.resetModules()
+    const { stripeIsMocked } = await import("@/lib/stripe")
+    const { smsIsMocked, smsUsesTwilioTestApi } = await import("@/lib/twilio")
+
+    expect(stripeIsMocked()).toBe(true)
+    expect(smsIsMocked()).toBe(true)
+    expect(smsUsesTwilioTestApi()).toBe(true)
+  })
+})

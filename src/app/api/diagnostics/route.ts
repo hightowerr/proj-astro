@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
 
 type StatusLevel = "ok" | "warn" | "error";
 
@@ -31,10 +32,16 @@ interface DiagnosticsResponse {
   overallStatus: StatusLevel;
 }
 
-// This endpoint is intentionally public (no auth required) because it's used
-// by the setup checklist on the homepage before users are logged in.
-// It only returns boolean flags about configuration status, not sensitive data.
+// Signed-in only. The booleans are presence flags rather than values, but
+// unauthenticated they are a free reconnaissance map of the deployment
+// (JSM audit B2). The only caller is the auth-gated `/dev` page; anonymous
+// requests get a 404 so the route's existence is not advertised either.
 export async function GET(req: Request) {
+  const session = await auth.api.getSession({ headers: req.headers });
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
   const env = {
     POSTGRES_URL: Boolean(process.env.POSTGRES_URL),
     BETTER_AUTH_SECRET: Boolean(process.env.BETTER_AUTH_SECRET),
