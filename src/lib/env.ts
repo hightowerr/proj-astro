@@ -305,10 +305,10 @@ export function checkEnv(): void {
     warnings.push("POLAR_WEBHOOK_SECRET is not set. Polar webhook events will not be verified.");
   }
 
-  // Log warnings in development
-  if (process.env.NODE_ENV === "development" && warnings.length > 0) {
-    console.warn("\n⚠️  Environment warnings:");
-    warnings.forEach((w) => console.warn(`   - ${w}`));
-    console.warn("");
+  // Log warnings everywhere except tests, so "[env]" lines are grep-able
+  // in Vercel function logs as well as the local terminal (#109).
+  if (process.env.NODE_ENV !== "test" && warnings.length > 0) {
+    console.warn("[env] ⚠️  Environment warnings:");
+    warnings.forEach((w) => console.warn(`[env]    - ${w}`));
   }
 }

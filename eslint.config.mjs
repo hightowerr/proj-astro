@@ -14,6 +14,9 @@ const config = [
       "scripts/**",
       "docs/**",
       "shaping/**",
+      // Gitignored Playwright recorder exports (tests/#<issue>/…/assets/*.js) — not our code.
+      "tests/#*/**",
+      "tests/service emails/**",
     ],
   },
   ...nextConfig,
