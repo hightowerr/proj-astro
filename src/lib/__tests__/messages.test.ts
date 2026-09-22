@@ -455,6 +455,30 @@ describeIf("Message sending", () => {
       expect(call.html).toContain("Need to change or cancel?");
     });
 
+    it("sends a text/plain alternative alongside the HTML (#89)", async () => {
+      const result = await createTestAppointment(true);
+
+      await sendBookingConfirmationEmail(result.appointment.id);
+
+      const call = mockSendEmail.mock.calls[0]![0];
+      expect(call.text).toBeTypeOf("string");
+      expect(call.text).toContain("Hi Message Customer,");
+      expect(call.text).toContain("is confirmed");
+      expect(call.text).toContain("Duration:");
+      expect(call.text).toContain("Need to change or cancel?");
+      expect(call.text).not.toContain("<p>");
+    });
+
+    it("does not HTML-escape the subject header (#89)", async () => {
+      const result = await createTestAppointment(true);
+
+      await sendBookingConfirmationEmail(result.appointment.id);
+
+      const call = mockSendEmail.mock.calls[0]![0];
+      expect(call.subject).not.toContain("&amp;");
+      expect(call.subject).not.toContain("&#39;");
+    });
+
     it("logs sent email to messageLog", async () => {
       const result = await createTestAppointment(true);
 
