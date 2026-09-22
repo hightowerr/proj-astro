@@ -236,8 +236,8 @@ Session expiry / orphaned session
 |-------|--------|---------|
 | `/api/chat` | POST | AI chat endpoint (Vercel AI SDK) |
 | `/api/search` | GET | Global search |
-| `/api/diagnostics` | GET | System diagnostics |
-| `/api/diagnostic` | GET | Alternative diagnostics endpoint (possible duplicate) |
+| `/api/diagnostics` | GET | System diagnostics — signed-in only, 404 otherwise (audit B2) |
+| `/api/diagnostic` | POST | Client diagnostic echo from the booking form under Playwright; 404 in production (audit B2/B5) |
 | `/api/debug-env` | GET | Debug environment config (dev only) |
 
 ---
@@ -251,4 +251,4 @@ Based on the gaps found:
 3. ~~**No booking link in app**~~ — **Resolved:** `AtelierDashboard` on `/app` now surfaces the public booking URL with open + copy actions
 4. ~~**`/dashboard` naming confusion**~~ — **Resolved:** renamed to `/dev`
 5. ~~**`/design-system` orphan**~~ — **Resolved:** page deleted; use `docs/design-system/` as the canonical design reference
-6. **Duplicate API endpoints** — `/api/diagnostics` and `/api/diagnostic` may be duplicates; audit and consolidate
+6. ~~**Duplicate API endpoints** — `/api/diagnostics` and `/api/diagnostic` may be duplicates~~ — not duplicates: `GET /api/diagnostics` is the readiness report (now session-gated), `POST /api/diagnostic` is the booking-form event echo (now non-production only). Both audited 2026-09-22.
