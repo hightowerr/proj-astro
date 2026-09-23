@@ -36,12 +36,6 @@ const createBookingSchema = z.object({
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
 
 export async function POST(req: Request) {
-  console.warn("[booking-create] env debug", {
-    STRIPE_MOCKED: process.env.STRIPE_MOCKED,
-    PLAYWRIGHT: process.env.PLAYWRIGHT,
-    NODE_ENV: process.env.NODE_ENV,
-    NEXT_PUBLIC_PLAYWRIGHT_STRIPE_BYPASS: process.env.NEXT_PUBLIC_PLAYWRIGHT_STRIPE_BYPASS,
-  });
   const startedAt = Date.now();
   let body: unknown;
   try {

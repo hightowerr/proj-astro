@@ -4,7 +4,8 @@ const { getTwilioEnvMock } = vi.hoisted(() => ({
   getTwilioEnvMock: vi.fn(),
 }));
 
-vi.mock("@/lib/env", () => ({
+vi.mock("@/lib/env", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/env")>()),
   getTwilioEnv: getTwilioEnvMock,
 }));
 

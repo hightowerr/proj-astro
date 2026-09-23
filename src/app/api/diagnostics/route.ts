@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { auth } from "@/lib/auth";
 
 type StatusLevel = "ok" | "warn" | "error";
 
@@ -9,7 +10,6 @@ interface DiagnosticsResponse {
     BETTER_AUTH_SECRET: boolean;
     GOOGLE_CLIENT_ID: boolean;
     GOOGLE_CLIENT_SECRET: boolean;
-    OPENROUTER_API_KEY: boolean;
     NEXT_PUBLIC_APP_URL: boolean;
   };
   database: {
@@ -21,9 +21,6 @@ interface DiagnosticsResponse {
     configured: boolean;
     routeResponding: boolean | null;
   };
-  ai: {
-    configured: boolean;
-  };
   storage: {
     configured: boolean;
     type: "local" | "remote";
@@ -31,16 +28,21 @@ interface DiagnosticsResponse {
   overallStatus: StatusLevel;
 }
 
-// This endpoint is intentionally public (no auth required) because it's used
-// by the setup checklist on the homepage before users are logged in.
-// It only returns boolean flags about configuration status, not sensitive data.
+// Signed-in only. The booleans are presence flags rather than values, but
+// unauthenticated they are a free reconnaissance map of the deployment
+// (JSM audit B2). The only caller is the auth-gated `/dev` page; anonymous
+// requests get a 404 so the route's existence is not advertised either.
 export async function GET(req: Request) {
+  const session = await auth.api.getSession({ headers: req.headers });
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
   const env = {
     POSTGRES_URL: Boolean(process.env.POSTGRES_URL),
     BETTER_AUTH_SECRET: Boolean(process.env.BETTER_AUTH_SECRET),
     GOOGLE_CLIENT_ID: Boolean(process.env.GOOGLE_CLIENT_ID),
     GOOGLE_CLIENT_SECRET: Boolean(process.env.GOOGLE_CLIENT_SECRET),
-    OPENROUTER_API_KEY: Boolean(process.env.OPENROUTER_API_KEY),
     NEXT_PUBLIC_APP_URL: Boolean(process.env.NEXT_PUBLIC_APP_URL),
   } as const;
 
@@ -120,7 +122,6 @@ export async function GET(req: Request) {
 
   const authConfigured =
     env.BETTER_AUTH_SECRET && env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET;
-  const aiConfigured = env.OPENROUTER_API_KEY; // We avoid live-calling the AI provider here
 
   // Storage configuration check
   const storageConfigured = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
@@ -129,8 +130,6 @@ export async function GET(req: Request) {
   const overallStatus: StatusLevel = (() => {
     if (!env.POSTGRES_URL || !dbConnected || !schemaApplied) return "error";
     if (!authConfigured) return "error";
-    // AI is optional; warn if not configured
-    if (!aiConfigured) return "warn";
     return "ok";
   })();
 
@@ -145,9 +144,6 @@ export async function GET(req: Request) {
     auth: {
       configured: authConfigured,
       routeResponding: authRouteResponding,
-    },
-    ai: {
-      configured: aiConfigured,
     },
     storage: {
       configured: storageConfigured,

@@ -19,10 +19,6 @@ const serverEnvSchema = z.object({
   GOOGLE_REDIRECT_URI: z.string().url().optional(),
   CALENDAR_ENCRYPTION_KEY: z.string().optional(),
 
-  // AI
-  OPENROUTER_API_KEY: z.string().optional(),
-  OPENROUTER_MODEL: z.string().default("openai/gpt-5-mini"),
-
   // Storage
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
 
@@ -218,6 +214,19 @@ export function getCalendarEncryptionKey(): string {
 }
 
 /**
+ * True on the real deployed production environment.
+ *
+ * `NODE_ENV` alone is not enough: Vercel Preview deploys also run with
+ * `NODE_ENV=production` (they are `next build` + `next start`), and staging
+ * legitimately sets `TWILIO_TEST_MODE`. `VERCEL_ENV` distinguishes
+ * production from preview; off Vercel it is absent and `NODE_ENV` decides.
+ */
+export function isProductionRuntime(): boolean {
+  if (process.env.VERCEL_ENV) return process.env.VERCEL_ENV === "production";
+  return process.env.NODE_ENV === "production";
+}
+
+/**
  * Checks if required environment variables are set.
  * Logs warnings for missing optional variables.
  */
@@ -279,10 +288,6 @@ export function checkEnv(): void {
     warnings.push("CALENDAR_ENCRYPTION_KEY is not set. Google Calendar token storage will be disabled.");
   }
 
-  if (!process.env.OPENROUTER_API_KEY) {
-    warnings.push("OPENROUTER_API_KEY is not set. AI chat will not work.");
-  }
-
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
     warnings.push("BLOB_READ_WRITE_TOKEN is not set. Using local storage for file uploads.");
   }
@@ -303,6 +308,17 @@ export function checkEnv(): void {
       throw new Error("POLAR_WEBHOOK_SECRET is required in production");
     }
     warnings.push("POLAR_WEBHOOK_SECRET is not set. Polar webhook events will not be verified.");
+  }
+
+  // Mock/test switches must never be active in production: one mis-set Vercel
+  // variable would silently mock every deposit or SMS while bookings proceed
+  // (JSM audit B3). Preview/staging is not production — see isProductionRuntime.
+  if (isProductionRuntime()) {
+    for (const flag of ["STRIPE_MOCKED", "PLAYWRIGHT", "TWILIO_TEST_MODE"] as const) {
+      if (process.env[flag] === "true") {
+        throw new Error(`${flag} must not be set in production (it disables real payments or SMS)`);
+      }
+    }
   }
 
   // Log warnings everywhere except tests, so "[env]" lines are grep-able
