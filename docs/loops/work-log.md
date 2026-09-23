@@ -1192,3 +1192,17 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Rule 7 gap**: CLAUDE.md v2.2 (edited mid-session) requires "`pnpm check` plus the blocklist grep after EVERY slice", but `blocklist grep` is defined nowhere — not in CLAUDE.md, `AI engineering feature loop.md`, or `docs/signals/`. Ran the only blocklist on record (forbidden Deep Ledger `--color-*` tokens; 0 introduced) and left the rule unsatisfied. **Needs a definition or the rule is unrunnable.**
 - **Left open, deliberately**: `/dev` is still reachable in production — the audit asked for a decision, not a fix, and that is the owner's call. After this PR `/api/diagnostics` has **no live caller**: its two consumers are `use-diagnostics.ts` (now unused) and `setup-checklist.tsx` (unreferenced starter residue, alongside `starter-prompt-modal.tsx`). #111 chose to gate that route rather than delete it; deleting it now would reverse a decision shipped hours ago, so it is flagged rather than done.
 - **Not done**: B6 (rate limiting on public write routes), B7 (pin auth/payments/ORM deps).
+- **Superseded 2026-09-23**: fix commit `84cc442` deleted `use-diagnostics.ts` and `starter-prompt-modal.tsx`. The "Left open" line above no longer describes them correctly. See the next entry.
+
+---
+
+## [2026-09-23] pipeline verify | PR #114 (JSM audit B4 + B5) — VERIFY, fix, re-verify
+
+- **Picked up**: the owner asked if PR #114 was done. It was open, unreviewed and unmerged. No separate VERIFY had run.
+- **VERIFY 1 (fresh agent, criteria from the audit, not from the work log)**: FAIL, 15/17. Criterion B4-8 failed on three stale references. `scripts/setup.ts` still listed and prompted for OpenRouter vars. `MANUAL-TEST-SCRIPT.md` X1 still expected `/chat` to redirect to `/login`. `starter-prompt-modal.tsx` still advertised `/chat`. Complexity flag: `use-diagnostics.ts` had no caller, and `env.ts` kept an empty `// AI` comment.
+- **Fix `84cc442`**: removed the three references and the comment, and deleted `starter-prompt-modal.tsx` and `use-diagnostics.ts`. `pnpm check` 0 errors / 2 pre-existing warnings. Blocklist grep: 0 new `--color-*` tokens.
+- **VERIFY 2 (new fresh agent)**: PASS WITH FLAGS, 14/14 testable criteria. B4 `/dev` is BLOCKED on an owner decision. Checks: `pnpm check` and `pnpm build:ci` exit 0, and 687/688 tests pass. The one failure is `appointments/route.test.ts`, which also fails on `master`. On the `84cc442` preview (`vercel curl`), `/chat` and `/api/chat` (GET and POST) return 404, and `/`, `/login` and `/book/trimz` return 200.
+- **Lesson**: the implementer's grep covered `src` only. The misses were in `scripts/` and `docs/`. Logged to `docs/signals/friction/deletion-leaves-references-outside-src.md`.
+- **Logged to current-issues (Low)**: `/dev` in production, the orphaned `setup-checklist.tsx` with `/api/diagnostics`, and the unused OpenRouter vars on Vercel.
+- **Not done**: merge (owner), and staging/production 404 checks after merge. The CLAUDE.md rule 7 "blocklist grep" is still undefined.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
