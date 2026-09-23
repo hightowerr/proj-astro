@@ -596,24 +596,6 @@ curl -X POST http://localhost:3000/api/jobs/resolve-outcomes
 
 ---
 
-## V. AI Chat
-
-### V1. Send a message
-1. Go to `/chat`
-2. Type "What appointments do I have tomorrow?"
-3. Click "Send"
-4. **Expect:** Message appears in chat, AI responds with thinking indicator then answer
-
-### V2. Clear chat
-1. With messages in chat, click "Clear chat"
-2. **Expect:** Chat history cleared
-
-### V3. Empty state
-1. Go to `/chat` with no messages
-2. **Expect:** "Start a conversation with AI" placeholder
-
----
-
 ## W. Landing Page
 
 ### W1. Page loads
@@ -630,7 +612,7 @@ curl -X POST http://localhost:3000/api/jobs/resolve-outcomes
 
 ### X1. Protected routes (unauthenticated)
 1. Log out
-2. Navigate to `/app`, `/app/dashboard`, `/app/settings/services`, `/profile`, `/chat`
+2. Navigate to `/app`, `/app/dashboard`, `/app/settings/services`, `/profile`
 3. **Expect:** Each redirects to `/login`
 
 ### X2. 404 page

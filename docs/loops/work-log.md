@@ -1177,3 +1177,32 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **B2 fix**: `GET /api/diagnostics` session-gated (404 anonymous; only caller is the auth-gated `/dev` page — `setup-checklist.tsx` is unreferenced starter residue). `POST /api/diagnostic` 404s in production; our only caller (`booking-form.tsx`) posts to it solely under the Playwright flags, so anonymous log-injection was the whole remaining surface.
 - **Verified**: 6 new tests in `env.test.ts` (3 flags × throw, Preview-with-`TWILIO_TEST_MODE` boots, switches false in production, switches still work on preview). Full unit suite 687/688 — the one failure, `appointments/route.test.ts`, confirmed pre-existing by re-running it on a stashed tree. `pnpm check` 0 errors / 2 pre-existing warnings. `twilio.test.ts`'s `@/lib/env` mock had to become partial (`importOriginal`) or the new helper import threw — same class as the known `mock.calls` friction.
 - **Not done**: B4 (delete the starter-kit `/chat` route and `github-stars.tsx`), B5 beyond the diagnostic route, B6 rate limiting, B7 caret ranges. Staging/production verification of this PR pending.
+
+---
+
+## [2026-09-22] pipeline fix | JSM audit B4 + B5 — delete the starter-kit chat feature
+
+- **Picked up**: audit order #2, after #111 merged (`9cd5e02`) and was verified live in production — `/api/test-email`, `/api/test-template`, `/api/diagnostics` all 404 anonymous, `/` and `/login` 200, so the B3 boot-time throw did not break the deploy.
+- **B4 deleted**: `src/app/chat/` (page, error, loading), `src/app/api/chat/route.ts`, `src/components/ui/github-stars.tsx`, four deps (`ai`, `@ai-sdk/react`, `@openrouter/ai-sdk-provider`, `react-markdown`), three env vars (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENAI_EMBEDDING_MODEL`), and `docs/technical/ai/` + `docs/technical/react-markdown.md` (verbatim vendor tutorials for the removed feature, referenced by nothing).
+- **Satellites the grep found** — worth the pattern: deleting a route touched eight other places. `proxy.ts` matcher, `session.ts` protectedRoutes, `robots.ts` disallow, `sitemap.ts` entry, the `/dev` AI Chat card, `useDiagnostics`, the `ai` block in `/api/diagnostics`, the AI warning in `checkEnv()`, plus stale `OPENROUTER_API_KEY` fields in `setup-checklist.tsx`, `use-diagnostics.ts` and `instrumentation.test.ts`. `tsc` caught only two of these; a `grep -rn` on the symbol caught the rest. **Typecheck is not a completeness check for a deletion.**
+- **Found while deleting**: `sitemap.ts` was advertising `/chat` publicly while the route was auth-gated. Removed with the route rather than corrected.
+- **B5**: removed the `[booking-create] env debug` `console.warn` from the public booking hot path. `stripe.ts` needed no change — already behind `PLAYWRIGHT === "true"` plus the B3 `isProductionRuntime()` early return.
+- **Checks**: `pnpm build:ci` clean, no `/chat` or `/api/chat` in the route manifest. `pnpm check` 0 errors / 2 pre-existing warnings. Full suite 687/688 on a virgin DB.
+- **Flaky test characterised**: `email-template-rendering.test.ts > preserves HTML structure after rendering` is **DB-state dependent, not a clean pre-existing failure**. It passes on a virgin `showup_test`, then fails on every subsequent run against the same database — a `message_templates` row surviving from an earlier run changes what `getOrCreateTemplate` returns. Reproduced twice in isolation. This is why earlier sessions logged 687/688 and 686/688 inconsistently.
+- **Rule 7 gap**: CLAUDE.md v2.2 (edited mid-session) requires "`pnpm check` plus the blocklist grep after EVERY slice", but `blocklist grep` is defined nowhere — not in CLAUDE.md, `AI engineering feature loop.md`, or `docs/signals/`. Ran the only blocklist on record (forbidden Deep Ledger `--color-*` tokens; 0 introduced) and left the rule unsatisfied. **Needs a definition or the rule is unrunnable.**
+- **Left open, deliberately**: `/dev` is still reachable in production — the audit asked for a decision, not a fix, and that is the owner's call. After this PR `/api/diagnostics` has **no live caller**: its two consumers are `use-diagnostics.ts` (now unused) and `setup-checklist.tsx` (unreferenced starter residue, alongside `starter-prompt-modal.tsx`). #111 chose to gate that route rather than delete it; deleting it now would reverse a decision shipped hours ago, so it is flagged rather than done.
+- **Not done**: B6 (rate limiting on public write routes), B7 (pin auth/payments/ORM deps).
+- **Superseded 2026-09-23**: fix commit `84cc442` deleted `use-diagnostics.ts` and `starter-prompt-modal.tsx`. The "Left open" line above no longer describes them correctly. See the next entry.
+
+---
+
+## [2026-09-23] pipeline verify | PR #114 (JSM audit B4 + B5) — VERIFY, fix, re-verify
+
+- **Picked up**: the owner asked if PR #114 was done. It was open, unreviewed and unmerged. No separate VERIFY had run.
+- **VERIFY 1 (fresh agent, criteria from the audit, not from the work log)**: FAIL, 15/17. Criterion B4-8 failed on three stale references. `scripts/setup.ts` still listed and prompted for OpenRouter vars. `MANUAL-TEST-SCRIPT.md` X1 still expected `/chat` to redirect to `/login`. `starter-prompt-modal.tsx` still advertised `/chat`. Complexity flag: `use-diagnostics.ts` had no caller, and `env.ts` kept an empty `// AI` comment.
+- **Fix `84cc442`**: removed the three references and the comment, and deleted `starter-prompt-modal.tsx` and `use-diagnostics.ts`. `pnpm check` 0 errors / 2 pre-existing warnings. Blocklist grep: 0 new `--color-*` tokens.
+- **VERIFY 2 (new fresh agent)**: PASS WITH FLAGS, 14/14 testable criteria. B4 `/dev` is BLOCKED on an owner decision. Checks: `pnpm check` and `pnpm build:ci` exit 0, and 687/688 tests pass. The one failure is `appointments/route.test.ts`, which also fails on `master`. On the `84cc442` preview (`vercel curl`), `/chat` and `/api/chat` (GET and POST) return 404, and `/`, `/login` and `/book/trimz` return 200.
+- **Lesson**: the implementer's grep covered `src` only. The misses were in `scripts/` and `docs/`. Logged to `docs/signals/friction/deletion-leaves-references-outside-src.md`.
+- **Logged to current-issues (Low)**: `/dev` in production, the orphaned `setup-checklist.tsx` with `/api/diagnostics`, and the unused OpenRouter vars on Vercel.
+- **Not done**: merge (owner), and staging/production 404 checks after merge. The CLAUDE.md rule 7 "blocklist grep" is still undefined.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

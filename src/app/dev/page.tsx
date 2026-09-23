@@ -1,15 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { Lock } from "lucide-react";
 import { UserProfile } from "@/components/auth/user-profile";
-import { Button } from "@/components/ui/button";
-import { useDiagnostics } from "@/hooks/use-diagnostics";
 import { useSession } from "@/lib/auth-client";
 
 export default function DevHubPage() {
   const { data: session, isPending } = useSession();
-  const { isAiReady, loading: diagnosticsLoading } = useDiagnostics();
 
   if (isPending) {
     return (
@@ -46,22 +42,6 @@ export default function DevHubPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="p-6 bg-al-surface-lowest rounded-lg al-shadow-float">
-            <h2 className="text-xl font-semibold font-manrope text-al-primary mb-2">AI Chat</h2>
-            <p className="text-al-on-surface-variant mb-4">
-              Start a conversation with AI using the Vercel AI SDK
-            </p>
-            {(diagnosticsLoading || !isAiReady) ? (
-              <Button disabled={true}>
-                Go to Chat
-              </Button>
-            ) : (
-              <Button asChild>
-                <Link href="/chat">Go to Chat</Link>
-              </Button>
-            )}
-          </div>
-
           <div className="p-6 bg-al-surface-lowest rounded-lg al-shadow-float">
             <h2 className="text-xl font-semibold font-manrope text-al-primary mb-2">Profile</h2>
             <p className="text-al-on-surface-variant mb-4">
