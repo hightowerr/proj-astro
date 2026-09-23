@@ -19,8 +19,6 @@ const serverEnvSchema = z.object({
   GOOGLE_REDIRECT_URI: z.string().url().optional(),
   CALENDAR_ENCRYPTION_KEY: z.string().optional(),
 
-  // AI
-
   // Storage
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
 

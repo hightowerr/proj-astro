@@ -612,7 +612,7 @@ curl -X POST http://localhost:3000/api/jobs/resolve-outcomes
 
 ### X1. Protected routes (unauthenticated)
 1. Log out
-2. Navigate to `/app`, `/app/dashboard`, `/app/settings/services`, `/profile`, `/chat`
+2. Navigate to `/app`, `/app/dashboard`, `/app/settings/services`, `/profile`
 3. **Expect:** Each redirects to `/login`
 
 ### X2. 404 page
