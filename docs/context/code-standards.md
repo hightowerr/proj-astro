@@ -54,6 +54,23 @@
 - Do not store large generated content directly in the database.
 - Task run records are first-class relational data — treat ownership and run IDs as verified before any token issuance.
 
+## Dependencies
+
+- Pin auth, payments and ORM packages to an exact version. This covers `better-auth`, `@polar-sh/*`, `stripe`, `@stripe/*`, `drizzle-orm` and `drizzle-kit`.
+- Use caret ranges for all other packages.
+- Upgrade a pinned package in its own commit, and run the full test suite.
+
+## Blocklist Grep
+
+Run this check after every slice (CLAUDE.md rule 7). Any output is a failure.
+
+```bash
+git diff master...HEAD -- src | grep '^+' | grep -E -- '--color-|var\(--color-'
+```
+
+- The check blocks Deep Ledger `--color-*` tokens. Atelier Light `--al-*` tokens are the only permitted tokens.
+- Add a pattern here when the team forbids a new pattern.
+
 ## File Organization
 
 - `lib/` — shared infrastructure: Prisma client, auth helpers, utilities.
