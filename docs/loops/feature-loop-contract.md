@@ -7,6 +7,8 @@ Audit drift with zero unresolved divergences. Log the retrospective.
 ## Current state
 - Feature: resend-emails (auth emails — password reset + verification). Issue #100.
 - Surface: backend
+- Loop copy: v2.3 re-copied from the second-brain vault 2026-09-24 (jumps from v2). Check with `python3 scripts/loop-copies.py` in the vault.
+- Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
 - Wave: 1 of 1
 - Phase: COMPLETE — merged to master 2026-09-14 (#107 via #108, `4ed6dc8`). Drift audit 2/6 shortcuts (33%); retro applied; PR review fixes 1–7 applied. Production smoke test (#106) PASS 2026-09-17. Loop closed.
 - Specs in scope: docs/shaping/resend-emails/ (02, 03, 04, 05, 06, 07 as code; 01, 08 as VERIFY checks; 09 done)

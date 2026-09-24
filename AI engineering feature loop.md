@@ -1,8 +1,12 @@
- # Feature Engineering Loop v2
+ # Feature Engineering Loop v2.3
 
 A closed engineering loop for building features with AI agents. Not a linear procedure — a cycle with a trigger, decision points, and an exit condition. Each run compounds into the next via shared signals and retrospectives.
 
-Sources: [Feature Loop Systems Review](wiki/synthesis/feature-loop-systems-review.md) — analysis from loop engineering trilogy + Donella Meadows' systems dynamics.
+**Premise: this loop never regenerates code from specifications.** Code persists across waves. Phase 2 implements new slices from new plans. An implemented slice's spec becomes a closed work order that must stay honest. An unimplemented spec stays an input that must stay true. Drift is therefore a ratio to watch here, not the defect it becomes in methods that re-execute a specification.
+
+**Scaffold**: `starter-kit/` holds the executable form of this document — CLAUDE.md, the folder structure, and the signal schemas, ready to copy into a new project.
+
+Sources: [Feature Loop Systems Review](wiki/synthesis/feature-loop-systems-review.md) — analysis from loop engineering trilogy + Donella Meadows' systems dynamics. v2.2 folds in [AIUP](wiki/synthesis/spec-driven-development-vs-feature-loop.md), [use-case craft](wiki/synthesis/writing-use-cases-vs-feature-loop.md) and [the Definitive Guide](wiki/synthesis/sdd-definitive-guide-vs-feature-loop.md). v2.3 (2026-09-24) applies the first project's feedback (MA Carlton): the feature brief is separated from slice specs, friction gains root cause LOOP with a `loop-upstream` path, and the starter kit ships templates and the blocklist script.
 
 ---
 
@@ -16,11 +20,22 @@ This document uses each term below with one meaning only. When you read or write
 | **step** | A numbered action within a phase | Sub-actions inside a phase |
 | **wave** | A batch of slices that the loop processes together in one cycle | Scheduling unit |
 | **slice** | The smallest independently implementable unit of work. One slice = one plan file, one agent, one worktree | Work unit |
-| **spec** | A specification file in `docs/shaping/<feature>/specs/` that defines requirements for one slice | Always refers to the file |
-| **plan** | An implementation plan file for one slice, stored in the wave folder | `<slice-name>-plan.md` |
+| **feature brief** | The problem-space output for one feature: goal, actors, flows, criteria and non-goals at feature level. SHAPE reads it and cuts it into slices. It is not a spec | `docs/shaping/<feature>/feature-brief.md` |
+| **spec** | A file that defines the **behaviour** of one slice: actors, flows, acceptance criteria, non-goals. Never files, props, or data shapes. Only SHAPE step 5 writes specs | `docs/shaping/<feature>/specs/` |
+| **plan** | Implementation structure for one slice: files, components, props, data shapes. May adapt to code | `<slice-name>-plan.md` |
+| **rigor** | `spec-first` or `spec-anchored`, set per feature at SHAPE | Phase 1 onward |
+| **criterion** | One acceptance criterion. Spec-anchored criteria carry an ID `AC-<feature>-NNN` that is never reused | Specs and verify reports |
+| **flow** | The main success flow, or a named alternative flow `A<n>`, inside a spec | Specs only |
+| **use case** | [spec-anchored] One `UC-<n>` specification file in `docs/use-cases/`. System-level and permanent: it outlives the feature that introduced it, and a later feature edits it rather than replacing it | The unit a Status attaches to |
+| **business rule** | A named, globally unique `BR-<n>` constraint, cited from the steps and flows that depend on it. Stated once | Spec-anchored specs |
+| **postcondition** | Success and failure. The state the system guarantees when a flow ends | Seeds a persisted test's assertions |
+| **status** | Per use case: Draft, Reviewed, Approved, Mid-life, Complete | Spec-anchored only |
+| **gate** | The hand-edited `shape:approved` line in the loop contract | Between Phase 1 and Phase 2 |
+| **verification command** | The command a verifier runs for one criterion. The exit code is the evidence | Written at SHAPE, run at VERIFY |
+| **decision owed** | A rule the implementer would have to invent. Blocks a spec-anchored slice until the human answers | Phase 1 and Phase 2 |
 | **signal** | A typed artifact (drift, friction, or pattern) that flows between loop iterations | Files in `docs/signals/` |
 | **drift** | A divergence between a spec and the actual implementation | Measured in Phase 4 |
-| **drift audit** | Phase 4: the process of classifying all divergences as EVOLUTION or SHORTCUT | Phase name only |
+| **drift audit** | Phase 4: classifying every divergence by layer (PLAN or SPEC) and label (EVOLUTION or SHORTCUT), then applying the action each pair requires | Phase name only |
 | **trajectory** | A qualitative assessment of how code was built — scope proportionality, pattern compliance, dependency hygiene, architectural alignment, and complexity | Phase 3, Step 3 only |
 | **verify** | To confirm that implementation output meets acceptance criteria | Output correctness (Phase 3) |
 | **check** | To inspect code quality or trajectory | Trajectory assessment (Phase 3, Step 3) |
@@ -43,6 +58,9 @@ All documentation this loop produces follows [ASD-STE100 Simplified Technical En
 5. **Condition before command** — write "If the test fails, fix the issue." Not "Fix the issue if the test fails."
 6. **Vertical lists** — when a sentence would list 3+ items, convert to a bulleted or numbered list.
 7. **No contractions** — write "does not," not "doesn't."
+8. **Acceptance criteria and flow steps are the exception to imperative form.** The first word names the actor — *System*, *User*, or a named external actor. Present tense. Max 20 words. Example: "System validates that the form is not empty." Reason: two agents read a criterion, and the imperative omits who holds the ball. See [use case step grammar](wiki/concepts/use-case-step-grammar.md).
+
+Rule 5 (condition before command) survives inside a criterion as the flow **Trigger:** line.
 
 These rules apply to: shaping documents, spike findings, slice plans, spec edits, signal logs (drift, friction, patterns), work-log entries, verification reports, and progress-tracker updates.
 
@@ -56,17 +74,24 @@ Set once when you adopt the loop. Gates conditional sections throughout.
 
 ```
 surface: frontend | backend | fullstack
+rigor-default: spec-first
+spec-anchored-domains: [payment state, payouts, tenancy, availability, auth]   ← edit per project
+client-build: yes | no          ← yes = specs land as a PR the client approves
+brownfield: yes | no            ← yes = recovery step required before the first A3
+loop-upstream: <path>           ← docs/signals/friction/ in the repo that owns this loop document
 ```
 
 - **frontend** — browser-rendered UI (website, SPA, PWA). Verification = Playwright.
 - **backend** — API, CLI, worker, data pipeline. No browser. Verification = test suite + API assertions.
 - **fullstack** — both. Verification = Playwright + test suite + API assertions.
 
+`loop-upstream` is where RETRO sends friction whose root cause is `LOOP`. The loop document, its prompts and the starter kit improve only from signals that reach it.
+
 ---
 
 ## Prerequisite Folder Structure
 
-Scaffold this once before the first run. The loop assumes these paths exist.
+Scaffold this once before the first run. The loop assumes these paths exist. The executable form is `starter-kit/` — copy it rather than building this by hand.
 
 ```
 project-root/
@@ -77,14 +102,27 @@ project-root/
 │   │   ├── ui-context.md              ← [frontend/fullstack] theme, colors, typography, components
 │   │   ├── api-context.md             ← [backend/fullstack] endpoints, schemas, auth, error codes
 │   │   ├── progress-tracker.md        ← current phase, completed work, open items
-│   │   └── current-issues.md          ← parking lot for unknowns and TODOs
+│   │   ├── current-issues.md          ← parking lot for unknowns and TODOs
+│   │   └── anchored-criteria.md       ← registry: AC-ID → criterion → verification command → test path → feature
+│   │
+│   ├── use-cases/                     ← [spec-anchored/brownfield] UC-<n>-<kebab-name>.md, one per use case,
+│   │                                     named verbatim after its goal. System-level and permanent: survives
+│   │                                     feature close with Status moved to Complete. UC and BR numbering is
+│   │                                     global. A later feature edits an existing UC, never opens a second one.
+│   ├── entity-model.md                ← [spec-anchored] Mermaid ER diagram + attribute tables. Every noun a
+│   │                                     spec-anchored spec uses must exist here. Extended, never rewritten.
 │   │
 │   ├── design-system/                 ← [frontend/fullstack] CSS tokens, component previews, JSX examples
 │   │
+│   ├── adr/                           ← architecture decision records; structural decisions that outlive one wave
+│   ├── wayfinder/                     ← fog-clearing maps for high-fog features (workflow step 3b)
+│   │
 │   ├── shaping/
 │   │   └── <feature-name>/
-│   │       ├── feature-brief.md       ← raw feature request / user story
-│   │       ├── specs/                 ← individual spec files (one per slice)
+│   │       ├── feature-brief.md       ← problem-space output (04a): the whole feature, before slicing
+│   │       ├── specs/                 ← one spec per spec-first slice, written at SHAPE step 5 only
+│   │       │                             (spec-anchored behaviour lives in docs/use-cases/; the wave
+│   │       │                             folder keeps only the plan)
 │   │       └── shape/
 │   │           ├── <feature>-shape.md         ← shaping document (Phase 1 output)
 │   │           ├── spike-<topic>.md           ← spike findings (Phase 1 output)
@@ -95,7 +133,9 @@ project-root/
 │   │
 │   ├── loops/
 │   │   ├── feature-loop-contract.md   ← active loop state (current wave, backlog, timeline)
-│   │   └── work-log.md                ← append-only structured log of agent sessions
+│   │   ├── work-log.md                ← append-only structured log of agent sessions
+│   │   ├── templates/                 ← use case, spec and plan templates. Copy, then fill
+│   │   └── blocklist-allowlist.txt    ← phrases the blocklist grep skips, each with a reason
 │   │
 │   └── signals/
 │       ├── README.md                  ← signal schema (what goes where, format)
@@ -103,9 +143,20 @@ project-root/
 │       ├── friction/                  ← recurring implementation pain points
 │       └── patterns/                  ← reusable solutions discovered during implementation
 │
-├── CLAUDE.md                          ← agent rules (must reference this loop)
+├── scripts/
+│   └── blocklist-grep.sh              ← mechanism blocklist over specs and use cases. Never plans
+│
+├── tests/
+│   └── anchored/                      ← persisted tests for spec-anchored criteria, filed by AC-ID
+│
+├── .claude/
+│   └── skills/                        ← patterns promoted from docs/signals/patterns/ in RETRO
+│
+├── CLAUDE.md                          ← agent rules (must reference this loop). Start from starter-kit/CLAUDE.md
 └── src/ or app/                       ← implementation code
 ```
+
+`docs/design-system/`, `docs/context/ui-context.md` and `docs/context/api-context.md` are surface-conditional. Their absence on a project of the other surface is correct, not a defect.
 
 ### Codebase readiness checklist
 
@@ -117,72 +168,37 @@ Verify before the first run. If any fail, fix them first — the loop depends on
   - *frontend/fullstack*: Playwright MCP installed and configured for browser automation.
   - *backend/fullstack*: test runner configured (`pytest`, `go test`, `npm test`, etc.) with a passing baseline. API client available (curl, httpie, or test framework HTTP assertions).
 - [ ] **Git worktrees**: repo supports worktrees for parallel agent isolation. Parallel agents MUST NOT share a working directory.
+- [ ] **Blocklist grep available**: `bash scripts/blocklist-grep.sh` (shipped in `starter-kit/`) greps `docs/shaping/*/specs/` and `docs/use-cases/` for the mechanism blocklist — SMTP, JWT, token, bcrypt, hash, SHA, SQL, SELECT, INSERT, HTTP verbs, regex, stack names, exception names, identifiers, code spans, file paths. Edit its stack-name rule for your stack. It exits 0 on an empty `specs/`. See [mechanism blocklist](wiki/concepts/mechanism-blocklist.md).
+- [ ] **[brownfield]** Recovery complete: the use case diagram and the entity model are reverse-engineered from the running system into `docs/use-cases/` and `docs/entity-model.md`. Write full specifications only for the use cases about to change. Hold a baseline review with one engineer and one requirements owner. The diagram with empty boxes is the honest audit deliverable — a box with no specification behind it cannot be mistaken for one that has been reviewed.
 
 ---
 
-## CLAUDE.md Template
+## CLAUDE.md
 
-The agent rules file must reference this loop, the context files, and the three non-negotiable rules. Copy and adapt this to your project.
+The agent rules file must reference this loop, the context files, and the non-negotiable rules.
 
-```markdown
-# CLAUDE.md
+**Do not write it from scratch.** `starter-kit/CLAUDE.md` is the canonical file — copy it and fill
+the placeholders. It is kept under 150 lines on purpose: an agent reads the first third of a long
+hub, so Phase 5 prunes it every wave.
 
-## Application Building Context
+The rules below are reproduced here because this document argues for them. The starter kit is
+where they are executed. If the two disagree, the starter kit is wrong and gets corrected.
 
-Read these files **in order** before implementing or making any architectural decision:
+### Non-negotiable rules
 
-1. `docs/context/project-overview.md` — product definition, goals, features, and scope
-2. `docs/context/architecture-context.md` — system structure, boundaries, storage model, and invariants
-3. `docs/context/ui-context.md` — [frontend/fullstack] theme, colors, typography, canvas design, and component conventions
-4. `docs/context/api-context.md` — [backend/fullstack] endpoints, schemas, auth patterns, and error codes
-5. `docs/context/code-standards.md` — implementation rules and conventions
-6. `docs/context/ai-workflow-rules.md` — development workflow, scoping rules, and delivery approach
-7. `docs/context/progress-tracker.md` — current phase, completed work, open questions, and next steps
-
-Update `docs/context/progress-tracker.md` after each meaningful implementation change. If implementation changes the architecture, scope, or standards in the context files, update the relevant file before continuing.
-
-[frontend/fullstack] The design system (CSS tokens, component previews, JSX examples) lives in `docs/design-system`.
-[backend/fullstack] The API context (endpoints, schemas, auth, error codes) lives in `docs/context/api-context.md`.
-
-## Environment
-
-- **Platform:** WSL2 / Ubuntu on Windows — use bash/Unix commands only
-- **Package manager:** `pnpm` (never `npm`)
-- **Paths:** forward slashes; never Windows-style paths
-
-## Feature Engineering Loop
-
-Follow `AI engineering feature loop.md` for all feature builds. It defines a 5-phase cycle:
-SHAPE → IMPLEMENT → VERIFY → DRIFT AUDIT → RETRO.
-
-**Session start** — read these before doing anything:
-1. `docs/loops/feature-loop-contract.md` — current wave, phase, and backlog
-2. `docs/loops/work-log.md` (last 10 entries) — what happened in recent sessions
-3. `docs/signals/` — drift, friction, and patterns from prior runs
-
-**Non-negotiable rules**:
-- NEVER self-verify — implementing agents do not test their own work. Verification is Phase 3, run by a separate agent in a fresh session.
-- Trajectory flags (Phase 3) are friction signals, not blockers — unless they are hallucinated dependencies, which are treated as FAILs.
-- Run lint + type-check after EVERY slice, not after the whole wave. Fast feedback catches issues before they compound.
-- Log friction to `docs/signals/friction/` when implementation hits unexpected walls. Log spec deviations — never silently accept shortcuts.
-- All documentation output follows STE writing rules (defined in the Writing Standard section of the loop document): max 20/25 words, active voice, controlled vocabulary, one instruction per sentence.
-- Classify spec drift as EVOLUTION or SHORTCUT in Phase 4. If shortcuts > 50% of divergences, flag it — the system is drifting.
-- Append a structured entry to `docs/loops/work-log.md` when your session ends: what you picked up, what you did, what you could not resolve.
-
-## When It Gets Long — Split It
-
-Create these files as needed:
-
-CLAUDE.md (the hub)
-├── "See docs/context/project-overview.md for product definition and scope"
-├── "See docs/context/architecture-context.md for system structure and invariants"
-├── "See docs/context/code-standards.md for implementation rules"
-├── [frontend/fullstack] "See docs/design-system/design-system.md for UI components and tone of voice"
-├── [frontend/fullstack] "See docs/design-system/DESIGN.md for brand guidelines"
-├── [backend/fullstack] "See docs/context/api-context.md for endpoints, schemas, and error codes"
-├── "See AI engineering feature loop.md for the full build loop"
-└── "See docs/loops/feature-loop-contract.md for current build state"
-```
+1. **NEVER self-verify.** Implementing agents do not test their own work. Verification is Phase 3, run by a separate agent in a fresh session.
+2. **Spec = behaviour, plan = structure.** Never write files, props, or data shapes into a spec. [spec-anchored] the spec is a `UC-<n>` use case with Failure Postconditions and `BR-<n>` rules.
+3. **Acceptance criteria name the actor as the first word** — *System*, *User*, or a named external actor. Present tense, max 20 words.
+4. **A spec-anchored slice without `shape:approved` in the loop contract is not implemented.** Presence of a plan is not approval.
+5. **A behaviour deviation on a spec-anchored slice is a decision owed.** Stop, log it to `docs/context/current-issues.md`, count it as an ambiguity stop, and ask.
+6. **The verifier runs each criterion's verification command.** The exit code is the evidence. Trajectory flags are friction signals, not blockers — unless they are hallucinated dependencies, which are FAILs.
+7. **Run lint, type-check and `bash scripts/blocklist-grep.sh` after EVERY slice**, not after the whole wave.
+8. **Classify drift by layer and label in Phase 4.** Plans adapt to code. A spec changes only through EVOLUTION with re-approval, or sends a SHORTCUT back to IMPLEMENT. Shortcuts above 50% of divergences get flagged.
+9. **Log friction to `docs/signals/friction/`.** Never silently accept a shortcut. Friction the loop itself caused is root cause LOOP — RETRO sends it to `loop-upstream`.
+10. **Phase 1 (SHAPE) MUST invoke the `/shaping` skill.**
+11. **Phase 5 (RETRO) MUST apply queued architecture updates.** Do not defer — the loop is not complete until the context files reflect the implementation.
+12. **Append a work-log entry when your session ends**, including shaping minutes and ambiguity stops.
+13. **STE for all documentation output.** Acceptance criteria and flow steps are the one exception (rule 3).
 
 ---
 
@@ -200,18 +216,27 @@ Audit drift with zero unresolved divergences. Log the retrospective.
 ## Current state
 - Feature: <feature-name>
 - Surface: frontend | backend | fullstack
+- Rigor: spec-first | spec-anchored
+- Client build: yes | no
 - Wave: <N> of <total>
 - Phase: SHAPE | IMPLEMENT | VERIFY | DRIFT AUDIT | RETRO | COMPLETE
 - Specs in scope: <list or link to wave folder>
+- Use cases in scope: <UC-<n> list — the Phase 4 audit covers these and no others>
+
+## Gates
+One line per spec-anchored slice. The human edits this line by hand.
+Presence of a plan is not approval.
+
+- <slice-name>: shape:pending | shape:approved
 
 ## Backlog
 - Waves remaining: <list>
 - Blocked specs: <list with reason>
 
 ## Timeline
-| Date | Wave | Phase | Duration | Notes |
-|------|------|-------|----------|-------|
-| ...  | ...  | ...   | ...      | ...   |
+| Date | Wave | Phase | Duration | Shaping min | Ambiguity stops | Notes |
+|------|------|-------|----------|-------------|-----------------|-------|
+| ...  | ...  | ...   | ...      | ...         | ...             | ...   |
 
 ## References
 - Architecture: docs/context/architecture-context.md
@@ -221,6 +246,8 @@ Audit drift with zero unresolved divergences. Log the retrospective.
 - Issues: docs/context/current-issues.md
 - Signals: docs/signals/
 - Work log: docs/loops/work-log.md
+- [spec-anchored] Use cases: docs/use-cases/ · Entity model: docs/entity-model.md
+- [spec-anchored] Anchored criteria registry: docs/context/anchored-criteria.md
 ```
 
 ---
@@ -228,13 +255,16 @@ Audit drift with zero unresolved divergences. Log the retrospective.
 ## The Loop
 
 ```
-TRIGGER ──→ 1. SHAPE ──→ 2. IMPLEMENT ──→ 3. VERIFY ──→ 4. DRIFT AUDIT ──→ 5. RETRO
-  ▲                          │                 │               │
-  │                    per-slice:          if issues:      if divergences:
-  │                    lint + type-check   → fix issues    → fix specs
-  │                    (fast feedback)     → back to 2     → back to 3
-  │                                                             │
-  └─────────────────── next wave ◄──────────────────────────────┘
+TRIGGER ──→ 1. SHAPE ──→ [gate] ──→ 2. IMPLEMENT ──→ 3. VERIFY ──→ 4. DRIFT AUDIT ──→ 5. RETRO
+  ▲                          │                            │               │
+  │              [spec-anchored:               per-slice: │          if divergences:
+  │               human shape:approved]     lint + types  │      → plan drift: fix plans
+  │                                        (fast feedback)│      → SPEC EVOLUTION: edit
+  │                                                       │        criterion, re-approve
+  │                                            if output FAIL:  → SPEC SHORTCUT: back to 2
+  │                                            → fix issues     → if re-verify needed: back to 3
+  │                                            → back to 2                    │
+  └────────────────────────── next wave ◄───────────────────────────────────-─┘
                                                           EXIT when:
                                                           all waves complete
 ```
@@ -242,6 +272,8 @@ TRIGGER ──→ 1. SHAPE ──→ 2. IMPLEMENT ──→ 3. VERIFY ──→ 
 ### TRIGGER
 
 The human kicks off a wave. Update the loop contract with current state.
+
+[brownfield] If no baseline review exists, run the recovery step before SHAPE.
 
 ---
 
@@ -256,7 +288,8 @@ Read docs/signals/ — check drift/, friction/, patterns/ for lessons from prior
 Read docs/loops/work-log.md — last 10 entries for recent context.
 
 ## Inputs
-Read these feature specs: [docs/shaping/<feature>/specs/]
+Read the feature brief: [docs/shaping/<feature>/feature-brief.md]
+The brief covers the whole feature. It is not a spec. SHAPE writes the specs, one per slice, at step 5.
 
 ## Steps (follow in order)
 
@@ -270,7 +303,9 @@ All shaping work in this phase MUST follow the `/shaping` skill's methodology:
 - Multi-level document consistency (Big Picture → Shaping doc → Slices doc → Slice plans)
 
 ### 1. Shape
-- Use `/shaping` to populate R from specs (analyze all specs TOGETHER, not one-at-a-time), sketch shapes, run fit checks
+- **Set the rigor for this feature.** Record `spec-first` or `spec-anchored` and the reason in the shaping document. Any slice touching a spec-anchored domain (Project Profile) is spec-anchored.
+- **Run the decisions-owed check.** For each requirement, ask: what rule would an implementer have to invent? Each answer is a decision owed. List them and ask the human before slicing. A spec-anchored slice does not proceed while a decision is owed.
+- Use `/shaping` to populate R from the feature brief, sketch shapes, run fit checks
 - Map requirements against docs/context/architecture-context.md — identify conflicts, technical debts, patterns that drifted in prior waves (check docs/signals/drift/)
 - Save shaping document to docs/shaping/<feature>/shape/<feature>-shape.md
 
@@ -285,7 +320,9 @@ All shaping work in this phase MUST follow the `/shaping` skill's methodology:
 - Get user confirmation of recommended shape
 - Use `/breadboarding` (invoked through `/shaping`) to detail the selected shape into concrete affordances and wiring
 
-### 4. Dependency graph + phased waves
+### 4. Flows, dependency graph, waves
+- Cut slices by flow first: slice 1 is the main success flow, then alternative flows in business-value order. Then build the dependency graph.
+- Record a Status per use case in the slices document.
 - For each spec, extract explicit dependencies (Prerequisites, Depends on, Requires)
 - Produce:
   1. Dependency graph
@@ -300,16 +337,60 @@ All shaping work in this phase MUST follow the `/shaping` skill's methodology:
 - Use `/shaping`'s slicing methodology — vertical slices with demo-able UI
 - Create slicing document: docs/shaping/<feature>/shape/<feature>-slices.md
 - Create individual implementation plans, one per slice, per the skill's document hierarchy (Slices doc → Slice plans)
-- Each plan MUST include:
-  - Acceptance criteria (what "complete" looks like — specific, verifiable)
-    - Each criterion is one imperative sentence, max 20 words, active voice.
-    - Example: "Display an error message when the user submits an empty form."
-  - Files to create/modify (predicted)
+- Split each slice into a **spec** (behaviour) and a **plan** (structure).
+
+**Spec [spec-first]** — one file per slice in docs/shaping/<feature>/specs/<slice-name>.md,
+from docs/loops/templates/spec.md:
+  - Goal, actors, main success flow (3-9 steps)
+  - Named alternative flows `A<n>`: trigger step, ending, failure postcondition
+  - Acceptance criteria: actor-first grammar, max 20 words each
+  - Non-goals, each with the reason it is out
+  - One verification command per criterion. "manual" is allowed and must say so.
+
+**Spec [spec-anchored]** — the same behaviour, written from docs/loops/templates/use-case.md to
+docs/use-cases/UC-<n>-<kebab-name>.md, the system-level catalogue, NOT the wave folder.
+If the behaviour already has a UC-<n>, edit that file. Do not open a second one.
+Sections in order:
+  - **Overview** — UC-<n>, name as the actor's goal in an active verb phrase, primary actor
+    as a role, one-sentence goal, Status.
+  - **Preconditions** — only conditions the system enforces and a higher-level use case
+    establishes. Never re-checked inside a flow.
+  - **Main Success Scenario** — numbered from 1, no gaps, 3-9 steps, ends with the goal
+    delivered. Every step succeeds.
+  - **Alternative Flows** — one per validation. `A<n>` with a step-anchored Trigger and one
+    of two endings: resume at step N, or the use case ends. Open-ended flows are not allowed.
+  - **Postconditions** — Success and Failure, both non-empty. The failure postcondition names
+    what rolls back and what stays unchanged.
+  - **Business Rules** — BR-<n>, globally unique, own section, cited from the steps and flows
+    that depend on them. A rule is stated once.
+  - Acceptance criteria carry AC-<feature>-NNN IDs and one verification command each.
+  - Every noun exists in docs/entity-model.md, referenced by name and never described. If a
+    noun is missing, extend the entity model first — that edit is part of the slice.
+
+**Pass-1 failure sweep**: for every step containing "validates", name the failure. For every
+external actor, name "no response" and "wrong response". Keep only failures the system can
+detect and must handle.
+
+**Plan** — in the wave folder, from docs/loops/templates/plan.md:
+  - Files to create/modify (predicted), components, props, data shapes
   - Dependencies on other slices
+  - `Implements: UC-<n> flows <main | A1 | A2 ...>` when spec-anchored
   - DO NOT include self-testing — verification is a separate phase
+
+**Self-check before saving a spec**: could a stakeholder confirm this step? What would the AI
+have to invent? Is it still true on a new stack? The blocklist grep passes.
+
+[spec-anchored] Status moves on evidence: **Draft** while writing, **Reviewed** once the
+specification checklist passes, **Approved** once the human edits the gate line. Status and the
+gate are one decision recorded twice — **the `## Gates` line in the loop contract is
+authoritative** and the Status field mirrors it. If they disagree, the contract wins and RETRO
+logs the mismatch as friction.
 
 ## Side effects
 - Append placeholders/unknowns to docs/context/current-issues.md
+- Record shaping minutes in the loop contract timeline
+- [spec-anchored] Ask the human to edit `<slice>: shape:approved` in the loop contract
+- [client-build] Open the spec as a PR. The client's approval is the gate.
 - Ask me if any decisions are unclear
 
 ## References
@@ -321,6 +402,7 @@ All shaping work in this phase MUST follow the `/shaping` skill's methodology:
 
 ## Constraints
 - DO NOT IMPLEMENT — planning and documents only
+- Acceptance criteria use actor-first grammar, not imperative (Writing Standard rule 8)
 - Write all output documents (shape, spikes, slices, plans) in STE:
   - Max 20 words per instruction sentence, 25 per descriptive sentence.
   - Active voice. One instruction per sentence. Condition before command.
@@ -345,6 +427,7 @@ Read docs/context/progress-tracker.md.
 Implement [docs/shaping/<feature>/shape/wave-<N>/] in parallel.
 
 ## Rules
+0. Read `## Gates` in the loop contract. Skip any spec-anchored slice without `shape:approved`.
 1. Spin up one agent per slice (use worktrees for isolation)
 2. Each agent reads these files before it starts:
    - Its slice plan
@@ -357,6 +440,7 @@ Implement [docs/shaping/<feature>/shape/wave-<N>/] in parallel.
      - type-check
      - build
      - [backend/fullstack] unit tests for changed modules
+     - blocklist grep on the slice's spec
    - If any fail → fix before moving to next slice
    - DO NOT self-verify. These are the verifier's job (Phase 3):
      - Playwright browser testing
@@ -364,18 +448,23 @@ Implement [docs/shaping/<feature>/shape/wave-<N>/] in parallel.
      - Integration tests
 4. When a slice is complete:
    - Mark it as implemented in docs/context/progress-tracker.md
-   - Update the spec file with any deviations (note what changed and WHY)
+   - Structural deviation → note it on the **plan**, with WHY
+   - Behaviour deviation on a spec-first slice → note it on the spec for Phase 4
+   - Behaviour deviation on a spec-anchored slice → that is a decision owed. Stop. Log it to
+     docs/context/current-issues.md, count it as an ambiguity stop, and do not proceed.
 5. Park any unclear detail or TODO in docs/context/current-issues.md
 6. If implementation hits unexpected friction:
    - Log it in docs/signals/friction/<topic>.md with format:
      - Date
      - Spec
      - Description
-     - Root cause: CODEBASE | AGENT | SPEC
+     - Root cause: CODEBASE | AGENT | SPEC | LOOP
+     - LOOP = the loop document, a phase prompt or the starter kit caused it
 7. Append a work-log entry when complete:
    - What: which slices implemented
    - Result: pass/fail per slice, any deviations
    - Unresolved: what could not be completed
+   - Ambiguity stops: <count>
 
 ## References
 - Shape: docs/shaping/<feature>/shape/<feature>-shape.md
@@ -386,6 +475,7 @@ Implement [docs/shaping/<feature>/shape/wave-<N>/] in parallel.
 ## Constraints
 - DO NOT self-verify — a separate verifier handles that (Phase 3)
 - DO NOT modify specs to match shortcuts — log deviations, the drift audit classifies them
+- DO NOT edit a spec-anchored criterion. That is a Phase 4 EVOLUTION with human re-approval.
 - Write all documentation updates (progress-tracker, spec deviation notes, friction signals, work-log entries) in STE:
   - Max 25 words per sentence. Active voice. No contractions.
   - Use terms from the Controlled Vocabulary table.
@@ -406,10 +496,14 @@ Implement [docs/shaping/<feature>/shape/wave-<N>/] in parallel.
 You are a verifier. You did NOT implement this code. Your job is to verify it works AND that it was built well.
 
 ## Inputs
-- Specs: [docs/shaping/<feature>/shape/wave-<N>/]
+- Specs: [spec-first] docs/shaping/<feature>/specs/ — the slices in this wave.
+  [spec-anchored] the UC-<n> files the loop contract lists.
+- Plans: [docs/shaping/<feature>/shape/wave-<N>/] — structure only, for the trajectory check
 - Files changed: [list from git diff or progress-tracker]
 - Git diff: [git diff main..HEAD or equivalent — the actual changes]
 - Surface: [frontend | backend | fullstack]
+- Verification commands per criterion (from the spec)
+- [spec-anchored] Registry: docs/context/anchored-criteria.md
 - [frontend/fullstack] App URL: [localhost:XXXX]
 - [backend/fullstack] API base URL: [localhost:XXXX] or test command: [npm test / pytest / go test]
 - Known patterns: docs/signals/patterns/
@@ -417,7 +511,7 @@ You are a verifier. You did NOT implement this code. Your job is to verify it wo
 ## Steps
 
 ### Step 1 — Read acceptance criteria
-Read each slice's acceptance criteria from its plan.
+Read each slice's acceptance criteria from its spec or use case. A plan holds no criteria.
 
 ### Step 2 — Output evaluation (does it work?)
 
@@ -441,8 +535,15 @@ Read each slice's acceptance criteria from its plan.
 
 **[fullstack] — Both of the above.** Run backend verification first (API must work before UI can).
 
-For each acceptance criterion, report:
-- PASS: criterion met (with screenshot evidence [frontend] or command output [backend])
+For each acceptance criterion:
+1. Run its verification command. The exit code is the evidence. Do not invent a check.
+2. If the criterion says "manual", verify by hand and state plainly that it was manual.
+3. Confirm every named alternative flow has a criterion that passed.
+4. Any empty, error or loading state with no named flow → log SPEC friction. Do not guess the
+   correct behaviour. [spec-anchored] A step citing a BR-<n> with no matching flow is the same defect.
+
+Report per criterion:
+- PASS: criterion met (exit code, plus screenshot evidence [frontend])
 - FAIL: criterion not met (with what happened vs what was expected)
 - BLOCKED: could not test (with reason)
 
@@ -469,8 +570,8 @@ For each check, report:
 Write verification report to docs/shaping/<feature>/shape/wave-<N>/wave-<N>-verify.md:
 
 ### Output Evaluation
-| Slice | Criterion | Status | Evidence |
-|-------|-----------|--------|----------|
+| Slice | Criterion | Command | Exit code | Status | Evidence |
+|-------|-----------|---------|-----------|--------|----------|
 
 ### Trajectory Evaluation
 | Slice | Check | Status | Finding |
@@ -480,6 +581,13 @@ Write verification report to docs/shaping/<feature>/shape/wave-<N>/wave-<N>-veri
 - Output: <X>/<Y> criteria passed
 - Trajectory: <X> flags raised
 - Verdict: PASS | PASS WITH FLAGS | FAIL
+
+## Step 2b — Persist [spec-anchored]
+Write one browserless or integration test per criterion under tests/anchored/<AC-ID>.test.*.
+Register the path in docs/context/anchored-criteria.md.
+A test for a criterion on an alternative flow asserts that flow's **failure postcondition**, not
+only the error message. What rolled back and what stayed unchanged is the part that regresses
+silently.
 
 ## If any output FAIL
 Create a fix issue per failure in docs/context/current-issues.md with:
@@ -495,7 +603,7 @@ These feed into Phase 5 (RETRO) for harness improvement — not into immediate r
 Exception: hallucinated dependencies are treated as output FAILs (they will break in production).
 
 ## Constraints
-- READ-ONLY — do not modify any source code
+- READ-ONLY on src/. The verifier writes only the report and tests/anchored/.
 - Do not access the implementing agent's reasoning or conversation
 - Output eval: test only against acceptance criteria — nothing more, nothing less
 - Trajectory eval: assess against slice plans, architecture docs, and known patterns — not personal preference
@@ -518,34 +626,49 @@ Read docs/loops/feature-loop-contract.md.
 
 ## Task
 Compare the current implementation in src/ (or app/) and docs/context/progress-tracker.md
-against the REMAINING (unimplemented) specs in docs/shaping/<feature>/specs/.
+against the REMAINING (unimplemented) **plans** (structure) and **specs** (behaviour).
 
-For each unimplemented spec, check whether:
-1. It references files, exports, props, or data shapes that have changed
-2. It assumes a component API or pattern that was implemented differently
-3. It depends on a spec whose implementation deviated from its original spec
+Scope: only the plans and use cases the loop contract lists for this feature. NOT the whole of
+docs/use-cases/. A permanent catalogue is not a standing audit surface — a use case at Status
+Complete that this feature does not touch is out of scope.
+
+For each remaining artifact, check whether:
+1. A PLAN references files, exports, props, or data shapes that have changed
+2. A PLAN assumes a component API or pattern that was implemented differently
+3. It depends on a slice whose implementation deviated from its plan or spec
+4. A SPEC's flow or criterion is no longer true given the implemented behaviour
 
 ## For each divergence found
-1. State: the spec file, the divergent assumption, what actually exists now
-2. CLASSIFY the divergence:
+1. State: the file, the divergent assumption, what actually exists now
+2. Name the LAYER: PLAN or SPEC
+3. CLASSIFY the divergence:
    - (a) EVOLUTION — the implementation found a genuinely better approach
      (simpler API, better pattern, architectural improvement)
    - (b) SHORTCUT — the implementation took an easier path
      (skipped edge cases, simplified component API, fewer states)
-3. Apply the minimal spec edit to align with reality
-4. Log to docs/signals/drift/<spec-slug>.md with format:
+4. Apply the action for that layer and label:
+   - **PLAN drift, either label** → minimal plan edit. Plans adapt to code.
+   - **SPEC EVOLUTION** → edit the criterion, never append a note. Set the use case Status to
+     Reviewed. [spec-anchored] reset the gate to `shape:pending` for human re-approval.
+   - **SPEC SHORTCUT** → create a fix issue. [spec-anchored] the wave returns to IMPLEMENT
+     before it closes. [spec-first] may park as tech debt, with the reason recorded.
+5. Log to docs/signals/drift/<spec-slug>.md with format:
    - Date
-   - Spec
+   - Spec or plan
    - What diverged
+   - Layer: PLAN | SPEC
    - Classification: EVOLUTION | SHORTCUT
+   - Action: plan edit | criterion edit + re-approval | fix issue | tech debt
    - Why (one sentence)
 
 ## Quality ratchet
 After classifying all divergences, report the evolution/shortcut ratio for this wave.
+Report the ratio separately for the PLAN and SPEC layers.
 If shortcuts > 50%, flag this explicitly — the system may be drifting toward lower quality.
 
 ## Constraints
-- DO NOT change implemented code — specs adapt to code, not reverse
+- This phase changes no code. Plans adapt to code. Specs change only through EVOLUTION with
+  re-approval, or send a SHORTCUT back to IMPLEMENT.
 - If any divergences require re-verification → return to Phase 3 (VERIFY)
 - Write drift signals in STE:
   - Each field (What diverged, Why): one sentence, max 25 words, active voice.
@@ -580,11 +703,17 @@ Review docs/signals/friction/ entries from this wave.
 - Which friction was the agent's fault? → Improve CLAUDE.md or agent rules
 - Which was the codebase's fault? → Create a refactoring issue
 - Which was the spec's fault? → Improve shaping heuristics
+- Which was the loop's fault (root cause LOOP)? → Copy the file to `loop-upstream` (Project
+  Profile) as `<project>--<topic>.md`. Do not patch the local copy of the loop document.
+- Is a SPEC friction really the loop's fault? Ask: would the same failure recur on another
+  project that follows the loop exactly? If yes, re-label it LOOP and copy it upstream.
 
 ### 3. Drift analysis
 Review docs/signals/drift/ entries from this wave.
 - Legitimate evolutions → update docs/context/architecture-context.md
-- Shortcuts → add to docs/context/current-issues.md as tech debt
+- [spec-first] Shortcuts → add to docs/context/current-issues.md as tech debt
+- [spec-anchored] Shortcuts → confirm each one returned to IMPLEMENT before the wave closed
+- Confirm every use case Status matches its `## Gates` line. A mismatch is friction — log it.
 
 ### 3b. Apply queued architecture updates
 Check the build order / specs for any "Architecture Context Updates Needed" sections
@@ -610,12 +739,30 @@ What was shaped well? → Extract as a shaping heuristic
 - Mark wave as complete
 - Update docs/context/progress-tracker.md
 
+### 7. Prune
+The hub only grows unless something removes from it. For CLAUDE.md and each docs/context/ file,
+ask of every line: would removing this line cause the agent to make mistakes?
+- No → remove it, or move it to a spoke file
+- Report the line count per file
+- FLAG if CLAUDE.md exceeds 150 lines. The hard ceiling is 400 — an agent reads the first third.
+
+### 8. Promote
+Any pattern marked `Reusable? YES` that was first used in two or more features becomes a skill.
+- Create .claude/skills/<pattern>/SKILL.md
+- Mark the pattern file `Promoted to: skill`
+
 ## Append work-log entry
 - Wave: <N>
 - Duration: <time>
-- Evolution/shortcut ratio: <X>/<Y>
+- Shaping minutes: <count>
+- Ambiguity stops: <count>
+- Evolution/shortcut ratio: <X>/<Y> (PLAN and SPEC layers separately)
 - Patterns extracted: <count>
+- Anchored criteria added: <count>
+- Tests persisted: <count>
+- CLAUDE.md lines: <count>
 - Friction logged: <count>
+- LOOP friction sent upstream: <count>
 - Key learning: <one sentence>
 
 ## Constraints
@@ -635,6 +782,13 @@ The loop exits when ALL of these are true:
 3. All drift is audited with zero unresolved divergences
 4. Every wave has a logged retrospective
 5. Loop contract shows Phase: COMPLETE
+6. [spec-anchored] Every criterion has a passing test in tests/anchored/ and a registry row, and
+   every use case has non-empty Success and Failure Postconditions
+7. [spec-anchored] Every use case the feature touched has its Status moved, and every noun it
+   uses exists in docs/entity-model.md
+8. [spec-anchored] All gates read `shape:approved`
+9. [client-build] The close-out carries an honest-limits note: what was measured, what was not,
+   and what the operator brought that the method did not
 
 If waves remain → return to TRIGGER for the next wave.
 
@@ -655,9 +809,11 @@ Each run's outputs become the next run's inputs — this is what makes it a loop
 ### drift/<spec-slug>.md
 Spec divergence log. Created during Phase 4 (Drift Audit).
 - Date:
-- Spec:
+- Spec or plan:
 - What diverged:
+- Layer: PLAN | SPEC
 - Classification: EVOLUTION | SHORTCUT
+- Action: plan edit | criterion edit + re-approval | fix issue | tech debt
 - Why:
 
 Format: Each field value is one sentence, max 25 words, active voice.
@@ -667,10 +823,12 @@ Recurring implementation pain point. Created during Phase 2 (Implement).
 - Date:
 - Spec:
 - Description:
-- Root cause: CODEBASE | AGENT | SPEC
+- Root cause: CODEBASE | AGENT | SPEC | LOOP
 - Suggested fix:
 
 Format: Description and Suggested fix are each one sentence, max 25 words, active voice.
+LOOP means the loop document, a phase prompt or the starter kit caused the friction. RETRO copies
+LOOP friction to the loop's upstream repo (Project Profile `loop-upstream`).
 
 ### patterns/<pattern-name>.md
 Reusable solution discovered during implementation. Created during Phase 5 (Retro).
@@ -679,6 +837,7 @@ Reusable solution discovered during implementation. Created during Phase 5 (Retr
 - Solution:
 - First used in:
 - Reusable? YES | MAYBE | NO
+- Promoted to: skill | none
 
 Format: Problem and Solution are each one sentence, max 25 words. Solution may include a code snippet after the sentence.
 
@@ -687,6 +846,8 @@ Format: Problem and Solution are each one sentence, max 25 words. Solution may i
 - Filename = slugified topic, no dates in filename
 - Signals are never deleted — they accumulate
 - Phase 1 (Shape) MUST read signals/ before planning
+- A pattern that recurs across two features is promoted to a skill in RETRO
+- LOOP friction is copied upstream in RETRO, named `<project>--<topic>.md`
 - All signal prose follows STE: active voice, max 25 words per sentence, controlled vocabulary
 ```
 
@@ -717,8 +878,16 @@ Each bullet value is one sentence, max 25 words, active voice. Use terms from th
 
 | Phase | Who | Input | Output | Decision point |
 |-------|-----|-------|--------|----------------|
-| SHAPE | Human + agent | Feature brief, signals/ | Specs, waves, slice plans | User confirms shape |
+| SHAPE | Human + agent | Feature brief (feature-brief.md), signals/ | Specs (one per slice), waves, slice plans | User confirms shape; [spec-anchored] user sets shape:approved |
 | IMPLEMENT | Parallel agents (worktrees) | Slice plans | Code, friction signals | Per-slice: lint/type-check pass? |
-| VERIFY | Separate fresh agent | Specs + changed files + git diff + patterns | Verify report (output + trajectory) | Any FAIL → back to IMPLEMENT; flags → friction signals |
-| DRIFT AUDIT | Agent | Remaining specs vs reality | Drift signals, patched specs | Any divergences → back to VERIFY |
-| RETRO | Agent | All signals from wave | Patterns, updated harness | Waves remaining → next TRIGGER |
+| VERIFY | Separate fresh agent | Specs + changed files + git diff + patterns + verification commands | Verify report (command + exit code per criterion) + tests/anchored/ | Any FAIL → back to IMPLEMENT; flags → friction signals |
+| DRIFT AUDIT | Agent | Remaining plans and specs in scope vs reality | Plan drift patched; SPEC EVOLUTION re-approved; SPEC SHORTCUT → IMPLEMENT | Any divergences → back to VERIFY |
+| RETRO | Agent | All signals from wave | Patterns, skills, pruned hub, LOOP friction sent upstream | Waves remaining → next TRIGGER |
+
+<!-- provenance -->
+---
+
+*Vendored copy. Source: `AI engineering feature loop.md` at the root of the second-brain vault, copied into proj-astro on 2026-09-24 (v2.3). Do not edit this copy — change the source, re-copy, then run `python3 scripts/loop-copies.py --stamp` in the vault. Links to `starter-kit/`, `scripts/loop-copies.py` and `wiki/` resolve in the vault, not in this repo. Record this project's Project Profile in `docs/loops/feature-loop-contract.md`, not here.*
+
+sha256: d6f329b1562b178a7c2b9d3850dbc3ad6c8d65462cf3559aa59b3ae7ad216d63 · checked: 2026-09-24
+<!-- /provenance -->
