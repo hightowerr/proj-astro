@@ -1206,3 +1206,19 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Logged to current-issues (Low)**: `/dev` in production, the orphaned `setup-checklist.tsx` with `/api/diagnostics`, and the unused OpenRouter vars on Vercel.
 - **Not done**: merge (owner), and staging/production 404 checks after merge. The CLAUDE.md rule 7 "blocklist grep" is still undefined.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-09-23] pipeline fix | #114 live checks + JSM audit follow-ups (B4 `/dev`, diagnostics, env vars, B7, rule 7)
+
+- **#114 production**: squash-merged as `8bc34cc`. On www.showup.dev, `/chat` and `/api/chat` (GET and POST) return 404. `/`, `/login` and `/book/trimz` return 200. Anonymous `/dev` returns 307 and anonymous `/api/diagnostics` returns 404. The sitemap and robots have no `chat`.
+- **#114 staging**: staging lacked #111 and #114. The owner pushed the merge `f371ff7`, and `vercel curl` shows the same results as production. This was the first staging boot with #111. `TWILIO_TEST_MODE` is set there, and the app boots, so `isProductionRuntime()` keeps staging out of production mode.
+- **Owner decisions**: delete `/dev`, delete `setup-checklist.tsx` and `GET /api/diagnostics`, remove the OpenRouter vars from Vercel, and do B7 now. B6 waits for its own SHAPE session.
+- **Done**: deleted `src/app/dev/`, `src/app/api/diagnostics/route.ts` and `src/components/setup-checklist.tsx`. Removed `/dev` from `proxy.ts`, `session.ts` and `robots.ts`. Updated `app-breadboard.md`. `vercel env rm` removed the three vars from all three environments.
+- **B7**: pinned `better-auth`, `@polar-sh/better-auth`, `@polar-sh/sdk`, `drizzle-orm` and `drizzle-kit` exact at their installed versions. Only the lockfile specifiers change. `next` was already pinned, so the audit text was out of date. Added the policy to `code-standards.md` § Dependencies.
+- **Rule 7**: `code-standards.md` § Blocklist Grep now defines the blocklist grep as the Deep Ledger `--color-*` check on the branch diff.
+- **Orphan check (friction lesson from #114)**: deleting `/dev` leaves `src/components/auth/user-profile.tsx` with no caller. The permission classifier blocked that deletion. VERIFY failed AC-8b on it. The owner then approved the deletion, and the file is now deleted. `ui/skeleton` also has no caller now. It stays, as `curator-chip` and `mode-toggle` do.
+- **Checks**: stale `.next/types` from an earlier build referenced the deleted routes, so `next typegen` regenerated them. After that, `pnpm check` exits 0 with 2 pre-existing warnings, and the blocklist grep finds nothing.
+- **VERIFY 1**: FAIL, 22/23. The failure was AC-8b, the `user-profile.tsx` orphan. There were two flags: the orphan, and the blocklist grep. The grep used local `master`, which was stale, and it passed on exit 1. Fix: deleted `user-profile.tsx`. The blocklist grep now uses `origin/master` after a fetch, with `!`, so exit 0 is a pass.
+- **Not done**: re-VERIFY, merge, and staging and production checks. The owner revokes the OpenRouter key. B6 needs SHAPE.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

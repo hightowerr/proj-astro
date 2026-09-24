@@ -68,7 +68,6 @@
 
 | Route | File | Purpose | Notes |
 |-------|------|---------|-------|
-| `/dev` | `src/app/dev/page.tsx` | Dev hub — signed-in profile summary | Client-side auth; renamed from `/dashboard` to resolve naming collision |
 | `/profile` | `src/app/profile/page.tsx` | User account settings, activity | Client-side auth; redirects to `/` if not logged in |
 
 ---
@@ -164,7 +163,7 @@ Session expiry / orphaned session
 | Issue | Detail |
 |-------|--------|
 | ~~`/design-system` orphan~~ | **Resolved** — page deleted; canonical reference is `docs/design-system/` |
-| ~~`/dashboard` vs `/app/dashboard`~~ | **Resolved** — `/dashboard` renamed to `/dev`; satellite references updated across session, proxy, robots, not-found; sitemap entry removed |
+| ~~`/dashboard` vs `/app/dashboard`~~ | **Resolved** — `/dashboard` renamed to `/dev`; satellite references updated across session, proxy, robots, not-found; sitemap entry removed. `/dev` deleted 2026-09-23 (JSM audit B4) |
 | ~~`/app/settings/services/[id]`~~ | **Resolved — intentional master-detail design; no `[id]` route needed.** The services page is a two-pane inline editor (list + sticky editor card) with full dirty-state guard, discard confirmation, and mobile responsive switching. A dedicated route would destroy list context and orphan the dirty-state machine. |
 | ~~`/chat` is not in app nav~~ | **Resolved — route deleted 2026-09-22** (JSM audit B4). Starter-kit residue from `agentic-coding-starter-kit`, contradicting `project-overview.md` non-goal #6 ("In-app chat or messaging"). Page, `POST /api/chat`, four OpenRouter/AI-SDK dependencies and three env vars removed. |
 | ~~`/profile` is not in app nav~~ | **Resolved** — Desktop sidebar footer user card and mobile header avatar are now `Link` components pointing to `/profile`. Tech debt: `/profile` uses client-side auth; all other `/app/*` pages use server-side `requireAuth()` — migrate when page scope grows. |
@@ -233,7 +232,6 @@ Session expiry / orphaned session
 | Route | Method | Purpose |
 |-------|--------|---------|
 | `/api/search` | GET | Global search |
-| `/api/diagnostics` | GET | System diagnostics — signed-in only, 404 otherwise (audit B2) |
 | `/api/diagnostic` | POST | Client diagnostic echo from the booking form under Playwright; 404 in production (audit B2/B5) |
 | `/api/debug-env` | GET | Debug environment config (dev only) |
 
@@ -246,6 +244,6 @@ Based on the gaps found:
 1. ~~**Profile page is unreachable**~~ — **Resolved:** sidebar footer user card and mobile header avatar now link to `/profile`
 2. ~~**Chat page is unreachable**~~ — **Resolved by deletion 2026-09-22** (JSM audit B4): the feature contradicted non-goal #6 and its only exposure was OpenRouter spend
 3. ~~**No booking link in app**~~ — **Resolved:** `AtelierDashboard` on `/app` now surfaces the public booking URL with open + copy actions
-4. ~~**`/dashboard` naming confusion**~~ — **Resolved:** renamed to `/dev`
+4. ~~**`/dashboard` naming confusion**~~ — **Resolved:** renamed to `/dev`, then deleted 2026-09-23 (JSM audit B4)
 5. ~~**`/design-system` orphan**~~ — **Resolved:** page deleted; use `docs/design-system/` as the canonical design reference
-6. ~~**Duplicate API endpoints** — `/api/diagnostics` and `/api/diagnostic` may be duplicates~~ — not duplicates: `GET /api/diagnostics` is the readiness report (now session-gated), `POST /api/diagnostic` is the booking-form event echo (now non-production only). Both audited 2026-09-22.
+6. ~~**Duplicate API endpoints** — `/api/diagnostics` and `/api/diagnostic` may be duplicates~~ — not duplicates: `GET /api/diagnostics` is the readiness report (now session-gated), `POST /api/diagnostic` is the booking-form event echo (now non-production only). Both audited 2026-09-22. `GET /api/diagnostics` deleted 2026-09-23: its only caller, the unused `setup-checklist.tsx`, went with it.
