@@ -1237,3 +1237,17 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **VERIFY 1**: FAIL, 22/23. The failure was AC-8b, the `user-profile.tsx` orphan. There were two flags: the orphan, and the blocklist grep. The grep used local `master`, which was stale, and it passed on exit 1. Fix: deleted `user-profile.tsx`. The blocklist grep now uses `origin/master` after a fetch, with `!`, so exit 0 is a pass.
 - **Not done**: re-VERIFY, merge, and staging and production checks. The owner revokes the OpenRouter key. B6 needs SHAPE.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-09-24] pipeline verify | PR #115 re-VERIFY, #113 merge, staging, blocklist grep fix
+
+- **Picked up**: the owner asked for the next issue, then to merge PR #115 and PR #113, then to re-verify #115.
+- **Merges**: #115 squash-merged as `77a1a56`. #113 (#89 plain-text email part) conflicted on this work log only. Both sides were additive, so the merge kept all entries in date order. #113 squash-merged as `22538ae`. #89 stays open until a production confirmation email reaches an inbox.
+- **Re-VERIFY (fresh agent, criteria from the audit and the PR)**: PASS WITH FLAGS, 16/17. `pnpm check` exit 0. `pnpm build:ci` exit 0, with no `/dev` or `/api/diagnostics` in the manifest. 687/688 tests pass. The failure, `appointments/route.test.ts`, also fails on `master`. Production (`22538ae`): `/dev` and `/api/diagnostics` return 404, and `/`, `/login` and `/book/trimz` return 200. AC-15 (staging) was BLOCKED.
+- **Staging**: merged `origin/master` into `staging` as `61dcd52`. On that deploy, `vercel curl` returns 404 for `/dev` and `/api/diagnostics`, and 200 for `/`, `/login` and `/book/trimz`. AC-15 now passes.
+- **Flag 1, `ui/skeleton` has no caller**: the owner kept it. `code-standards.md` § Orphan Check now exempts `src/components/ui/` primitives. VERIFY fails orphaned feature code only.
+- **Flag 2, lockfile**: two `@esbuild-kit` lines changed their tarball URL, besides the five specifiers. No behaviour change. The PR claim "specifiers only" was not exact.
+- **Flag 3, blocklist grep false pass**: after merge, `origin/master...HEAD` is empty, so the grep passed on any code. `scripts/blocklist-grep.sh` (`pnpm blocklist`) now exits 2 when HEAD has no commits beyond `BASE`. All three exits tested: 2 on the `master` tip, 0 with `BASE=77a1a56~1` at `77a1a56`, 1 on a temporary commit that added `var(--color-bad)`.
+- **Not done**: SHAPE for #57 and #58, which is next.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
