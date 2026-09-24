@@ -23,8 +23,13 @@ The design system (CSS tokens, component previews, JSX examples) lives in `docs/
 
 ## Feature Engineering Loop
 
-Follow `AI engineering feature loop.md` for all feature builds. It defines a 5-phase cycle:
+Follow `AI engineering feature loop.md` (v2.2) for all feature builds. It defines a 5-phase cycle:
 SHAPE → IMPLEMENT → VERIFY → DRIFT AUDIT → RETRO.
+
+**Rigor**: set per feature at SHAPE, not per project. Spec-anchored covers payment state, payouts,
+tenancy, availability and auth — which is most of what ShowUp does. A spec-anchored slice is written
+as a use case in `docs/use-cases/`, carries stable `AC-` criterion IDs, a verification command per
+criterion, a persisted test under `tests/anchored/`, and a human gate before IMPLEMENT.
 
 **Session start** — read these before doing anything:
 1. `docs/loops/feature-loop-contract.md` — current wave, phase, and backlog
@@ -32,13 +37,22 @@ SHAPE → IMPLEMENT → VERIFY → DRIFT AUDIT → RETRO.
 3. `docs/signals/` — drift, friction, and patterns from prior runs
 
 **Non-negotiable rules**:
-- NEVER self-verify — implementing agents do not test their own work. Verification is Phase 3, run by a separate agent in a fresh session.
-- Run `pnpm check` (lint + typecheck) after EVERY slice, not after the whole wave. Fast feedback catches errors before they compound.
-- Log friction to `docs/signals/friction/` when implementation hits unexpected walls. Log spec deviations — never silently accept shortcuts.
-- Classify spec drift as EVOLUTION or SHORTCUT in Phase 4. If shortcuts > 50% of divergences, flag it — the system is drifting.
-- Append a structured entry to `docs/loops/work-log.md` when your session ends: what you picked up, what you did, what you couldn't resolve.
-- Phase 1 (SHAPE) MUST invoke the `/shaping` skill. All shaping work follows its methodology — R/S notation, fit checks, breadboarding, multi-level document consistency.
-- Phase 5 (RETRO) MUST apply queued architecture updates. Check the build order / specs for "Architecture Context Updates Needed" sections (new invariants, flow changes, env vars, routes) and apply them to the relevant context files. Do not defer — the loop is not complete until context files reflect the implementation.
+1. **NEVER self-verify.** Implementing agents do not test their own work. Verification is Phase 3, run by a separate agent in a fresh session.
+2. **Spec = behaviour, plan = structure.** Never write files, props, or data shapes into a spec. [spec-anchored] the spec is a `UC-<n>` use case with Failure Postconditions and `BR-<n>` rules.
+3. **Acceptance criteria name the actor as the first word** — *System*, *User*, or a named external actor. Present tense, max 20 words.
+4. **A spec-anchored slice without `shape:approved` in the loop contract is not implemented.** Presence of a plan is not approval.
+5. **A behaviour deviation on a spec-anchored slice is a decision owed.** Stop, log it to `docs/context/current-issues.md`, count it as an ambiguity stop, and ask.
+6. **The verifier runs each criterion's verification command.** The exit code is the evidence. Trajectory flags are friction signals, not blockers — unless they are hallucinated dependencies, which are FAILs.
+7. **Run `pnpm check` (lint + typecheck) plus the blocklist grep after EVERY slice**, not after the whole wave. Fast feedback catches errors before they compound.
+8. **Classify drift by layer and label in Phase 4.** Plans adapt to code. A spec changes only through EVOLUTION with re-approval, or sends a SHORTCUT back to IMPLEMENT. If shortcuts > 50% of divergences, flag it — the system is drifting.
+9. **Log friction to `docs/signals/friction/`** when implementation hits unexpected walls. Never silently accept a shortcut.
+10. **Phase 1 (SHAPE) MUST invoke the `/shaping` skill.** All shaping work follows its methodology — R/S notation, fit checks, breadboarding, multi-level document consistency.
+11. **Phase 5 (RETRO) MUST apply queued architecture updates.** Check the build order / specs for "Architecture Context Updates Needed" sections (new invariants, flow changes, env vars, routes) and apply them to the relevant context files. Do not defer — the loop is not complete until context files reflect the implementation.
+12. **Append a structured entry to `docs/loops/work-log.md`** when your session ends: what you picked up, what you did, what you could not resolve, shaping minutes, and ambiguity stops.
+13. **STE for all documentation output** — max 20 words per instruction, 25 per explanation, active voice, no contractions, controlled vocabulary. Acceptance criteria and flow steps are the one exception (rule 3).
+
+**Hub budget**: this file stays under 150 lines. RETRO prunes it — would removing this line cause
+the agent to make mistakes?
 
 ---
 

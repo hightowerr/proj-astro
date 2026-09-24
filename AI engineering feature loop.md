@@ -1,4 +1,4 @@
- # Feature Engineering Loop v2.3
+ # Feature Engineering Loop v2.4
 
 A closed engineering loop for building features with AI agents. Not a linear procedure — a cycle with a trigger, decision points, and an exit condition. Each run compounds into the next via shared signals and retrospectives.
 
@@ -6,7 +6,7 @@ A closed engineering loop for building features with AI agents. Not a linear pro
 
 **Scaffold**: `starter-kit/` holds the executable form of this document — CLAUDE.md, the folder structure, and the signal schemas, ready to copy into a new project.
 
-Sources: [Feature Loop Systems Review](wiki/synthesis/feature-loop-systems-review.md) — analysis from loop engineering trilogy + Donella Meadows' systems dynamics. v2.2 folds in [AIUP](wiki/synthesis/spec-driven-development-vs-feature-loop.md), [use-case craft](wiki/synthesis/writing-use-cases-vs-feature-loop.md) and [the Definitive Guide](wiki/synthesis/sdd-definitive-guide-vs-feature-loop.md). v2.3 (2026-09-24) applies the first project's feedback (MA Carlton): the feature brief is separated from slice specs, friction gains root cause LOOP with a `loop-upstream` path, and the starter kit ships templates and the blocklist script.
+Sources (synthesis pages in the second-brain vault): Feature Loop Systems Review — analysis from loop engineering trilogy + Donella Meadows' systems dynamics. v2.2 folds in AIUP, use-case craft and the Definitive Guide. v2.3 (2026-09-24) applies the first project's feedback (MA Carlton): the feature brief is separated from slice specs, friction gains root cause LOOP with a `loop-upstream` path, and the starter kit ships templates and the blocklist script. v2.4 (2026-09-24) adds step 4b as `prompts/04b-design.md` (design reference once, board brief per wave), counts pattern reuse per slice so promotion can fire in a single-feature project, and makes the kit readable outside the vault.
 
 ---
 
@@ -21,6 +21,7 @@ This document uses each term below with one meaning only. When you read or write
 | **wave** | A batch of slices that the loop processes together in one cycle | Scheduling unit |
 | **slice** | The smallest independently implementable unit of work. One slice = one plan file, one agent, one worktree | Work unit |
 | **feature brief** | The problem-space output for one feature: goal, actors, flows, criteria and non-goals at feature level. SHAPE reads it and cuts it into slices. It is not a spec | `docs/shaping/<feature>/feature-brief.md` |
+| **design reference** | [frontend/fullstack] The feature's tokens, screen inventory, states and copy bank in `docs/design-system/`, written once by `prompts/04b-design.md`. Boards cite its IDs | `docs/design-system/` |
 | **spec** | A file that defines the **behaviour** of one slice: actors, flows, acceptance criteria, non-goals. Never files, props, or data shapes. Only SHAPE step 5 writes specs | `docs/shaping/<feature>/specs/` |
 | **plan** | Implementation structure for one slice: files, components, props, data shapes. May adapt to code | `<slice-name>-plan.md` |
 | **rigor** | `spec-first` or `spec-anchored`, set per feature at SHAPE | Phase 1 onward |
@@ -49,7 +50,7 @@ This document uses each term below with one meaning only. When you read or write
 
 ## Writing Standard
 
-All documentation this loop produces follows [ASD-STE100 Simplified Technical English](wiki/synthesis/asd-ste100-overview.md) conventions:
+All documentation this loop produces follows ASD-STE100 Simplified Technical English conventions:
 
 1. **One meaning per term** — use only the terms in the Controlled Vocabulary table. Do not introduce synonyms.
 2. **Sentence limits** — max 20 words for instructions (procedural). Max 25 words for explanations (descriptive).
@@ -58,7 +59,7 @@ All documentation this loop produces follows [ASD-STE100 Simplified Technical En
 5. **Condition before command** — write "If the test fails, fix the issue." Not "Fix the issue if the test fails."
 6. **Vertical lists** — when a sentence would list 3+ items, convert to a bulleted or numbered list.
 7. **No contractions** — write "does not," not "doesn't."
-8. **Acceptance criteria and flow steps are the exception to imperative form.** The first word names the actor — *System*, *User*, or a named external actor. Present tense. Max 20 words. Example: "System validates that the form is not empty." Reason: two agents read a criterion, and the imperative omits who holds the ball. See [use case step grammar](wiki/concepts/use-case-step-grammar.md).
+8. **Acceptance criteria and flow steps are the exception to imperative form.** The first word names the actor — *System*, *User*, or a named external actor. Present tense. Max 20 words. Example: "System validates that the form is not empty." Reason: two agents read a criterion, and the imperative omits who holds the ball.
 
 Rule 5 (condition before command) survives inside a criterion as the flow **Trigger:** line.
 
@@ -112,7 +113,8 @@ project-root/
 │   ├── entity-model.md                ← [spec-anchored] Mermaid ER diagram + attribute tables. Every noun a
 │   │                                     spec-anchored spec uses must exist here. Extended, never rewritten.
 │   │
-│   ├── design-system/                 ← [frontend/fullstack] CSS tokens, component previews, JSX examples
+│   ├── design-system/                 ← [frontend/fullstack] design reference from prompts/04b-design.md:
+│   │                                     tokens.md, screens.md, states.md, copy.md
 │   │
 │   ├── adr/                           ← architecture decision records; structural decisions that outlive one wave
 │   ├── wayfinder/                     ← fog-clearing maps for high-fog features (workflow step 3b)
@@ -168,7 +170,7 @@ Verify before the first run. If any fail, fix them first — the loop depends on
   - *frontend/fullstack*: Playwright MCP installed and configured for browser automation.
   - *backend/fullstack*: test runner configured (`pytest`, `go test`, `npm test`, etc.) with a passing baseline. API client available (curl, httpie, or test framework HTTP assertions).
 - [ ] **Git worktrees**: repo supports worktrees for parallel agent isolation. Parallel agents MUST NOT share a working directory.
-- [ ] **Blocklist grep available**: `bash scripts/blocklist-grep.sh` (shipped in `starter-kit/`) greps `docs/shaping/*/specs/` and `docs/use-cases/` for the mechanism blocklist — SMTP, JWT, token, bcrypt, hash, SHA, SQL, SELECT, INSERT, HTTP verbs, regex, stack names, exception names, identifiers, code spans, file paths. Edit its stack-name rule for your stack. It exits 0 on an empty `specs/`. See [mechanism blocklist](wiki/concepts/mechanism-blocklist.md).
+- [ ] **Blocklist grep available**: `bash scripts/blocklist-grep.sh` (shipped in `starter-kit/`) greps `docs/shaping/*/specs/` and `docs/use-cases/` for the mechanism blocklist — SMTP, JWT, token, bcrypt, hash, SHA, SQL, SELECT, INSERT, HTTP verbs, regex, stack names, exception names, identifiers, code spans, file paths. Edit its stack-name rule for your stack. It exits 0 on an empty `specs/`.
 - [ ] **[brownfield]** Recovery complete: the use case diagram and the entity model are reverse-engineered from the running system into `docs/use-cases/` and `docs/entity-model.md`. Write full specifications only for the use cases about to change. Hold a baseline review with one engineer and one requirements owner. The diagram with empty boxes is the honest audit deliverable — a box with no specification behind it cannot be mistaken for one that has been reviewed.
 
 ---
@@ -367,6 +369,13 @@ Sections in order:
   - Every noun exists in docs/entity-model.md, referenced by name and never described. If a
     noun is missing, extend the entity model first — that edit is part of the slice.
 
+**Board brief [frontend/fullstack]** — for a wave with a visual surface, write
+shape/wave-<N>/design-brief.md with the Board Brief prompt in prompts/04b-design.md:
+  - One board per screen state this wave builds, each with an anchor ID from docs/design-system/
+  - Every element on a board maps to a named field in the contract that feeds it
+  - Anything the wave cannot feed goes on a board captioned with its wave, or is left out
+  - The tokens board comes first
+
 **Pass-1 failure sweep**: for every step containing "validates", name the failure. For every
 external actor, name "no response" and "wrong response". Keep only failures the system can
 detect and must handle.
@@ -504,6 +513,7 @@ You are a verifier. You did NOT implement this code. Your job is to verify it wo
 - Surface: [frontend | backend | fullstack]
 - Verification commands per criterion (from the spec)
 - [spec-anchored] Registry: docs/context/anchored-criteria.md
+- [frontend/fullstack] Design reference: docs/design-system/ — the states and copy each screen must show
 - [frontend/fullstack] App URL: [localhost:XXXX]
 - [backend/fullstack] API base URL: [localhost:XXXX] or test command: [npm test / pytest / go test]
 - Known patterns: docs/signals/patterns/
@@ -554,6 +564,7 @@ Review the git diff and slice plans. For each slice, check:
    Flag: large diffs for small specs, or files changed that were not predicted in the slice plan.
 2. **Pattern compliance** — Does the code reuse patterns from docs/signals/patterns/?
    Flag: reimplemented solutions that already exist as documented patterns.
+   Name each pattern the slice reused in the Finding column. RETRO counts reuse from it.
 3. **Dependency hygiene** — Were new dependencies added? Are they necessary?
    Flag: hallucinated packages (do not exist on npm/pypi), unnecessary dependencies for simple tasks.
 4. **Architectural alignment** — Does the code follow docs/context/architecture-context.md?
@@ -697,6 +708,10 @@ What reusable solutions were discovered during implementation?
   - Problem it solves
   - Solution (code snippet or approach)
   - Where it was first used (spec reference)
+  - Used in: the slices and features that use it, starting with the first
+→ For each existing pattern this wave reused, append the slice to its Used in list. Sources:
+  the Pattern reused column of each plan's deviation table, and the verify report's
+  pattern-compliance findings. Reuse that no one records cannot trigger promotion.
 
 ### 2. Friction analysis
 Review docs/signals/friction/ entries from this wave.
@@ -747,7 +762,8 @@ ask of every line: would removing this line cause the agent to make mistakes?
 - FLAG if CLAUDE.md exceeds 150 lines. The hard ceiling is 400 — an agent reads the first third.
 
 ### 8. Promote
-Any pattern marked `Reusable? YES` that was first used in two or more features becomes a skill.
+Any pattern marked `Reusable? YES` whose Used in list names 3 or more slices, or 2 or more
+features, becomes a skill. A single-feature project promotes on slices.
 - Create .claude/skills/<pattern>/SKILL.md
 - Mark the pattern file `Promoted to: skill`
 
@@ -758,6 +774,7 @@ Any pattern marked `Reusable? YES` that was first used in two or more features b
 - Ambiguity stops: <count>
 - Evolution/shortcut ratio: <X>/<Y> (PLAN and SPEC layers separately)
 - Patterns extracted: <count>
+- Patterns promoted: <count>
 - Anchored criteria added: <count>
 - Tests persisted: <count>
 - CLAUDE.md lines: <count>
@@ -836,6 +853,7 @@ Reusable solution discovered during implementation. Created during Phase 5 (Retr
 - Problem it solves:
 - Solution:
 - First used in:
+- Used in: <slice list, appended in RETRO>
 - Reusable? YES | MAYBE | NO
 - Promoted to: skill | none
 
@@ -846,7 +864,7 @@ Format: Problem and Solution are each one sentence, max 25 words. Solution may i
 - Filename = slugified topic, no dates in filename
 - Signals are never deleted — they accumulate
 - Phase 1 (Shape) MUST read signals/ before planning
-- A pattern that recurs across two features is promoted to a skill in RETRO
+- A pattern whose Used in list reaches 3 slices or 2 features is promoted to a skill in RETRO
 - LOOP friction is copied upstream in RETRO, named `<project>--<topic>.md`
 - All signal prose follows STE: active voice, max 25 words per sentence, controlled vocabulary
 ```
@@ -884,10 +902,11 @@ Each bullet value is one sentence, max 25 words, active voice. Use terms from th
 | DRIFT AUDIT | Agent | Remaining plans and specs in scope vs reality | Plan drift patched; SPEC EVOLUTION re-approved; SPEC SHORTCUT → IMPLEMENT | Any divergences → back to VERIFY |
 | RETRO | Agent | All signals from wave | Patterns, skills, pruned hub, LOOP friction sent upstream | Waves remaining → next TRIGGER |
 
+
 <!-- provenance -->
 ---
 
-*Vendored copy. Source: `AI engineering feature loop.md` at the root of the second-brain vault, copied into proj-astro on 2026-09-24 (v2.3). Do not edit this copy — change the source, re-copy, then run `python3 scripts/loop-copies.py --stamp` in the vault. Links to `starter-kit/`, `scripts/loop-copies.py` and `wiki/` resolve in the vault, not in this repo. Record this project's Project Profile in `docs/loops/feature-loop-contract.md`, not here.*
+*Vendored copy. Source: `AI engineering feature loop.md` in the second-brain vault, copied into proj-astro on 2026-09-24 (v2.4). Do not edit this copy — change the source, re-copy, then run `python3 scripts/loop-copies.py --stamp` in the vault. Record this project's Project Profile in `docs/loops/feature-loop-contract.md`, not here.*
 
-sha256: d6f329b1562b178a7c2b9d3850dbc3ad6c8d65462cf3559aa59b3ae7ad216d63 · checked: 2026-09-24
+sha256: 6b185b7939f4891ea11ead789aa3eb9465c475cfedbc026c71ab35b4c0b68037 · checked: 2026-09-24
 <!-- /provenance -->
