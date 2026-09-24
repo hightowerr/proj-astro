@@ -65,7 +65,7 @@
 Run this check after every slice (CLAUDE.md rule 7). Exit 0 is a pass. Exit 1 is a failure, and the command prints each blocked line.
 
 ```bash
-git fetch -q origin && ! git diff origin/master...HEAD -- src | grep '^+' | grep -E -- '--color-|var\(--color-'
+git fetch -q origin && git rev-parse -q --verify origin/master >/dev/null && ! git diff origin/master...HEAD -- src | grep '^+' | grep -E -- '--color-|var\(--color-'
 ```
 
 - The check blocks Deep Ledger `--color-*` tokens. Atelier Light `--al-*` tokens are the only permitted tokens.
