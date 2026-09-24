@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
  * Protected routes that require authentication.
  * These are also configured in src/proxy.ts for optimistic redirects.
  */
-export const protectedRoutes = ["/dev", "/profile"];
+export const protectedRoutes = ["/profile"];
 
 /**
  * Checks if the current request is authenticated.

@@ -1169,6 +1169,21 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-09-22] pipeline fix | #89 email deliverability diagnosis + plaintext parts
+
+- **Picked up**: asked what to work on next. Found PR #111 (the Critical #110 fix) open and unmerged since 2026-09-21 with `mergeStateStatus: CLEAN` and no required review — probed production and confirmed `/api/test-email` → 400, `/api/test-template` → 400, `/api/diagnostics` → 200, i.e. all three still live. Flagged for the owner to merge; not merged here. Then took #89.
+- **Diagnosis (#89)**: DNS for `showup.dev`. DKIM `resend._domainkey` present and valid; Return-Path `send.showup.dev` carries `v=spf1 include:amazonses.com ~all` + MX `feedback-smtp.eu-west-1.amazonses.com` (Resend's standard bounce subdomain), so SPF passes and aligns relaxed. **`_dmarc.showup.dev` has no record** — confirmed empty against 8.8.8.8, 1.1.1.1 and the local resolver. That is the cause: Resend "Delivered" = Gmail accepted at SMTP; spam filing is a separate reputation decision, and Gmail has wanted DMARC from bulk senders since Feb 2024. Recommended `p=none` + `rua` first — zero-risk given DKIM/SPF already pass.
+- **Trap recorded on the issue**: root SPF is `include:spf.improvmx.com` (inbound forwarding) and looks broken because it lacks Resend. Adding Resend there is a no-op and costs one of the 10 DNS lookups.
+- **Fix shipped (PR #113, branch `fix/89-email-plaintext`)**: only 2 of 8 `sendEmail` call sites lacked a `text/plain` part — `messages.ts:527` (confirmation) and `:722` (reminder), exactly the pair in #89. Hand-written text for the confirmation and the virtual-reminder branch; new `htmlToText` in `html.ts` derives text for the merchant-editable template branch (anchors → `label: url`). Also stopped `escapeHtml`-ing both subject lines — a `Subject:` header is not HTML, so "Cut & Style" shipped as "Cut &amp; Style".
+- **Correction worth keeping**: my first pass claimed *all eight* senders lacked `text`. Wrong — the grep matched `text:` and missed the `text,` shorthand. The six that pass it were fine all along, including the auth emails whose `text` the resend-emails drift audit (D2) had moved rather than deleted. Check shorthand properties before calling a field unused.
+- **Checks**: new `html.test.ts` 8/8; `messages.test.ts` 26/26 (+2 new). Full suite **690/692** — both failures reproduce on a stashed clean tree, so pre-existing. `pnpm check` 0 errors / 2 pre-existing warnings.
+- **New pre-existing failure found**: `email-template-rendering.test.ts > preserves HTML structure after rendering` expects a stored template with `Hi {{customerName}}!`; a freshly migrated DB seeds the default with a comma. DB-state-dependent, which is why earlier runs on a dev DB reported 687/688. Not fixed.
+- **Local env note**: `pnpm db:migrate` against the existing `postgres_dev` volume fails (`column "meet_link" of relation "appointments" already exists`) — the anonymous docker volume holds partial state ahead of the journal. Worked around with a throwaway `showup_test` database (`docker compose up -d`, `CREATE DATABASE showup_test`, `POSTGRES_URL=… npx drizzle-kit migrate`). dotenv in `vitest.config.mts` does not pass `override`, so an exported `POSTGRES_URL` wins — that is the clean way to point tests at a scratch DB.
+- **DMARC published (2026-09-22, owner ran the command)**: `_dmarc.showup.dev TXT "v=DMARC1; p=none; rua=mailto:dmarc@showup.dev; fo=1"` via `vercel dns add` (`rec_e75f541f500a57225c958be9`) — Vercel is registrar and DNS host. Resolving on 8.8.8.8/1.1.1.1/9.9.9.9. Open: the `dmarc@` ImprovMX alias must exist or the aggregate reports bounce. Domain age now known (Vercel reports it, whois does not): **88 days** — young, so reputation recovery will be gradual.
+- **Not done**: `List-Unsubscribe` — deliberately omitted: there is no unsubscribe mechanism in the codebase at all, and a header pointing at a missing endpoint is worse than none because Gmail follows it. Needs its own slice covering the drips and the re-engagement email. #88 (calendar invite spam) untouched — same reputation root, different sender (`olastore.help@gmail.com`, the shop's own Google account).
+
+---
+
 ## [2026-09-22] pipeline fix | #110 merged + JSM audit B2/B3
 
 - **Picked up**: noticed while reviewing what was next that the #110 fix (`ad23b64`, routes deleted 2026-09-21) was committed to a branch that was never PR'd — `git merge-base --is-ancestor ad23b64 origin/master` said no, both route files were still on `master`, and `https://www.showup.dev/api/test-email` answered **400** (live; 400 = missing `?to=`). The Critical audit item had been "fixed" for a day without ever shipping. Merged `origin/master` into the branch (work-log conflict: both sides additive, kept in date order) and carried B3 + B2 in the same PR, per the audit's suggested order.
@@ -1205,4 +1220,20 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Lesson**: the implementer's grep covered `src` only. The misses were in `scripts/` and `docs/`. Logged to `docs/signals/friction/deletion-leaves-references-outside-src.md`.
 - **Logged to current-issues (Low)**: `/dev` in production, the orphaned `setup-checklist.tsx` with `/api/diagnostics`, and the unused OpenRouter vars on Vercel.
 - **Not done**: merge (owner), and staging/production 404 checks after merge. The CLAUDE.md rule 7 "blocklist grep" is still undefined.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-09-23] pipeline fix | #114 live checks + JSM audit follow-ups (B4 `/dev`, diagnostics, env vars, B7, rule 7)
+
+- **#114 production**: squash-merged as `8bc34cc`. On www.showup.dev, `/chat` and `/api/chat` (GET and POST) return 404. `/`, `/login` and `/book/trimz` return 200. Anonymous `/dev` returns 307 and anonymous `/api/diagnostics` returns 404. The sitemap and robots have no `chat`.
+- **#114 staging**: staging lacked #111 and #114. The owner pushed the merge `f371ff7`, and `vercel curl` shows the same results as production. This was the first staging boot with #111. `TWILIO_TEST_MODE` is set there, and the app boots, so `isProductionRuntime()` keeps staging out of production mode.
+- **Owner decisions**: delete `/dev`, delete `setup-checklist.tsx` and `GET /api/diagnostics`, remove the OpenRouter vars from Vercel, and do B7 now. B6 waits for its own SHAPE session.
+- **Done**: deleted `src/app/dev/`, `src/app/api/diagnostics/route.ts` and `src/components/setup-checklist.tsx`. Removed `/dev` from `proxy.ts`, `session.ts` and `robots.ts`. Updated `app-breadboard.md`. `vercel env rm` removed the three vars from all three environments.
+- **B7**: pinned `better-auth`, `@polar-sh/better-auth`, `@polar-sh/sdk`, `drizzle-orm` and `drizzle-kit` exact at their installed versions. Only the lockfile specifiers change. `next` was already pinned, so the audit text was out of date. Added the policy to `code-standards.md` § Dependencies.
+- **Rule 7**: `code-standards.md` § Blocklist Grep now defines the blocklist grep as the Deep Ledger `--color-*` check on the branch diff.
+- **Orphan check (friction lesson from #114)**: deleting `/dev` leaves `src/components/auth/user-profile.tsx` with no caller. The permission classifier blocked that deletion. VERIFY failed AC-8b on it. The owner then approved the deletion, and the file is now deleted. `ui/skeleton` also has no caller now. It stays, as `curator-chip` and `mode-toggle` do.
+- **Checks**: stale `.next/types` from an earlier build referenced the deleted routes, so `next typegen` regenerated them. After that, `pnpm check` exits 0 with 2 pre-existing warnings, and the blocklist grep finds nothing.
+- **VERIFY 1**: FAIL, 22/23. The failure was AC-8b, the `user-profile.tsx` orphan. There were two flags: the orphan, and the blocklist grep. The grep used local `master`, which was stale, and it passed on exit 1. Fix: deleted `user-profile.tsx`. The blocklist grep now uses `origin/master` after a fetch, with `!`, so exit 0 is a pass.
+- **Not done**: re-VERIFY, merge, and staging and production checks. The owner revokes the OpenRouter key. B6 needs SHAPE.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
