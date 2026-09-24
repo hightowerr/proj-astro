@@ -1149,6 +1149,13 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Found, not fixed**: `0048` has no snapshot → `drizzle-kit generate` re-emits its index (logged in current-issues). Local `.env` is CRLF (untracked, not covered by `.gitattributes`) so `POSTGRES_URL` ends in `\r` for shell tools — harmless to the app, bit me in psql.
 - **Verified in the wild (2026-09-18)**: pushed; production and staging builds both logged `migrations applied successfully`; owner confirmed the Appointments page renders on both. `master` auto-deploys to production (earlier note saying it needed a manual promote was wrong).
 
+## [2026-09-21] pipeline fix | #110 unauthenticated test-email routes (JSM audit B1)
+
+- **Picked up**: audit finding B1 from `docs/security/jsmastery-lineage-audit-2026-09-20.md` — the audit and its seven findings were sitting uncommitted; committed as `0d745cb`, B1 filed as #110.
+- **Diagnosis**: `GET /api/test-email?to=<any>` and `GET /api/test-template?to=<any>` sent real Resend mail to any address with no session check and no `NODE_ENV` guard; `src/proxy.ts` only matches `/app`, `/profile`, `/dev`, `/chat`. Both were created as temporary verification helpers (email-reminders V1 plan §Remove, V2 plan step 5: "remove after verification") and never removed. Nothing in `src/`, `tests/` or `bruno/` references them; `bruno/TC6 Email failure` and `scripts/send-test-email-reminder.ts` cover the infrastructure check.
+- **Fix**: deleted both route files; removed the two rows from `docs/app-breadboard.md`; B1 moved to Resolved in current-issues. No gating — delete was the audit's preferred option and the routes had no remaining consumer.
+- **Checks**: `tsc --noEmit` clean after `next typegen` (stale `.next/types/validator.ts` still referenced the deleted routes until regenerated — worth knowing for any future route deletion). `eslint src` 0 errors, 2 pre-existing import/order warnings (`messages.ts`, `services/actions.ts`, untouched). Repo-wide `pnpm check` still fails only on gitignored `tests/#*` recorder assets (known, in current-issues).
+- **Unresolved / for verifier**: after deploy, `curl -i https://<staging>/api/test-email?to=x@example.com` and `/api/test-template?to=…` should both return 404. Not self-verified on staging. Also noticed: current-issues still lists #100 under High/Open although it was resolved 2026-09-14 — left alone, separate housekeeping.
 ---
 
 ## [2026-09-22] pipeline fix | #109 checkEnv() at boot
@@ -1174,3 +1181,59 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Local env note**: `pnpm db:migrate` against the existing `postgres_dev` volume fails (`column "meet_link" of relation "appointments" already exists`) — the anonymous docker volume holds partial state ahead of the journal. Worked around with a throwaway `showup_test` database (`docker compose up -d`, `CREATE DATABASE showup_test`, `POSTGRES_URL=… npx drizzle-kit migrate`). dotenv in `vitest.config.mts` does not pass `override`, so an exported `POSTGRES_URL` wins — that is the clean way to point tests at a scratch DB.
 - **DMARC published (2026-09-22, owner ran the command)**: `_dmarc.showup.dev TXT "v=DMARC1; p=none; rua=mailto:dmarc@showup.dev; fo=1"` via `vercel dns add` (`rec_e75f541f500a57225c958be9`) — Vercel is registrar and DNS host. Resolving on 8.8.8.8/1.1.1.1/9.9.9.9. Open: the `dmarc@` ImprovMX alias must exist or the aggregate reports bounce. Domain age now known (Vercel reports it, whois does not): **88 days** — young, so reputation recovery will be gradual.
 - **Not done**: `List-Unsubscribe` — deliberately omitted: there is no unsubscribe mechanism in the codebase at all, and a header pointing at a missing endpoint is worse than none because Gmail follows it. Needs its own slice covering the drips and the re-engagement email. #88 (calendar invite spam) untouched — same reputation root, different sender (`olastore.help@gmail.com`, the shop's own Google account).
+
+---
+
+## [2026-09-22] pipeline fix | #110 merged + JSM audit B2/B3
+
+- **Picked up**: noticed while reviewing what was next that the #110 fix (`ad23b64`, routes deleted 2026-09-21) was committed to a branch that was never PR'd — `git merge-base --is-ancestor ad23b64 origin/master` said no, both route files were still on `master`, and `https://www.showup.dev/api/test-email` answered **400** (live; 400 = missing `?to=`). The Critical audit item had been "fixed" for a day without ever shipping. Merged `origin/master` into the branch (work-log conflict: both sides additive, kept in date order) and carried B3 + B2 in the same PR, per the audit's suggested order.
+- **B3 fix**: `isProductionRuntime()` in `src/lib/env.ts` — `VERCEL_ENV === "production"`, falling back to `NODE_ENV` off Vercel. `stripeIsMocked()`, `smsIsMocked()`, `smsUsesTwilioTestApi()` return false under it; `checkEnv()` throws when `STRIPE_MOCKED` / `PLAYWRIGHT` / `TWILIO_TEST_MODE` is `true` in production.
+- **Deviation from the audit, deliberate**: the audit said to key on `NODE_ENV !== "production"`. That would have **hard-failed every staging deploy** — Vercel Preview runs `NODE_ENV=production` and has `TWILIO_TEST_MODE` set (confirmed via `vercel env ls preview`), and `checkEnv()` now runs at boot (#109), so the throw would fire on every staging cold start. `VERCEL_ENV` is the correct discriminator. Exactly the failure mode invariant 29 warns about; now invariant 30.
+- **B2 fix**: `GET /api/diagnostics` session-gated (404 anonymous; only caller is the auth-gated `/dev` page — `setup-checklist.tsx` is unreferenced starter residue). `POST /api/diagnostic` 404s in production; our only caller (`booking-form.tsx`) posts to it solely under the Playwright flags, so anonymous log-injection was the whole remaining surface.
+- **Verified**: 6 new tests in `env.test.ts` (3 flags × throw, Preview-with-`TWILIO_TEST_MODE` boots, switches false in production, switches still work on preview). Full unit suite 687/688 — the one failure, `appointments/route.test.ts`, confirmed pre-existing by re-running it on a stashed tree. `pnpm check` 0 errors / 2 pre-existing warnings. `twilio.test.ts`'s `@/lib/env` mock had to become partial (`importOriginal`) or the new helper import threw — same class as the known `mock.calls` friction.
+- **Not done**: B4 (delete the starter-kit `/chat` route and `github-stars.tsx`), B5 beyond the diagnostic route, B6 rate limiting, B7 caret ranges. Staging/production verification of this PR pending.
+
+---
+
+## [2026-09-22] pipeline fix | JSM audit B4 + B5 — delete the starter-kit chat feature
+
+- **Picked up**: audit order #2, after #111 merged (`9cd5e02`) and was verified live in production — `/api/test-email`, `/api/test-template`, `/api/diagnostics` all 404 anonymous, `/` and `/login` 200, so the B3 boot-time throw did not break the deploy.
+- **B4 deleted**: `src/app/chat/` (page, error, loading), `src/app/api/chat/route.ts`, `src/components/ui/github-stars.tsx`, four deps (`ai`, `@ai-sdk/react`, `@openrouter/ai-sdk-provider`, `react-markdown`), three env vars (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENAI_EMBEDDING_MODEL`), and `docs/technical/ai/` + `docs/technical/react-markdown.md` (verbatim vendor tutorials for the removed feature, referenced by nothing).
+- **Satellites the grep found** — worth the pattern: deleting a route touched eight other places. `proxy.ts` matcher, `session.ts` protectedRoutes, `robots.ts` disallow, `sitemap.ts` entry, the `/dev` AI Chat card, `useDiagnostics`, the `ai` block in `/api/diagnostics`, the AI warning in `checkEnv()`, plus stale `OPENROUTER_API_KEY` fields in `setup-checklist.tsx`, `use-diagnostics.ts` and `instrumentation.test.ts`. `tsc` caught only two of these; a `grep -rn` on the symbol caught the rest. **Typecheck is not a completeness check for a deletion.**
+- **Found while deleting**: `sitemap.ts` was advertising `/chat` publicly while the route was auth-gated. Removed with the route rather than corrected.
+- **B5**: removed the `[booking-create] env debug` `console.warn` from the public booking hot path. `stripe.ts` needed no change — already behind `PLAYWRIGHT === "true"` plus the B3 `isProductionRuntime()` early return.
+- **Checks**: `pnpm build:ci` clean, no `/chat` or `/api/chat` in the route manifest. `pnpm check` 0 errors / 2 pre-existing warnings. Full suite 687/688 on a virgin DB.
+- **Flaky test characterised**: `email-template-rendering.test.ts > preserves HTML structure after rendering` is **DB-state dependent, not a clean pre-existing failure**. It passes on a virgin `showup_test`, then fails on every subsequent run against the same database — a `message_templates` row surviving from an earlier run changes what `getOrCreateTemplate` returns. Reproduced twice in isolation. This is why earlier sessions logged 687/688 and 686/688 inconsistently.
+- **Rule 7 gap**: CLAUDE.md v2.2 (edited mid-session) requires "`pnpm check` plus the blocklist grep after EVERY slice", but `blocklist grep` is defined nowhere — not in CLAUDE.md, `AI engineering feature loop.md`, or `docs/signals/`. Ran the only blocklist on record (forbidden Deep Ledger `--color-*` tokens; 0 introduced) and left the rule unsatisfied. **Needs a definition or the rule is unrunnable.**
+- **Left open, deliberately**: `/dev` is still reachable in production — the audit asked for a decision, not a fix, and that is the owner's call. After this PR `/api/diagnostics` has **no live caller**: its two consumers are `use-diagnostics.ts` (now unused) and `setup-checklist.tsx` (unreferenced starter residue, alongside `starter-prompt-modal.tsx`). #111 chose to gate that route rather than delete it; deleting it now would reverse a decision shipped hours ago, so it is flagged rather than done.
+- **Not done**: B6 (rate limiting on public write routes), B7 (pin auth/payments/ORM deps).
+- **Superseded 2026-09-23**: fix commit `84cc442` deleted `use-diagnostics.ts` and `starter-prompt-modal.tsx`. The "Left open" line above no longer describes them correctly. See the next entry.
+
+---
+
+## [2026-09-23] pipeline verify | PR #114 (JSM audit B4 + B5) — VERIFY, fix, re-verify
+
+- **Picked up**: the owner asked if PR #114 was done. It was open, unreviewed and unmerged. No separate VERIFY had run.
+- **VERIFY 1 (fresh agent, criteria from the audit, not from the work log)**: FAIL, 15/17. Criterion B4-8 failed on three stale references. `scripts/setup.ts` still listed and prompted for OpenRouter vars. `MANUAL-TEST-SCRIPT.md` X1 still expected `/chat` to redirect to `/login`. `starter-prompt-modal.tsx` still advertised `/chat`. Complexity flag: `use-diagnostics.ts` had no caller, and `env.ts` kept an empty `// AI` comment.
+- **Fix `84cc442`**: removed the three references and the comment, and deleted `starter-prompt-modal.tsx` and `use-diagnostics.ts`. `pnpm check` 0 errors / 2 pre-existing warnings. Blocklist grep: 0 new `--color-*` tokens.
+- **VERIFY 2 (new fresh agent)**: PASS WITH FLAGS, 14/14 testable criteria. B4 `/dev` is BLOCKED on an owner decision. Checks: `pnpm check` and `pnpm build:ci` exit 0, and 687/688 tests pass. The one failure is `appointments/route.test.ts`, which also fails on `master`. On the `84cc442` preview (`vercel curl`), `/chat` and `/api/chat` (GET and POST) return 404, and `/`, `/login` and `/book/trimz` return 200.
+- **Lesson**: the implementer's grep covered `src` only. The misses were in `scripts/` and `docs/`. Logged to `docs/signals/friction/deletion-leaves-references-outside-src.md`.
+- **Logged to current-issues (Low)**: `/dev` in production, the orphaned `setup-checklist.tsx` with `/api/diagnostics`, and the unused OpenRouter vars on Vercel.
+- **Not done**: merge (owner), and staging/production 404 checks after merge. The CLAUDE.md rule 7 "blocklist grep" is still undefined.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-09-23] pipeline fix | #114 live checks + JSM audit follow-ups (B4 `/dev`, diagnostics, env vars, B7, rule 7)
+
+- **#114 production**: squash-merged as `8bc34cc`. On www.showup.dev, `/chat` and `/api/chat` (GET and POST) return 404. `/`, `/login` and `/book/trimz` return 200. Anonymous `/dev` returns 307 and anonymous `/api/diagnostics` returns 404. The sitemap and robots have no `chat`.
+- **#114 staging**: staging lacked #111 and #114. The owner pushed the merge `f371ff7`, and `vercel curl` shows the same results as production. This was the first staging boot with #111. `TWILIO_TEST_MODE` is set there, and the app boots, so `isProductionRuntime()` keeps staging out of production mode.
+- **Owner decisions**: delete `/dev`, delete `setup-checklist.tsx` and `GET /api/diagnostics`, remove the OpenRouter vars from Vercel, and do B7 now. B6 waits for its own SHAPE session.
+- **Done**: deleted `src/app/dev/`, `src/app/api/diagnostics/route.ts` and `src/components/setup-checklist.tsx`. Removed `/dev` from `proxy.ts`, `session.ts` and `robots.ts`. Updated `app-breadboard.md`. `vercel env rm` removed the three vars from all three environments.
+- **B7**: pinned `better-auth`, `@polar-sh/better-auth`, `@polar-sh/sdk`, `drizzle-orm` and `drizzle-kit` exact at their installed versions. Only the lockfile specifiers change. `next` was already pinned, so the audit text was out of date. Added the policy to `code-standards.md` § Dependencies.
+- **Rule 7**: `code-standards.md` § Blocklist Grep now defines the blocklist grep as the Deep Ledger `--color-*` check on the branch diff.
+- **Orphan check (friction lesson from #114)**: deleting `/dev` leaves `src/components/auth/user-profile.tsx` with no caller. The permission classifier blocked that deletion. VERIFY failed AC-8b on it. The owner then approved the deletion, and the file is now deleted. `ui/skeleton` also has no caller now. It stays, as `curator-chip` and `mode-toggle` do.
+- **Checks**: stale `.next/types` from an earlier build referenced the deleted routes, so `next typegen` regenerated them. After that, `pnpm check` exits 0 with 2 pre-existing warnings, and the blocklist grep finds nothing.
+- **VERIFY 1**: FAIL, 22/23. The failure was AC-8b, the `user-profile.tsx` orphan. There were two flags: the orphan, and the blocklist grep. The grep used local `master`, which was stale, and it passed on exit 1. Fix: deleted `user-profile.tsx`. The blocklist grep now uses `origin/master` after a fetch, with `!`, so exit 0 is a pass.
+- **Not done**: re-VERIFY, merge, and staging and production checks. The owner revokes the OpenRouter key. B6 needs SHAPE.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

@@ -68,8 +68,6 @@
 
 | Route | File | Purpose | Notes |
 |-------|------|---------|-------|
-| `/chat` | `src/app/chat/page.tsx` | AI chat interface (Vercel AI SDK, localStorage) | Auth: client-side only |
-| `/dev` | `src/app/dev/page.tsx` | Dev hub — AI readiness check, links to `/chat` | Client-side auth; renamed from `/dashboard` to resolve naming collision |
 | `/profile` | `src/app/profile/page.tsx` | User account settings, activity | Client-side auth; redirects to `/` if not logged in |
 
 ---
@@ -135,7 +133,6 @@ Authenticated user
   → /app/conflicts
   → /app/slot-openings/[id]
   → /app/settings/* (5 settings pages)
-  → /chat
   → /profile
 
 Auth redirects
@@ -166,9 +163,9 @@ Session expiry / orphaned session
 | Issue | Detail |
 |-------|--------|
 | ~~`/design-system` orphan~~ | **Resolved** — page deleted; canonical reference is `docs/design-system/` |
-| ~~`/dashboard` vs `/app/dashboard`~~ | **Resolved** — `/dashboard` renamed to `/dev`; satellite references updated across session, proxy, robots, not-found; sitemap entry removed |
+| ~~`/dashboard` vs `/app/dashboard`~~ | **Resolved** — `/dashboard` renamed to `/dev`; satellite references updated across session, proxy, robots, not-found; sitemap entry removed. `/dev` deleted 2026-09-23 (JSM audit B4) |
 | ~~`/app/settings/services/[id]`~~ | **Resolved — intentional master-detail design; no `[id]` route needed.** The services page is a two-pane inline editor (list + sticky editor card) with full dirty-state guard, discard confirmation, and mobile responsive switching. A dedicated route would destroy list context and orphan the dirty-state machine. |
-| ~~`/chat` is not in app nav~~ | **Intentional deferral** — accessible via `/dev`. Excluded from AppNav until promoted from experimental to production: requires server-side auth (currently client-side only), persistent history (currently localStorage), and a defined user job. Next milestone: contextual "Ask AI" entry point on Dashboard or Customer detail. |
+| ~~`/chat` is not in app nav~~ | **Resolved — route deleted 2026-09-22** (JSM audit B4). Starter-kit residue from `agentic-coding-starter-kit`, contradicting `project-overview.md` non-goal #6 ("In-app chat or messaging"). Page, `POST /api/chat`, four OpenRouter/AI-SDK dependencies and three env vars removed. |
 | ~~`/profile` is not in app nav~~ | **Resolved** — Desktop sidebar footer user card and mobile header avatar are now `Link` components pointing to `/profile`. Tech debt: `/profile` uses client-side auth; all other `/app/*` pages use server-side `requireAuth()` — migrate when page scope grows. |
 | ~~Email/SMS template management~~ | **Resolved** — `/app/settings/reminders` has three sections: timing config, `EmailTemplateForm` (subject + HTML body, variable hints, live iframe preview), and `SmsTemplateForm` (body, character/segment counter, live preview). Variables: `{{customerName}}`, `{{shopName}}`, `{{appointmentDate}}`, `{{appointmentTime}}`, `{{bookingUrl}}` (email) and `{{shop_name}}`, `{{time}}`, `{{manage_link}}` (SMS). |
 | ~~Admin/billing management~~ | **Resolved** — `/app/settings/billing` implemented: 4 stat cards (collected/pending/refunds/failed this month), full payment ledger with status filter chips, sortable columns, per-row kebab menu (view appointment, view in Stripe, issue refund, copy ID), `useOptimistic` refund with server action, disputed-payment guard at both server and UI layers. Nav link added to sidebar. |
@@ -234,12 +231,8 @@ Session expiry / orphaned session
 ### Utilities
 | Route | Method | Purpose |
 |-------|--------|---------|
-| `/api/chat` | POST | AI chat endpoint (Vercel AI SDK) |
 | `/api/search` | GET | Global search |
-| `/api/test-email` | POST | Send test email |
-| `/api/test-template` | POST | Test email template rendering |
-| `/api/diagnostics` | GET | System diagnostics |
-| `/api/diagnostic` | GET | Alternative diagnostics endpoint (possible duplicate) |
+| `/api/diagnostic` | POST | Client diagnostic echo from the booking form under Playwright; 404 in production (audit B2/B5) |
 | `/api/debug-env` | GET | Debug environment config (dev only) |
 
 ---
@@ -249,8 +242,8 @@ Session expiry / orphaned session
 Based on the gaps found:
 
 1. ~~**Profile page is unreachable**~~ — **Resolved:** sidebar footer user card and mobile header avatar now link to `/profile`
-2. ~~**Chat page is unreachable**~~ — **Intentional deferral:** accessible via `/dev`; promote to `/app/chat` with server-side auth + contextual entry point once user job is validated
+2. ~~**Chat page is unreachable**~~ — **Resolved by deletion 2026-09-22** (JSM audit B4): the feature contradicted non-goal #6 and its only exposure was OpenRouter spend
 3. ~~**No booking link in app**~~ — **Resolved:** `AtelierDashboard` on `/app` now surfaces the public booking URL with open + copy actions
-4. ~~**`/dashboard` naming confusion**~~ — **Resolved:** renamed to `/dev`
+4. ~~**`/dashboard` naming confusion**~~ — **Resolved:** renamed to `/dev`, then deleted 2026-09-23 (JSM audit B4)
 5. ~~**`/design-system` orphan**~~ — **Resolved:** page deleted; use `docs/design-system/` as the canonical design reference
-6. **Duplicate API endpoints** — `/api/diagnostics` and `/api/diagnostic` may be duplicates; audit and consolidate
+6. ~~**Duplicate API endpoints** — `/api/diagnostics` and `/api/diagnostic` may be duplicates~~ — not duplicates: `GET /api/diagnostics` is the readiness report (now session-gated), `POST /api/diagnostic` is the booking-form event echo (now non-production only). Both audited 2026-09-22. `GET /api/diagnostics` deleted 2026-09-23: its only caller, the unused `setup-checklist.tsx`, went with it.

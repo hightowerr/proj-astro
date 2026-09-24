@@ -16,7 +16,6 @@ Copy `env.example` to `.env` and populate the following values.
 * **Upstash Redis:** * `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
 
 ## Optional Features
-* **AI Chat:** `OPENROUTER_API_KEY`, `OPENROUTER_MODEL`
 * **Storage:** `BLOB_READ_WRITE_TOKEN` (Falls back to local storage if unset).
 * **Google Calendar:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `CALENDAR_ENCRYPTION_KEY`.
 
@@ -25,3 +24,5 @@ Copy `env.example` to `.env` and populate the following values.
 `src/instrumentation.ts` calls `checkEnv()` (`src/lib/env.ts`) once per server start on the Node runtime. A missing hard-required key throws before any request is served, so a misconfigured Vercel environment fails the deploy with the variable name in the function log (`An error occurred while loading instrumentation hook: RESEND_API_KEY is required`) instead of surfacing as a 500 on the first request that needs the key (#97, #109). Optional keys log `[env]`-prefixed warnings in every `NODE_ENV` except `test`.
 
 Hard-required at boot: `POSTGRES_URL`, `BETTER_AUTH_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_PHONE_NUMBER` (unless `TWILIO_TEST_MODE=true`), `RESEND_API_KEY`, `EMAIL_FROM_ADDRESS`, `POLAR_ACCESS_TOKEN`; plus `STRIPE_CONNECT_WEBHOOK_SECRET` and `POLAR_WEBHOOK_SECRET` when `NODE_ENV=production` — which includes Vercel **Preview** deploys, since `next build`/`next start` set `NODE_ENV=production` there too. Add any new hard-required key to `checkEnv()` or the deploy will not catch its absence.
+
+Boot also **fails in production** when `STRIPE_MOCKED`, `PLAYWRIGHT` or `TWILIO_TEST_MODE` is `true` — those flags disable real payments or SMS (JSM audit B3). "Production" here means `isProductionRuntime()`: `VERCEL_ENV === "production"`, falling back to `NODE_ENV` off Vercel. Vercel **Preview/staging is not production** by this test, which is why it can keep `TWILIO_TEST_MODE=true`. A local `next start` has no `VERCEL_ENV`, so it counts as production — run local production-mode smoke tests with `TWILIO_TEST_MODE= pnpm start` if your `.env` sets it.
