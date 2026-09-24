@@ -12,6 +12,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "check": "pnpm lint && pnpm typecheck",
+    "blocklist": "bash scripts/blocklist-grep.sh",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "setup": "npx tsx scripts/setup.ts",
