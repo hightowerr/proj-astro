@@ -285,6 +285,10 @@ The human kicks off a wave. Update the loop contract with current state.
 [brownfield] For each use case this wave touches that has no baseline review, run the recovery
 step before SHAPE.
 
+When an earlier SHAPE run wrote this wave's specs, re-check them against every heuristic added
+to `docs/shaping/shaping-heuristics.md` since that run. A spec that breaks one gets a criterion
+edit and re-approval before IMPLEMENT. Heuristics reach only the specs written after them.
+
 ---
 
 ### Phase 1 — SHAPE
@@ -354,8 +358,15 @@ from docs/loops/templates/spec.md:
   - Goal, actors, main success flow (3-9 steps)
   - Named alternative flows `A<n>`: trigger step, ending, failure postcondition
   - Acceptance criteria: actor-first grammar, max 20 words each
+  - One criterion per main-flow outcome and one per alternative flow, or `no criterion: <reason>`
+    beside the flow
   - Non-goals, each with the reason it is out
   - One verification command per criterion. "manual" is allowed and must say so.
+  - [frontend/fullstack] A criterion about what the user sees is verified on the rendered page
+    (a headless render that asserts visible text) or marked manual. A grep of the page source
+    never verifies it.
+  - A Verify line reads data a slice in the wave produces. Data only a person can produce is
+    an input listed for the wave, and the criterion tests the behaviour on a fixture.
 
 **Spec [spec-anchored]** — the same behaviour, written from docs/loops/templates/use-case.md to
 docs/use-cases/UC-<n>-<kebab-name>.md, the system-level catalogue, NOT the wave folder.
@@ -373,7 +384,9 @@ Sections in order:
     what rolls back and what stays unchanged.
   - **Business Rules** — BR-<n>, globally unique, own section, cited from the steps and flows
     that depend on them. A rule is stated once.
-  - Acceptance criteria carry AC-<feature>-NNN IDs and one verification command each.
+  - Acceptance criteria carry AC-<feature>-NNN IDs and one verification command each: one per
+    main-flow outcome and one per alternative flow. The spec-first rules on rendered pages and
+    on data a slice produces apply here too.
   - Every noun exists in docs/entity-model.md, referenced by name and never described. If a
     noun is missing, extend the entity model first — that edit is part of the slice.
 
@@ -917,5 +930,5 @@ Each bullet value is one sentence, max 25 words, active voice. Use terms from th
 
 *Vendored copy. Source: `AI engineering feature loop.md` in the second-brain vault, copied into proj-astro on 2026-09-24 (v2.5). Do not edit this copy — change the source, re-copy, then run `python3 scripts/loop-copies.py --stamp` in the vault. Record this project's Project Profile in `docs/loops/feature-loop-contract.md`, not here.*
 
-sha256: bd4b7c4609055be2d895184a73d89f616ffe3aebb528e4e3764f10145f883ee7 · checked: 2026-09-24
+sha256: 09583d3003c1cab58727f6c216ec0b0897bb10a527cd810d232fedeefb73a896 · checked: 2026-10-03
 <!-- /provenance -->
