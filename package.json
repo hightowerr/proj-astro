@@ -21,6 +21,7 @@
     "env:check": "node -e \"require('./src/lib/env.ts').checkEnv()\" || echo 'Run with tsx: npx tsx -e \"import { checkEnv } from './src/lib/env'; checkEnv();\"'",
     "verify:sms": "tsx scripts/verify-sms-config.ts",
     "test": "vitest",
+    "test:anchored": "vitest run tests/anchored",
     "test:unit": "vitest",
     "test:unit:ui": "vitest --ui",
     "test:unit:coverage": "vitest --coverage",
