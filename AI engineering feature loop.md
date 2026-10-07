@@ -1,4 +1,4 @@
- # Feature Engineering Loop v2.4
+ # Feature Engineering Loop v2.5
 
 A closed engineering loop for building features with AI agents. Not a linear procedure — a cycle with a trigger, decision points, and an exit condition. Each run compounds into the next via shared signals and retrospectives.
 
@@ -6,7 +6,7 @@ A closed engineering loop for building features with AI agents. Not a linear pro
 
 **Scaffold**: `starter-kit/` holds the executable form of this document — CLAUDE.md, the folder structure, and the signal schemas, ready to copy into a new project.
 
-Sources (synthesis pages in the second-brain vault): Feature Loop Systems Review — analysis from loop engineering trilogy + Donella Meadows' systems dynamics. v2.2 folds in AIUP, use-case craft and the Definitive Guide. v2.3 (2026-09-24) applies the first project's feedback (MA Carlton): the feature brief is separated from slice specs, friction gains root cause LOOP with a `loop-upstream` path, and the starter kit ships templates and the blocklist script. v2.4 (2026-09-24) adds step 4b as `prompts/04b-design.md` (design reference once, board brief per wave), counts pattern reuse per slice so promotion can fire in a single-feature project, and makes the kit readable outside the vault.
+Sources (synthesis pages in the second-brain vault): Feature Loop Systems Review — analysis from loop engineering trilogy + Donella Meadows' systems dynamics. v2.2 folds in AIUP, use-case craft and the Definitive Guide. v2.3 (2026-09-24) applies the first project's feedback (MA Carlton): the feature brief is separated from slice specs, friction gains root cause LOOP with a `loop-upstream` path, and the starter kit ships templates and the blocklist script. v2.4 (2026-09-24) adds step 4b as `prompts/04b-design.md` (design reference once, board brief per wave), counts pattern reuse per slice so promotion can fire in a single-feature project, and makes the kit readable outside the vault. v2.5 (2026-09-24) states the brownfield condition once, grandfathers pre-v2.2 specs as plans, gives shaping heuristics a home and a prune rule, merges the work log entry by entry, and ships worked signal examples.
 
 ---
 
@@ -78,7 +78,8 @@ surface: frontend | backend | fullstack
 rigor-default: spec-first
 spec-anchored-domains: [payment state, payouts, tenancy, availability, auth]   ← edit per project
 client-build: yes | no          ← yes = specs land as a PR the client approves
-brownfield: yes | no            ← yes = recovery step required before the first A3
+brownfield: yes | no            ← yes = code exists before the loop. TRIGGER runs the recovery step
+                                   for each use case a wave touches that has no baseline review
 loop-upstream: <path>           ← docs/signals/friction/ in the repo that owns this loop document
 ```
 
@@ -120,6 +121,7 @@ project-root/
 │   ├── wayfinder/                     ← fog-clearing maps for high-fog features (workflow step 3b)
 │   │
 │   ├── shaping/
+│   │   ├── shaping-heuristics.md      ← lessons from RETRO steps 2 and 4. Project-wide, pruned at step 7
 │   │   └── <feature-name>/
 │   │       ├── feature-brief.md       ← problem-space output (04a): the whole feature, before slicing
 │   │       ├── specs/                 ← one spec per spec-first slice, written at SHAPE step 5 only
@@ -136,7 +138,8 @@ project-root/
 │   ├── loops/
 │   │   ├── feature-loop-contract.md   ← active loop state (current wave, backlog, timeline)
 │   │   ├── work-log.md                ← append-only structured log of agent sessions
-│   │   ├── templates/                 ← use case, spec and plan templates. Copy, then fill
+│   │   ├── templates/                 ← use case, spec and plan templates, plus one worked example per
+│   │   │                                 signal type. Copy, then fill
 │   │   └── blocklist-allowlist.txt    ← phrases the blocklist grep skips, each with a reason
 │   │
 │   └── signals/
@@ -146,7 +149,8 @@ project-root/
 │       └── patterns/                  ← reusable solutions discovered during implementation
 │
 ├── scripts/
-│   └── blocklist-grep.sh              ← mechanism blocklist over specs and use cases. Never plans
+│   ├── blocklist-grep.sh              ← mechanism blocklist over specs and use cases. Never plans
+│   └── merge-work-log.py              ← git merge driver: appends each new work-log entry with its separator
 │
 ├── tests/
 │   └── anchored/                      ← persisted tests for spec-anchored criteria, filed by AC-ID
@@ -154,6 +158,7 @@ project-root/
 ├── .claude/
 │   └── skills/                        ← patterns promoted from docs/signals/patterns/ in RETRO
 │
+├── .gitattributes                     ← parallel waves: work-log.md merges by entry, current-issues.md by union
 ├── CLAUDE.md                          ← agent rules (must reference this loop). Start from starter-kit/CLAUDE.md
 └── src/ or app/                       ← implementation code
 ```
@@ -170,7 +175,9 @@ Verify before the first run. If any fail, fix them first — the loop depends on
   - *frontend/fullstack*: Playwright MCP installed and configured for browser automation.
   - *backend/fullstack*: test runner configured (`pytest`, `go test`, `npm test`, etc.) with a passing baseline. API client available (curl, httpie, or test framework HTTP assertions).
 - [ ] **Git worktrees**: repo supports worktrees for parallel agent isolation. Parallel agents MUST NOT share a working directory.
+- [ ] **Work-log merge driver**: run `git config merge.work-log.driver "python3 scripts/merge-work-log.py %O %A %B"` once per clone. Parallel waves then merge the work log with no conflict.
 - [ ] **Blocklist grep available**: `bash scripts/blocklist-grep.sh` (shipped in `starter-kit/`) greps `docs/shaping/*/specs/` and `docs/use-cases/` for the mechanism blocklist — SMTP, JWT, token, bcrypt, hash, SHA, SQL, SELECT, INSERT, HTTP verbs, regex, stack names, exception names, identifiers, code spans, file paths. Edit its stack-name rule for your stack. It exits 0 on an empty `specs/`.
+- [ ] **Pre-v2.2 specs moved**: specs written before the project adopted v2.2 mix behaviour with mechanism. They are plans by rule, not specs. Move each one out of `specs/` into `docs/shaping/<feature>/shape/` — its wave folder if it has one, else `shape/pre-adoption/`. Do not blocklist it. The blocklist covers specs written under v2.2 or later. The first run exits 0.
 - [ ] **[brownfield]** Recovery complete: the use case diagram and the entity model are reverse-engineered from the running system into `docs/use-cases/` and `docs/entity-model.md`. Write full specifications only for the use cases about to change. Hold a baseline review with one engineer and one requirements owner. The diagram with empty boxes is the honest audit deliverable — a box with no specification behind it cannot be mistaken for one that has been reviewed.
 
 ---
@@ -275,7 +282,12 @@ TRIGGER ──→ 1. SHAPE ──→ [gate] ──→ 2. IMPLEMENT ──→ 3. 
 
 The human kicks off a wave. Update the loop contract with current state.
 
-[brownfield] If no baseline review exists, run the recovery step before SHAPE.
+[brownfield] For each use case this wave touches that has no baseline review, run the recovery
+step before SHAPE.
+
+When an earlier SHAPE run wrote this wave's specs, re-check them against every heuristic added
+to `docs/shaping/shaping-heuristics.md` since that run. A spec that breaks one gets a criterion
+edit and re-approval before IMPLEMENT. Heuristics reach only the specs written after them.
 
 ---
 
@@ -346,8 +358,15 @@ from docs/loops/templates/spec.md:
   - Goal, actors, main success flow (3-9 steps)
   - Named alternative flows `A<n>`: trigger step, ending, failure postcondition
   - Acceptance criteria: actor-first grammar, max 20 words each
+  - One criterion per main-flow outcome and one per alternative flow, or `no criterion: <reason>`
+    beside the flow
   - Non-goals, each with the reason it is out
   - One verification command per criterion. "manual" is allowed and must say so.
+  - [frontend/fullstack] A criterion about what the user sees is verified on the rendered page
+    (a headless render that asserts visible text) or marked manual. A grep of the page source
+    never verifies it.
+  - A Verify line reads data a slice in the wave produces. Data only a person can produce is
+    an input listed for the wave, and the criterion tests the behaviour on a fixture.
 
 **Spec [spec-anchored]** — the same behaviour, written from docs/loops/templates/use-case.md to
 docs/use-cases/UC-<n>-<kebab-name>.md, the system-level catalogue, NOT the wave folder.
@@ -365,7 +384,9 @@ Sections in order:
     what rolls back and what stays unchanged.
   - **Business Rules** — BR-<n>, globally unique, own section, cited from the steps and flows
     that depend on them. A rule is stated once.
-  - Acceptance criteria carry AC-<feature>-NNN IDs and one verification command each.
+  - Acceptance criteria carry AC-<feature>-NNN IDs and one verification command each: one per
+    main-flow outcome and one per alternative flow. The spec-first rules on rendered pages and
+    on data a slice produces apply here too.
   - Every noun exists in docs/entity-model.md, referenced by name and never described. If a
     noun is missing, extend the entity model first — that edit is part of the slice.
 
@@ -717,7 +738,7 @@ What reusable solutions were discovered during implementation?
 Review docs/signals/friction/ entries from this wave.
 - Which friction was the agent's fault? → Improve CLAUDE.md or agent rules
 - Which was the codebase's fault? → Create a refactoring issue
-- Which was the spec's fault? → Improve shaping heuristics
+- Which was the spec's fault? → Add or edit a heuristic in `docs/shaping/shaping-heuristics.md`
 - Which was the loop's fault (root cause LOOP)? → Copy the file to `loop-upstream` (Project
   Profile) as `<project>--<topic>.md`. Do not patch the local copy of the loop document.
 - Is a SPEC friction really the loop's fault? Ask: would the same failure recur on another
@@ -743,7 +764,7 @@ If no queued updates exist, skip this step.
 
 ### 4. Shaping improvements
 What spikes were wasted? → Note for future spike selection
-What was shaped well? → Extract as a shaping heuristic
+What was shaped well? → Add it to `docs/shaping/shaping-heuristics.md`
 
 ### 5. Update loop contract
 - Update the timeline table
@@ -758,6 +779,8 @@ What was shaped well? → Extract as a shaping heuristic
 The hub only grows unless something removes from it. For CLAUDE.md and each docs/context/ file,
 ask of every line: would removing this line cause the agent to make mistakes?
 - No → remove it, or move it to a spoke file
+- For `docs/shaping/shaping-heuristics.md`, also remove each heuristic that restates a rule in
+  this loop document. The loop document is the authority; a heuristic adds to it or does not exist
 - Report the line count per file
 - FLAG if CLAUDE.md exceeds 150 lines. The hard ceiling is 400 — an agent reads the first third.
 
@@ -902,11 +925,10 @@ Each bullet value is one sentence, max 25 words, active voice. Use terms from th
 | DRIFT AUDIT | Agent | Remaining plans and specs in scope vs reality | Plan drift patched; SPEC EVOLUTION re-approved; SPEC SHORTCUT → IMPLEMENT | Any divergences → back to VERIFY |
 | RETRO | Agent | All signals from wave | Patterns, skills, pruned hub, LOOP friction sent upstream | Waves remaining → next TRIGGER |
 
-
 <!-- provenance -->
 ---
 
-*Vendored copy. Source: `AI engineering feature loop.md` in the second-brain vault, copied into proj-astro on 2026-09-24 (v2.4). Do not edit this copy — change the source, re-copy, then run `python3 scripts/loop-copies.py --stamp` in the vault. Record this project's Project Profile in `docs/loops/feature-loop-contract.md`, not here.*
+*Vendored copy. Source: `AI engineering feature loop.md` in the second-brain vault, copied into proj-astro on 2026-09-24 (v2.5). Do not edit this copy — change the source, re-copy, then run `python3 scripts/loop-copies.py --stamp` in the vault. Record this project's Project Profile in `docs/loops/feature-loop-contract.md`, not here.*
 
-sha256: 6b185b7939f4891ea11ead789aa3eb9465c475cfedbc026c71ab35b4c0b68037 · checked: 2026-09-24
+sha256: 09583d3003c1cab58727f6c216ec0b0897bb10a527cd810d232fedeefb73a896 · checked: 2026-10-03
 <!-- /provenance -->
