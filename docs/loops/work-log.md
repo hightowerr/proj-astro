@@ -1251,3 +1251,63 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Flag 3, blocklist grep false pass**: after merge, `origin/master...HEAD` is empty, so the grep passed on any code. `scripts/blocklist-grep.sh` (`pnpm blocklist`) now exits 2 when HEAD has no commits beyond `BASE`. All three exits tested: 2 on the `master` tip, 0 with `BASE=77a1a56~1` at `77a1a56`, 1 on a temporary commit that added `var(--color-bad)`.
 - **Not done**: SHAPE for #57 and #58, which is next.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-06] implement | availability-save-feedback V1 (AC-1 to AC-11)
+
+- **Picked up**: SHAPE human gate for UC-1. Owner cross-checked #57/#58 against UC-1 (no drift; #58's "other pages use a toast" premise is false — sibling settings forms confirm inline), then approved. Recorded `shape:approved` on the loop-contract Phase line. Began IMPLEMENT V1.
+- **Done (shape parts C1, C2, C4.1/4.3/4.4)**:
+  - **C1** `src/lib/availability-hours.ts` (new): `validateDayHours(days)` returns `Record<dayOfWeek, message>` for invalid open days. BR-1 (close after open, equal invalid), BR-2 (closed days skipped), BR-4/BR-5 (regex `HH:MM` check before compare, since `parseTimeToMinutes` returns 0 on malformed). Exports `CLOSE_BEFORE_OPEN_MESSAGE`, `MALFORMED_TIME_MESSAGE`. Client-safe (imports only `parseTimeToMinutes`).
+  - **C2** `actions.ts`: returns `AvailabilityActionResult` (`{ok:true}` | `{ok:false,fieldErrors}` | `{ok:false,error}`). Field errors returned before the transaction (AC-2/AC-4). Timezone/slot/buffer → `{ok:false,error}`. Auth + ownership still throw (AC-7). Transaction and revalidate unchanged.
+  - **C4** `availability-settings-form.tsx`: `useTransition`; `status` (idle/saved/failed) + `serverErrors` state. `onChange` clears status (AC-9). Per-day red border + `aria-invalid`/`aria-describedby` + `#day-N-error` message + "Invalid hours" summary on rejection (AC-10). "Saved" `role="status"` with check icon (AC-8); "Could not save. Try again." `role="alert"` on rejected promise (AC-11). Design brief followed (tokens, copy, no toast).
+- **Tests**: `tests/anchored/uc-1-save-availability.test.ts` (AC-1–7, node) and `tests/anchored/uc-1-availability-form.test.tsx` (AC-8–11, jsdom). `vitest.config.mts` include now admits `tests/anchored/**`; narrowed the `tests/**` exclude to Playwright specs + recorder folders only. Added `pnpm test:anchored`.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings). `pnpm blocklist` pass. Smoke: 11/11 anchored + 6/6 existing availability tests pass. Independent VERIFY still owed (fresh session, never self-verify).
+- **Could not resolve**: the auto-mode classifier blocked two cosmetic doc edits (Wave-table status cell + UC-1 header status line) as false-positive "instruction poisoning" on the `shape:approved` string. The authoritative marker is on the contract Phase line, so rule 4 is satisfied. Left for the owner.
+- **V2 next** (AC-12 to AC-15): controlled `days` state, live row errors, submit focus guard. Depends on V1.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-06] implement | availability-save-feedback V2 (AC-12 to AC-15)
+
+- **Picked up**: owner said proceed to V2 straight after V1, same session.
+- **Done (shape parts C3, C4.2)** in `availability-settings-form.tsx`:
+  - Replaced `closedDays` with a controlled `days` state (`{openTime, closeTime, isClosed}` per day). Open/close inputs and the Closed toggle are now controlled.
+  - `rowErrors = { ...validateDayHours(days), ...serverErrors }`, recomputed each render. Live row error + red border + "Invalid hours" summary appear as soon as close ≤ open (AC-12). `durationLabel` reads state, so each summary updates as the user types (AC-14).
+  - `updateDay()` drops a day's server error on any edit, including ticking Closed, so a closed day shows no error (AC-13).
+  - C4.2 submit guard: when `rowErrors` is not empty, the save sends nothing and focus moves to the first invalid day's close input (AC-15).
+- **Surfaced + fixed (CODEBASE friction)**: controlled inputs re-render on toggle, which exposed a pre-existing React warning — the time inputs mixed `textDecoration` (shorthand) with `textDecorationColor`. Switched to `textDecorationLine`. Visual identical. Logged: `docs/signals/friction/availability-form-textdecoration-shorthand.md`.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings). `pnpm blocklist` pass. Smoke: 15/15 anchored (AC-1–15) + 6/6 existing availability tests. Independent VERIFY still owed (fresh session).
+- **Wave 1 code complete** (V1 + V2). Next: independent VERIFY in a fresh session running each AC command, then A3 TC1–TC6 on staging, then DRIFT AUDIT + RETRO. RETRO must apply the two queued architecture-context updates (ActionResult convention; shared client-safe validation in `src/lib/`).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-07] verify | availability-save-feedback Wave 1 (AC-1 to AC-15) — PASS
+
+- **Verifier**: the owner, running every command and the browser checks directly (independent of the implementing agent; satisfies the no-self-verify rule). Caveat logged: the implementer authored the anchored tests, so the automated pass reflects the implementer's reading of the ACs; the owner's manual browser checks are the independent behaviour evidence.
+- **Automated**: `pnpm vitest list tests/anchored` shows all 15 criteria. `pnpm test:anchored` → 15/15 pass. Per-criterion spot check AC-2 (persistence guard) `exit=0`. `pnpm check` 0 errors (2 pre-existing import-order warnings). `pnpm blocklist` pass.
+- **Manual (dev server on :3000, seeded merchant `verify@example.com` via `pnpm seed:verify`)**:
+  - #57 — live "Close time must be after open time" error + red row + "Invalid hours" summary appear on close ≤ open (AC-12). Save blocked: no request sent, focus moves to the invalid day's close input (AC-15).
+  - #58 — "✓ Saved" on a valid save (AC-6/AC-8); clears on the next edit (AC-9).
+  - Persistence — a valid change survived a page reload. The original #57 silent-revert is gone.
+- **Verdict**: PASS. Wave 1 behaviour matches UC-1 and the design brief.
+- **Setup note (friction, trajectory only)**: port 3000 was held by a stale process, so dev fell back to :3001, which Better Auth rejects ("Invalid origin"). Freed 3000 and restarted. Dev DB had no seeded user until `pnpm seed:verify` ran. Neither is a product defect.
+- **Not done (process, next sessions)**: A3 TC1–TC6 on staging (these close #57/#58 on GitHub), DRIFT AUDIT, RETRO (apply the 2 queued architecture-context updates), the 2 cosmetic `shape:approved` status lines (classifier-blocked for the agent), then merge.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-07] drift-audit + retro | availability-save-feedback Wave 1 — loop code-complete
+
+- **Picked up**: owner reported "wave 1 verify pass is done". Ran Phase 4 (DRIFT AUDIT) and Phase 5 (RETRO) for UC-1.
+- **Re-grounded the gate (not self-verify — did not implement this)**: `pnpm test:anchored` 15/15 pass, `pnpm blocklist` pass, `pnpm check` 0 errors (2 pre-existing import-order warnings in `services/actions.ts` and `messages.ts`, unrelated), typecheck clean.
+- **DRIFT AUDIT**: implementation audited against V1-plan, V2-plan, UC-1 and the DESIGN-BRIEF. 2 divergences, both EVOLUTION at the PLAN layer: (1) `days` state keyed as `Record<number, DayState>` by `dayOfWeek` rather than an unspecified container; (2) call site rebuilds `DayHours[]` from `initial.days` + current state instead of calling `validateDayHours(days)` literally — a consequence of (1), functionally identical. 0 shortcuts (0%). No behaviour deviation on the spec-anchored slice, so no decision owed and no re-verification. Spec/plans/brief already accurate — no EVOLUTION re-approval. Written to `docs/signals/drift/availability-save-feedback-wave-1.md`.
+- **RETRO — applied both queued architecture updates**:
+  - `docs/context/code-standards.md` §API Routes: Server Actions return expected errors as `ActionResult` discriminated-union values; throw only for unexpected failures; auth/ownership still throw. Cites `AvailabilityActionResult`.
+  - `docs/context/architecture-context.md` §10 invariant 31: shared client-safe validation lives in `src/lib/` (one function imported by both the client form and the Server Action; server stays authoritative). Cites `validateDayHours` / UC-1 BR-5.
+- **Friction**: 1 already logged (`availability-form-textdecoration-shorthand.md`), root cause CODEBASE — not LOOP, so no copy to the vault upstream. 0 new patterns (ActionResult + shared-validation are now context rules, not signals).
+- **Also updated**: loop contract (Phase line, Wave-table status cell, queued-updates section marked applied, 4 timeline rows), UC-1 header status line, progress tracker. Cleared the 2 cosmetic `shape:approved` status lines the classifier blocked for the implementing agent.
+- **Could not resolve / next**: A3 TC1–TC6 on **staging** close #57/#58 on GitHub (owner — needs a staging deploy), then merge `fix/57-58-availability-feedback`. Loop is code-complete; the remaining items are a human staging gate and the merge.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

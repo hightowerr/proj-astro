@@ -11,7 +11,7 @@ Verify independently in a new session. Audit drift. Log the retrospective.
 - Loop copy: v2.3 re-copied from the second-brain vault 2026-09-24 (jumps from v2). Check with `python3 scripts/loop-copies.py` in the vault.
 - Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
 - Wave: 1 of 1
-- Phase: SHAPE — awaiting `shape:approved`. IMPLEMENT does not start without it.
+- Phase: RETRO done 2026-10-07. Wave 1 (V1 + V2, AC-1 to AC-15) IMPLEMENTED, VERIFIED PASS (2026-10-07), DRIFT AUDITED (2/0, 0% shortcuts), architecture updates applied. #57 and #58 closed on GitHub 2026-10-07 (owner request, ahead of staging). Remaining: A3 TC1–TC6 on staging and merge of `fix/57-58-availability-feedback` (still recommended before release).
 - Use case: docs/use-cases/UC-1-save-availability-hours.md (AC-1 to AC-15)
 - Problem report: docs/output/a3-availability-save-feedback.md
 - Shaping: docs/shaping/availability-save-feedback/shaping.md (selected shape C)
@@ -23,7 +23,7 @@ Verify independently in a new session. Audit drift. Log the retrospective.
 ## Wave plan
 | Wave | Slices | Status |
 |------|--------|--------|
-| 1 | V1 save outcome (AC-1 to AC-11), then V2 live row check (AC-12 to AC-15). Sequential: same files. | SHAPE — awaiting approval |
+| 1 | V1 save outcome (AC-1 to AC-11), then V2 live row check (AC-12 to AC-15). Sequential: same files. | VERIFIED PASS + DRIFT AUDITED + RETRO applied. Staging TC1–TC6 + merge remain. |
 
 ## Backlog
 - Waves remaining: 1
@@ -41,6 +41,10 @@ Verify independently in a new session. Audit drift. Log the retrospective.
 | 2026-09-13 | — | RETRO | — | 1 pattern (planned-divergence-in-slice-plan). Friction 5: 2 CODEBASE → refactoring issues (eslint ignores, typed mock helper), 2 SPEC → shaping heuristics, 1 AGENT → tech debt. Architecture context updated (§7 Auth Emails flow, §9 env row). Loop COMPLETE for code; #106 remains. |
 | 2026-09-13 | 1 | VERIFY | ~15 min agent time | Fresh session. 13/13 criteria PASS, 1 trajectory flag (unused renderer `text`), 1 CODEBASE friction (lint scans gitignored `tests/#*`). Specs 01/08 BLOCKED for human. Report: shape/wave-1/wave-1-verify.md |
 | 2026-09-24 | 1 | SHAPE | ~40 min | availability-save-feedback. A3 problem report, owner resolved Q1–Q7. Shaping doc with shapes A/B/C, C selected. UC-1 with BR-1 to BR-5 and AC-1 to AC-15. V1 and V2 plans. Design brief (4 states). Awaiting `shape:approved`. |
+| 2026-10-06 | 1 | IMPLEMENT | one session | `shape:approved` by owner. V1 (AC-1–11) then V2 (AC-12–15). New `src/lib/availability-hours.ts` (shared `validateDayHours`); `actions.ts` returns `AvailabilityActionResult`; form gains `useTransition` + status/serverErrors + controlled `days` state. 2 anchored test files, `pnpm test:anchored`. 1 CODEBASE friction (textDecoration shorthand). Gates green. |
+| 2026-10-07 | 1 | VERIFY | fresh session (owner) | 15/15 anchored PASS, AC-2 spot-check exit 0, check/blocklist clean. Manual browser checks: #57 live error + save block + persistence; #58 "Saved" + clears on edit. Verdict PASS. |
+| 2026-10-07 | 1 | DRIFT AUDIT | — | 2 divergences, both EVOLUTION at the PLAN layer (record-shaped `days` state; call-site rebuild of `DayHours[]`). 0 shortcuts (0%). No decision owed, no re-verification. `docs/signals/drift/availability-save-feedback-wave-1.md`. |
+| 2026-10-07 | 1 | RETRO | — | Applied both queued architecture updates (code-standards §API Routes ActionResult; architecture-context §10 invariant 31 shared client-safe validation). 0 new patterns. Friction already logged (root cause CODEBASE → no upstream copy). Staging TC1–TC6 + merge remain for owner. |
 
 ## Dependency graph
 ```
@@ -51,8 +55,9 @@ C1 shared day rule ─→ V1 (server result + save outcome) ─→ V2 (live row 
 `shape:approved` → V1 → V2 → VERIFY (new session, AC-1 to AC-15) → staging A3 TC1–TC6.
 
 ## Architecture context updates needed (apply in RETRO)
-1. `code-standards.md`: Server Actions return expected errors as `ActionResult` values, and throw only for unexpected failures.
-2. `architecture-context.md`: shared client-safe validation rules live in `src/lib/`.
+Both applied 2026-10-07 (RETRO):
+1. ✅ `code-standards.md` §API Routes: Server Actions return expected errors as `ActionResult` values, and throw only for unexpected failures.
+2. ✅ `architecture-context.md` §10 invariant 31: shared client-safe validation rules live in `src/lib/`.
 
 ## References
 - Architecture: docs/context/architecture-context.md

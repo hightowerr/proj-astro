@@ -39,6 +39,7 @@
 - Enforce auth and project ownership checks before any mutation.
 - Return consistent, predictable response shapes.
 - Keep route handlers thin — push complexity into shared modules or background tasks.
+- Server Actions return expected errors as `ActionResult` values, not thrown errors. Model the result as a discriminated union, for example `{ ok: true } | { ok: false; fieldErrors } | { ok: false; error }`, so the client can render the outcome. Throw only for unexpected failures. Auth and ownership failures keep throwing. Example: `AvailabilityActionResult` in `src/app/app/settings/availability/actions.ts`.
 
 ## Domain Rules
 
