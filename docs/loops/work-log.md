@@ -988,6 +988,15 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-09-08] verify | booking-confirmation-email TC6 (GH #82) — PASS
+
+- **Picked up**: Ran TC6 on staging via Bruno `TC6 Email failure` after #94 merged.
+- **Result**: PASS. Appointment `3eabe789-…`: booking 200/booked; email row `failed` (Resend: invalid `to` on example.com), SMS row `sent` with Twilio SID 255 ms later. Posted on #82, closed it, ticked TC6 in #76 (TC4/TC5/TC6 done).
+  - Drift audit written: `docs/signals/drift/booking-confirmation-email-staging-verification.md` (2 evolution / 0 shortcut).
+- **Unresolved**: TC1, TC2, TC3, TC7 still open on #76. #92 (dedup-on-failure) unassigned.
+
+---
+
 ## [2026-09-09] verify | booking-confirmation-email TC7 (GH #83) — PASS
 
 - **Picked up**: Run TC7 (SMS fails, email still sends) against staging, shop `trimz`.
@@ -1149,6 +1158,8 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Found, not fixed**: `0048` has no snapshot → `drizzle-kit generate` re-emits its index (logged in current-issues). Local `.env` is CRLF (untracked, not covered by `.gitattributes`) so `POSTGRES_URL` ends in `\r` for shell tools — harmless to the app, bit me in psql.
 - **Verified in the wild (2026-09-18)**: pushed; production and staging builds both logged `migrations applied successfully`; owner confirmed the Appointments page renders on both. `master` auto-deploys to production (earlier note saying it needed a manual promote was wrong).
 
+---
+
 ## [2026-09-21] pipeline fix | #110 unauthenticated test-email routes (JSM audit B1)
 
 - **Picked up**: audit finding B1 from `docs/security/jsmastery-lineage-audit-2026-09-20.md` — the audit and its seven findings were sitting uncommitted; committed as `0d745cb`, B1 filed as #110.
@@ -1156,6 +1167,7 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Fix**: deleted both route files; removed the two rows from `docs/app-breadboard.md`; B1 moved to Resolved in current-issues. No gating — delete was the audit's preferred option and the routes had no remaining consumer.
 - **Checks**: `tsc --noEmit` clean after `next typegen` (stale `.next/types/validator.ts` still referenced the deleted routes until regenerated — worth knowing for any future route deletion). `eslint src` 0 errors, 2 pre-existing import/order warnings (`messages.ts`, `services/actions.ts`, untouched). Repo-wide `pnpm check` still fails only on gitignored `tests/#*` recorder assets (known, in current-issues).
 - **Unresolved / for verifier**: after deploy, `curl -i https://<staging>/api/test-email?to=x@example.com` and `/api/test-template?to=…` should both return 404. Not self-verified on staging. Also noticed: current-issues still lists #100 under High/Open although it was resolved 2026-09-14 — left alone, separate housekeeping.
+
 ---
 
 ## [2026-09-22] pipeline fix | #109 checkEnv() at boot
