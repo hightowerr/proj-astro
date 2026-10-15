@@ -39,6 +39,7 @@
 - Enforce auth and project ownership checks before any mutation.
 - Return consistent, predictable response shapes.
 - Keep route handlers thin — push complexity into shared modules or background tasks.
+- Server Actions return expected errors as `ActionResult` values, not thrown errors. Model the result as a discriminated union, for example `{ ok: true } | { ok: false; fieldErrors } | { ok: false; error }`, so the client can render the outcome. Throw only for unexpected failures. Auth and ownership failures keep throwing. Example: `AvailabilityActionResult` in `src/app/app/settings/availability/actions.ts`.
 
 ## Domain Rules
 
@@ -53,6 +54,31 @@
 - Canvas snapshots and generated specs belong in Vercel Blob; Prisma stores only the blob URL reference.
 - Do not store large generated content directly in the database.
 - Task run records are first-class relational data — treat ownership and run IDs as verified before any token issuance.
+
+## Dependencies
+
+- Pin auth, payments and ORM packages to an exact version. This covers `better-auth`, `@polar-sh/*`, `stripe`, `@stripe/*`, `drizzle-orm` and `drizzle-kit`.
+- Use caret ranges for all other packages.
+- Upgrade a pinned package in its own commit, and run the full test suite.
+
+## Blocklist Grep
+
+Run this check after every slice (CLAUDE.md rule 7). Run it from the slice branch, before merge.
+
+```bash
+pnpm blocklist
+```
+
+- Exit 0 is a pass. Exit 1 is a failure, and the script prints each blocked line.
+- Exit 2 means the script has nothing to check. HEAD has no commits beyond the base.
+- After merge, set the base to the commit before the merge: `BASE=<merge-commit>~1 pnpm blocklist`.
+- The check blocks Deep Ledger `--color-*` tokens. Atelier Light `--al-*` tokens are the only permitted tokens.
+- Add a pattern to `scripts/blocklist-grep.sh` when the team forbids a new pattern.
+
+## Orphan Check
+
+- A deletion must not leave a feature component, hook or route with no caller. VERIFY fails an orphan.
+- Primitives in `src/components/ui/` are exempt. Keep an unused primitive until the team decides to remove it.
 
 ## File Organization
 

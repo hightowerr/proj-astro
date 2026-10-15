@@ -95,7 +95,10 @@
       "Bash(vercel env:*)",
       "Bash(pnpm vitest:*)",
       "Bash(vercel ls:*)",
-      "Bash(vercel inspect:*)"
+      "Bash(vercel inspect:*)",
+      "Bash(vercel:*)",
+      "Bash(printf '%s' 'https://proj-astro-seven.vercel.app/api/settings/calendar/callback')",
+      "WebFetch(domain:proj-astro-6nk2jt2g4-hightowerrs-projects.vercel.app)"
     ]
   },
   "enableAllProjectMcpServers": true,

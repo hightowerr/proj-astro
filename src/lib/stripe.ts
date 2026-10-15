@@ -1,8 +1,14 @@
 import Stripe from "stripe";
+import { isProductionRuntime } from "@/lib/env";
 
 let stripeClient: Stripe | null = null;
 
 export const stripeIsMocked = () => {
+  // Never mock real money. `checkEnv()` also refuses to boot production with
+  // these flags set, but the guard lives here too so no caller can be fooled
+  // by a mis-set variable (JSM audit B3).
+  if (isProductionRuntime()) return false;
+
   const mocked =
     process.env.STRIPE_MOCKED === "true" ||
     process.env.PLAYWRIGHT === "true" ||

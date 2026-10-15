@@ -1,132 +1,68 @@
 # Feature Loop Contract
 
 ## Goal
-Implement all specs in booking-confirmation-email (2 waves). Verify each independently.
-Audit drift with zero unresolved divergences. Log the retrospective.
+Fix #57 and #58 (availability save feedback) as one spec-anchored use case, UC-1, in 2 slices.
+Verify independently in a new session. Audit drift. Log the retrospective.
 
 ## Current state
-- Feature: booking-confirmation-email
-- Surface: backend
-- Wave: 2 of 2
-- Phase: IMPLEMENT COMPLETE — awaiting VERIFY
-- Specs in scope: shaping/booking-confirmation-email/ (01–04 code, 05 staging verification)
-- Build order: shaping/booking-confirmation-email/BUILD-ORDER.md
-- A3 report: docs/output/a3-booking-confirmation-email.md
+- Feature: availability-save-feedback (#57 close-before-open error, #58 save confirmation).
+- Rigor: spec-anchored (availability).
+- Surface: frontend + server action
+- Loop copy: v2.3 re-copied from the second-brain vault 2026-09-24 (jumps from v2). Check with `python3 scripts/loop-copies.py` in the vault.
+- Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
+- Wave: 1 of 1
+- Phase: RETRO done 2026-10-07. Wave 1 (V1 + V2, AC-1 to AC-15) IMPLEMENTED, VERIFIED PASS (2026-10-07), DRIFT AUDITED (2/0, 0% shortcuts), architecture updates applied. #57 and #58 closed on GitHub 2026-10-07 (owner request, ahead of staging). Remaining: A3 TC1–TC6 on staging and merge of `fix/57-58-availability-feedback` (still recommended before release).
+- Use case: docs/use-cases/UC-1-save-availability-hours.md (AC-1 to AC-15)
+- Problem report: docs/output/a3-availability-save-feedback.md
+- Shaping: docs/shaping/availability-save-feedback/shaping.md (selected shape C)
+- Plans: docs/shaping/availability-save-feedback/V1-plan.md, V2-plan.md
+- Design brief: docs/shaping/availability-save-feedback/DESIGN-BRIEF.md
+- Branch: fix/57-58-availability-feedback
+- Previous loop: resend-emails (#100), COMPLETE 2026-09-17. History in the timeline below.
 
 ## Wave plan
-| Wave | Specs | Status |
-|------|-------|--------|
-| 1 | 01 confirmation email function | Complete |
-| 2 | 02 wire free booking, 03 wire paid booking, 04 unit tests | Complete |
+| Wave | Slices | Status |
+|------|--------|--------|
+| 1 | V1 save outcome (AC-1 to AC-11), then V2 live row check (AC-12 to AC-15). Sequential: same files. | VERIFIED PASS + DRIFT AUDITED + RETRO applied. Staging TC1–TC6 + merge remain. |
 
 ## Backlog
-- Waves remaining: 0 (code complete)
-- Deferred specs: 05 (staging verification — manual, Phase 3, requires deployment)
+- Waves remaining: 1
+- Deferred: overnight hours (BR-4, out of scope)
 - Blocked specs: none
 
 ## Timeline
 | Date | Wave | Phase | Duration | Notes |
 |------|------|-------|----------|-------|
-| 2026-08-15 | — | SHAPE | — | 8 specs pre-written with BUILD-ORDER, 3 design prototypes. Shape doc, slices doc, 8 slice plans created. No spikes needed (wayfinder #49 resolved all unknowns). |
-| 2026-08-15 | 1 | IMPLEMENT | — | 3 slices: spec 01 (prefill — business_type, individual fields, product_description on stripe.accounts.create), spec 02 (trigger data — noShowCount, bookingCount, customerCount, trialDay added to dashboard), spec 06 (schema — connectPromptEvents table, 2 enums, migration 0047). `pnpm check` clean. 0 deviations. eslint ignores added for shaping/ directory (design prototype JS). |
-| 2026-08-15 | 2 | IMPLEMENT | — | 1 slice combining specs 03+04: visibility gate + data-driven copy in connect-card.tsx. Trigger condition (noShowCount > 0 OR trialDay >= 7) gates card visibility. 3 tiers: amber no-show (endowment→loss→near-miss), navy day-7 (endowment→loss), navy 0-bookings edge case. CTA text changed to "Enable deposit protection". `pnpm check` clean. 0 deviations. |
-| 2026-08-15 | 3 | IMPLEMENT | — | 3 slices: spec 05 (appointments banner gated behind triggerFired), spec 07 (ConnectPromptLogger + ConnectPromptCta client components, POST /api/connect-prompt-event with shown dedup), spec 08 (Day 3 drip replaced — "connect-stripe" → "value-check-in", CTA to dashboard not Stripe). `pnpm check` clean. 1 deviation: Date.now() purity lint — extracted getTrialDay() helper function in both dashboard and appointments pages. |
-| 2026-08-15 | all | VERIFY | — | Independent verifier. 31/33 PASS, 0 FAIL, 2 BLOCKED (Stripe test keys). 3 low-severity trajectory flags. 1 FAIL (NEXT_REDIRECT catch) found and fixed during verify. Verdict: PASS WITH FLAGS. |
-| 2026-08-15 | all | DRIFT AUDIT | — | 5 divergences: 4 evolution (D1 raw SQL count, D2 sequential guards, D3 heading copy, D5 client component split), 1 shortcut (D4 no shared trigger helper). Ratio 20%. |
-| 2026-08-15 | — | RETRO | — | 1 pattern extracted (rsc-client-island). Friction: 4 signals (3 low, 1 medium — medium FIXED during verify). 1 shortcut logged as tech debt. Architecture context updated (§4 route, §5 content model). Loop COMPLETE. |
+| 2026-07-06 | — | SHAPE | — | 9 specs + BUILD-ORDER written. Not implemented, not logged. |
+| 2026-09-13 | — | SHAPE | — | Specs refreshed (ShowUp rebrand, billing-email template, line refs, 1 h expiry). 2 design prototypes added and checked. Shape doc, slices doc, 2 slice plans. Shape B: handlers move to `src/lib/auth-emails.ts` for testability. No spikes. |
+| 2026-09-13 | 1 | IMPLEMENT | ~6 min agent time | 2 slices in parallel worktrees. auth-emails: `auth-emails.ts` + 9 tests, `auth.ts` +3/−10, 3 deviations, 3 friction signals. stale-copy: 2 files, 0 deviations. Merged to `feat/auth-emails`; typecheck + src lint clean. |
+| 2026-09-13 | 1 | VERIFY | fresh session | 13/13 criteria PASS, 4/4 extra checks. 1 trajectory flag (unused renderer `text`). Verdict PASS WITH FLAGS. Human checks filed #102–#106; TC1 Preview smoke PASS, TC2 Resend domain PASS, TC3 env PASS (spec 08 corrected — bare address). TC4 production pending. |
+| 2026-09-13 | 1 | DRIFT AUDIT | — | 5 divergences: 4 evolution (D1 extraction decided at SHAPE, D3 named interfaces, D4 escape all inputs, D5 spec 08 env value), 1 shortcut (D2 unused renderer text). Ratio 20%. Specs 05/06 and plan annotated. |
+| 2026-09-13 | — | RETRO | — | 1 pattern (planned-divergence-in-slice-plan). Friction 5: 2 CODEBASE → refactoring issues (eslint ignores, typed mock helper), 2 SPEC → shaping heuristics, 1 AGENT → tech debt. Architecture context updated (§7 Auth Emails flow, §9 env row). Loop COMPLETE for code; #106 remains. |
+| 2026-09-13 | 1 | VERIFY | ~15 min agent time | Fresh session. 13/13 criteria PASS, 1 trajectory flag (unused renderer `text`), 1 CODEBASE friction (lint scans gitignored `tests/#*`). Specs 01/08 BLOCKED for human. Report: shape/wave-1/wave-1-verify.md |
+| 2026-09-24 | 1 | SHAPE | ~40 min | availability-save-feedback. A3 problem report, owner resolved Q1–Q7. Shaping doc with shapes A/B/C, C selected. UC-1 with BR-1 to BR-5 and AC-1 to AC-15. V1 and V2 plans. Design brief (4 states). Awaiting `shape:approved`. |
+| 2026-10-06 | 1 | IMPLEMENT | one session | `shape:approved` by owner. V1 (AC-1–11) then V2 (AC-12–15). New `src/lib/availability-hours.ts` (shared `validateDayHours`); `actions.ts` returns `AvailabilityActionResult`; form gains `useTransition` + status/serverErrors + controlled `days` state. 2 anchored test files, `pnpm test:anchored`. 1 CODEBASE friction (textDecoration shorthand). Gates green. |
+| 2026-10-07 | 1 | VERIFY | fresh session (owner) | 15/15 anchored PASS, AC-2 spot-check exit 0, check/blocklist clean. Manual browser checks: #57 live error + save block + persistence; #58 "Saved" + clears on edit. Verdict PASS. |
+| 2026-10-07 | 1 | DRIFT AUDIT | — | 2 divergences, both EVOLUTION at the PLAN layer (record-shaped `days` state; call-site rebuild of `DayHours[]`). 0 shortcuts (0%). No decision owed, no re-verification. `docs/signals/drift/availability-save-feedback-wave-1.md`. |
+| 2026-10-07 | 1 | RETRO | — | Applied both queued architecture updates (code-standards §API Routes ActionResult; architecture-context §10 invariant 31 shared client-safe validation). 0 new patterns. Friction already logged (root cause CODEBASE → no upstream copy). Staging TC1–TC6 + merge remain for owner. |
 
 ## Dependency graph
 ```
-01 (prefill enhancement)          — independent
-02 (trigger data queries)         — independent
-06 (prompt events schema)         — independent
-├── 03 (visibility gate)          — depends on 02
-│   ├── 04 (data-driven copy)     — depends on 02, 03
-│   ├── 05 (banner alignment)     — depends on 03
-│   ├── 07 (prompt event logging) — depends on 03, 06
-│   └── 08 (drip alignment)       — depends on 03
+C1 shared day rule ─→ V1 (server result + save outcome) ─→ V2 (live row check)
 ```
 
 ## Critical path
-```
-02 (trigger data) → 03 (visibility gate) → 04 (data-driven copy)
-```
-Longest sequential chain: 3 specs across 3 waves.
+`shape:approved` → V1 → V2 → VERIFY (new session, AC-1 to AC-15) → staging A3 TC1–TC6.
 
 ## Architecture context updates needed (apply in RETRO)
-Queued in `shaping/deferred-connect/BUILD-ORDER.md` § Document Updates Needed:
-1. architecture-context.md § Key Flows: Add trigger conditions, document the visibility gate, add `connect_prompt_events` table to schema reference
-2. architecture-context.md § Cron Schedule: Note that `connect-reengagement` cron is NOT in vercel.json
-3. architecture-context.md § Non-Obvious Routes: Add `/api/connect-prompt-event` route
-4. product-rules.md § Connect Onboarding: Add deferred prompting rules
-5. product-rules.md § Tripwires: Add 3 kill conditions from wayfinder #54
-6. progress-tracker.md: Add deferred-connect feature entry
-7. feature-loop-contract.md: Update timeline on completion
+Both applied 2026-10-07 (RETRO):
+1. ✅ `code-standards.md` §API Routes: Server Actions return expected errors as `ActionResult` values, and throw only for unexpected failures.
+2. ✅ `architecture-context.md` §10 invariant 31: shared client-safe validation rules live in `src/lib/`.
 
 ## References
-- Specs: shaping/deferred-connect/ (01–08)
-- Build order: shaping/deferred-connect/BUILD-ORDER.md
-- Shape: shaping/deferred-connect/shape/deferred-connect-shape.md
-- Design prototypes: shaping/deferred-connect/design/ (3 HTML mockups)
 - Architecture: docs/context/architecture-context.md
-- Design system: docs/context/ui-context.md
+- API context: docs/context/api-context.md
 - Progress: docs/context/progress-tracker.md
 - Issues: docs/context/current-issues.md
 - Signals: docs/signals/
 - Work log: docs/loops/work-log.md
-
-## Pre-loop Decision Gate
-
-Before starting a new feature loop, assess fog level from the A3 output:
-
-| Indicator | Low fog (→ grill → spec) | High fog (→ Wayfinder → spec) |
-|-----------|--------------------------|-------------------------------|
-| "Needs evidence" markers (A3 §C) | 0–2 | 3+ |
-| POC clarity (A3 §G) | Clear or 1-step track-back | Unclear, multi-step |
-| Clarifying questions (A3 §I) | ≤3 | 4+ |
-| Competing approaches | 0–1 | 2+ |
-| External dependencies needing investigation | 0 | 1+ |
-
-**Rule:** If any two high-fog indicators are true → use [[wayfinder|Wayfinder]] map before writing specs. See [[feature-loop-systems-review|Feature Loop Systems Review § Wayfinder Integration]] for full details.
-
----
-
-## Prior features
-
-### sooner-alert — COMPLETE
-| Date | Wave | Phase | Notes |
-|------|------|-------|-------|
-| 2026-08-07–08 | 1–6 | ALL | 12 specs. 1 evolution / 2 shortcuts (post-fix 33%). Loop COMPLETE. |
-
-### virtual-services — COMPLETE
-| Date | Wave | Phase | Notes |
-|------|------|-------|-------|
-| 2026-07-31–08-02 | 1–2 | ALL | 10 specs. 12 divergences (7 evolution / 5 shortcut, 42%). Loop COMPLETE. |
-
-### homepage-redesign — COMPLETE
-| Date | Wave | Phase | Notes |
-|------|------|-------|-------|
-| 2026-07-28–29 | 1–2 | ALL | 14 specs. 3 evolution / 0 shortcut. Loop COMPLETE. |
-
-### polar-subscription — COMPLETE
-| Date | Wave | Phase | Notes |
-|------|------|-------|-------|
-| 2026-07-21–23 | 1–5 | ALL | 14 specs. 2 evolution / 0 shortcut. Loop COMPLETE. |
-
-### launch-truth-audit — COMPLETE
-| Date | Wave | Phase | Notes |
-|------|------|-------|-------|
-| 2026-07-19–20 | 1 | ALL | 6 specs. 0 evolution / 0 shortcut. Loop COMPLETE. |
-
-### configurable-durations — COMPLETE
-| Date | Wave | Phase | Notes |
-|------|------|-------|-------|
-| 2026-07-18 | 1–3 | ALL | 7 specs. 2 evolution / 0 shortcut. Loop COMPLETE. |
-
-### dispute-visibility — COMPLETE
-| Date | Wave | Phase | Notes |
-|------|------|-------|-------|
-| 2026-07-17 | 1–3 | ALL | 7 specs. 4 evolution / 0 shortcut. Loop COMPLETE. |
-
-### Earlier features
-auto-poll-fallback, payouts-not-surfaced, rebrand, connect-guard, no-minimum, ks-migration, confirmation-SMS, MCC-hardcoded, Re-engagement-email, inflight-payments, webhook-unaware, refund-state, stripe-connect, design-consistency — all COMPLETE.

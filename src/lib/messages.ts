@@ -9,7 +9,7 @@ import {
   messageTemplates,
   messageChannelEnum,
 } from "@/lib/schema";
-import { escapeHtml } from "@/lib/html";
+import { escapeHtml, htmlToText } from "@/lib/html";
 import { sendTwilioSms } from "@/lib/twilio";
 
 const BOOKING_TEMPLATE_KEY = "booking_confirmation";
@@ -136,6 +136,15 @@ export const getOrCreateTemplate = async (
   }
 
   return retryTemplate;
+};
+
+/**
+ * Release a dedup key after a failed send so the next attempt can retry.
+ * The key guards against duplicate *successful* sends, not against ever
+ * retrying a failure (#92). The `failed` message_log row is kept for audit.
+ */
+export const releaseDedupKey = async (dedupKey: string) => {
+  await db.delete(messageDedup).where(eq(messageDedup.dedupKey, dedupKey));
 };
 
 export const shouldSendMessage = async (
@@ -417,6 +426,7 @@ export const sendBookingConfirmationSMS = async (appointmentId: string) => {
       errorCode,
       errorMessage: (error as Error).message ?? "SMS send failed",
     });
+    await releaseDedupKey(dedupKey);
   }
 };
 
@@ -483,7 +493,7 @@ export const sendBookingConfirmationEmail = async (
         (1000 * 60)
     );
 
-  const subject = `Confirmed: ${escapeHtml(serviceName)} on ${date} at ${startTime}`;
+  const subject = `Confirmed: ${serviceName} on ${date} at ${startTime}`;
 
   const paidLine = payment
     ? `<p>${escapeHtml(formatCurrency(payment.amountCents, payment.currency))} paid.</p>`
@@ -513,11 +523,39 @@ export const sendBookingConfirmationEmail = async (
   </body>
 </html>`;
 
+  const paidText = payment
+    ? `${formatCurrency(payment.amountCents, payment.currency)} paid.`
+    : null;
+  const meetText =
+    isVirtual && appointment.meetLink
+      ? `Join your video call: ${appointment.meetLink}`
+      : null;
+  const manageText = appointment.bookingUrl
+    ? `Manage your booking: ${appointment.bookingUrl}`
+    : null;
+
+  const renderedText = [
+    `Hi ${customer.fullName},`,
+    `Your booking for ${serviceName} is confirmed.`,
+    [
+      `Date: ${date}`,
+      `Time: ${startTime} - ${endTime} (${timezone})`,
+      `Duration: ${durationMinutes} minutes`,
+    ].join("\n"),
+    paidText,
+    meetText,
+    manageText,
+    "Need to change or cancel? Use the link above.",
+  ]
+    .filter((line): line is string => line !== null)
+    .join("\n\n");
+
   try {
     const emailResult = await sendEmail({
       to: customer.email,
       subject,
       html: renderedBody,
+      text: renderedText,
     });
 
     if (!emailResult.success) {
@@ -537,6 +575,7 @@ export const sendBookingConfirmationEmail = async (
         retryCount: 1,
         errorMessage: emailResult.error ?? "Email send failed",
       });
+      await releaseDedupKey(dedupKey);
       return;
     }
 
@@ -576,6 +615,7 @@ export const sendBookingConfirmationEmail = async (
       retryCount: 1,
       errorMessage: message,
     });
+    await releaseDedupKey(dedupKey);
   }
 };
 
@@ -645,12 +685,13 @@ export const sendAppointmentReminderEmail = async (params: {
 
   let subject: string;
   let renderedBody: string;
+  let renderedText: string;
   let templateId: string | null;
   let templateKey: string;
   let templateVersion: number;
 
   if (isVirtual) {
-    subject = `Reminder: your video call tomorrow with ${escapeHtml(shopName)}`;
+    subject = `Reminder: your video call tomorrow with ${shopName}`;
 
     const safeMeetLink = meetLink ? escapeHtml(meetLink) : "";
     const meetLinkHtml = safeMeetLink
@@ -670,6 +711,20 @@ export const sendAppointmentReminderEmail = async (params: {
     <p><a href="${safeBookingUrl}">Move or cancel this booking</a></p>
   </body>
 </html>`.trim();
+
+    renderedText = [
+      `Hi ${customerName},`,
+      "Your video call is tomorrow. Nothing to travel to — join from wherever you are. The link below opens the call and works on phone or laptop.",
+      [
+        `Date: ${appointmentDate}`,
+        `Time: ${startTime} - ${endTime}`,
+        "Where: Video call · Google Meet",
+      ].join("\n"),
+      meetLink ? `Join call: ${meetLink}` : null,
+      bookingUrl ? `Move or cancel this booking: ${bookingUrl}` : null,
+    ]
+      .filter((line): line is string => line !== null)
+      .join("\n\n");
 
     templateId = null;
     templateKey = REMINDER_TEMPLATE_KEY;
@@ -702,6 +757,9 @@ export const sendAppointmentReminderEmail = async (params: {
       missingValue: "",
     });
 
+    // Merchant-editable body, so there is no hand-written plain text to use.
+    renderedText = htmlToText(renderedBody);
+
     templateId = template.id;
     templateKey = template.key;
     templateVersion = template.version;
@@ -711,6 +769,7 @@ export const sendAppointmentReminderEmail = async (params: {
     to: customerEmail,
     subject,
     html: renderedBody,
+    text: renderedText,
   });
 
   if (!emailResult.success) {
@@ -730,6 +789,7 @@ export const sendAppointmentReminderEmail = async (params: {
       retryCount: 1,
       errorMessage: emailResult.error ?? "Email send failed",
     });
+    await releaseDedupKey(dedupKey);
     throw new Error(emailResult.error ?? "Email send failed");
   }
 

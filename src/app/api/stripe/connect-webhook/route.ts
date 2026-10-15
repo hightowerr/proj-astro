@@ -2,7 +2,7 @@ import { and, eq, inArray } from "drizzle-orm";
 import Stripe from "stripe";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
-import { getServerEnv } from "@/lib/env";
+import { getStripeConnectEnv } from "@/lib/env";
 import { appointmentEvents, appointments, customers, processedStripeEvents, shops, user } from "@/lib/schema";
 import { getStripeClient } from "@/lib/stripe";
 import { resolveTransferContext } from "@/lib/stripe-utils";
@@ -15,7 +15,7 @@ export async function POST(req: Request) {
     return Response.json({ error: "Missing signature" }, { status: 400 });
   }
 
-  const webhookSecret = getServerEnv().STRIPE_CONNECT_WEBHOOK_SECRET;
+  const webhookSecret = getStripeConnectEnv().STRIPE_CONNECT_WEBHOOK_SECRET;
   if (!webhookSecret) {
     console.error("STRIPE_CONNECT_WEBHOOK_SECRET is not configured");
     return Response.json(

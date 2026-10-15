@@ -1,12 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { getServerEnv } from "@/lib/env";
+import { getTwilioEnv, isProductionRuntime } from "@/lib/env";
 
 const DEFAULT_TWILIO_TEST_FROM_NUMBER = "+15005550006";
 
+// Never mock or test-send real SMS in production. `checkEnv()` also refuses to
+// boot production with these flags set; the guard lives here too so no caller
+// can be fooled by a mis-set variable (JSM audit B3).
 export const smsIsMocked = () =>
-  process.env.PLAYWRIGHT === "true" || process.env.NODE_ENV === "test";
+  !isProductionRuntime() &&
+  (process.env.PLAYWRIGHT === "true" || process.env.NODE_ENV === "test");
 export const smsUsesTwilioTestApi = () =>
-  process.env.TWILIO_TEST_MODE === "true";
+  !isProductionRuntime() && process.env.TWILIO_TEST_MODE === "true";
 
 type TwilioResponse = {
   sid: string;
@@ -29,7 +33,7 @@ export const sendTwilioSms = async (input: {
     return { sid: `mock_${randomUUID()}` };
   }
 
-  const env = getServerEnv();
+  const env = getTwilioEnv();
   if (
     !env.TWILIO_ACCOUNT_SID ||
     !env.TWILIO_AUTH_TOKEN

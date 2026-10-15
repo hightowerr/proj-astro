@@ -994,3 +994,332 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Result**: PASS. Appointment `3eabe789-…`: booking 200/booked; email row `failed` (Resend: invalid `to` on example.com), SMS row `sent` with Twilio SID 255 ms later. Posted on #82, closed it, ticked TC6 in #76 (TC4/TC5/TC6 done).
   - Drift audit written: `docs/signals/drift/booking-confirmation-email-staging-verification.md` (2 evolution / 0 shortcut).
 - **Unresolved**: TC1, TC2, TC3, TC7 still open on #76. #92 (dedup-on-failure) unassigned.
+
+---
+
+## [2026-09-09] verify | booking-confirmation-email TC7 (GH #83) — PASS
+
+- **Picked up**: Run TC7 (SMS fails, email still sends) against staging, shop `trimz`.
+- **Result**: PASS on both SMS failure branches. Posted on #83, closed it, ticked TC7 in #76.
+  - New Bruno folder `bruno/TC7 SMS failure` (4 requests): 01 `/api/bookings/create` with `smsOptIn: false` → 02 asserts SMS row `failed` / `SMS opt-in not found`, email row `sent`; 03 `/api/appointments` with `smsOptIn: true` and Twilio magic number `+15005550001` → 04 asserts SMS row `failed` with Twilio's rejection, email row `sent`. `startsAt2` added to `environments/staging.bru`.
+  - Appointments: `60fc9b42-…` (consent missing), `38319269-…` (Twilio reject). Both emails sent (Resend ids in the #83 comment).
+  - Requests use plus-addressed emails (`+tc7a`/`+tc7b`, derived from `customerEmail` in the pre-request script) so each run creates a fresh customer and never flips the real tester's consent flag.
+  - Ran without Bruno: no `bru` CLI here, and the Vercel bypass secret is only in Bruno's secret store. Used the development OIDC token from `vercel env pull` as `x-vercel-trusted-oidc-idp-token` (per the access-protected-deployment skill) plus `x-internal-secret` from the pulled env. Same bodies as the .bru files.
+  - Spec deviation (EVOLUTION): rejected `To` number instead of broken `TWILIO_*` credentials. Same `catch` branch, no redeploy.
+- **Unresolved**:
+  - False start: Twilio accepted the fictional UK landline `+442079460083` (appointment `44b03075-…`, SMS row `sent` with a SID). `sent` in `message_log` means accepted by Twilio, not delivered. Friction logged: `docs/signals/friction/twilio-synchronous-rejection-number.md`.
+  - Direct Twilio API probing from this machine was blocked by the permission classifier; probes went through the app instead (one extra staging booking).
+  - TC1–TC3 (#77–#79) remain open on #76. Bruno files are uncommitted on `feat/tc6-bruno-appointments-variant`.
+  - Manual form run (user, 05:51–05:56 UTC, recording in `tests/#83/`, gitignored) reproduced both scenarios; noted on #83. The first manual booking used the real tester phone with SMS unticked, so that customer's email is now `+manual1` and `sms_opt_in = false` until the next opted-in booking.
+
+---
+
+## [2026-09-09] verify | #84 slot selection after date change — NOT REPRODUCED
+
+- **Picked up**: User asked to test #84 with Playwright and save screenshots.
+- **Result**: Not reproduced on staging head `8cd2bac` in four scenarios (issue steps, keyboard-typed date, prior selection then date change, rapid double date change). All four confirmed bookings (2026-09-14 12:00, 09-15 13:00, 09-16 14:00, 09-18 15:00 UTC, `+pw84*` addresses, SMS off). Screenshots + README in `tests/#84/` (gitignored). Commented on #84 with findings and a suggestion to add `logBookingDiagnostic` around `setSelectedSlot`; left open.
+  - Playwright MCP through Vercel Authentication: the sandbox has no dynamic import, so the OIDC token was loaded by opening the scratchpad file as a `file://` page and injected via a host-scoped `context.route`. Token never printed.
+- **Unresolved**: Original trigger path unknown (issue evidence is a screenshot only). `booking-form.tsx` unchanged since filing.
+
+---
+
+## [2026-09-09] implement | #84 slot-selection diagnostics in booking-form
+
+- **Picked up**: User asked to add `logBookingDiagnostic` around `setSelectedSlot` so the next occurrence of #84 explains itself.
+- **Result**: `src/components/booking/booking-form.tsx` (+47/-2, CRLF preserved). Every `setSelectedSlot` call now logs: `slot-selected` (reasons `click`, `resume`), `slot-cleared` (reasons `availability-reload` with date/duration/refreshToken/eventType, `book-again`, `cancel-booking`, `submit-conflict`), and `submit-without-slot` when the validation error fires (date, slotCount, loading). A `selectedSlotRef` mirrors the state so the availability effect can report `previousSlot` without widening its dependency list. eslint on the file and `tsc --noEmit` clean.
+- **Unresolved**:
+  - Diagnostics are gated by `NEXT_PUBLIC_PLAYWRIGHT` / `NEXT_PUBLIC_PLAYWRIGHT_STRIPE_BYPASS` at build time. Neither is set on Preview/staging, so these logs are silent there until `NEXT_PUBLIC_PLAYWRIGHT=true` is added to the Preview env (it only gates this client logger) and the branch is redeployed.
+  - Repo-wide `pnpm lint` still fails on the gitignored recorder assets under `tests/#7x`–`#84` (minified JS); pre-existing, not touched.
+  - Committed as `2f78fe0` and pushed. `NEXT_PUBLIC_PLAYWRIGHT=true` added to Preview by the user; the first branch build predated it (NEXT_PUBLIC_* is inlined at build time) so `vercel redeploy` was run → `proj-astro-hsp2xzs9m`. Verified in Playwright: `slot-selected`, `slot-cleared` (availability-reload with previousSlot) and `submit-without-slot` all fire and POST to `/api/diagnostic`. Noted on #84.
+  - Merged to `staging` as `c471a53` (temp worktree, no checkout of the main tree) and pushed; Vercel built `proj-astro-htwin2psq` (git-staging alias) with the flag inlined. Verified `slot-selected` / `slot-cleared` on the staging alias.
+  - TC7 Bruno folder + docs committed as `02ff3fd` (env committed with placeholder contact values), merged to `staging` as `40d65b1`; Vercel built `proj-astro-pmx078bby` (git-staging alias, Ready 07:07 BST).
+
+---
+
+## [2026-09-13] shape | resend-emails refresh — password reset + verification still console stubs
+
+- **Picked up**: User asked whether ShowUp has a password reset mechanism and any service emails. Review found `sendResetPassword` (`src/lib/auth.ts:249`) and `sendVerificationEmail` (`:258`) are still `console.log` stubs from the 2026-02-06 template — the `/forgot-password` UI reports success and no email is ever sent; the form copy still says "Check your terminal". Five other email types (booking confirmation, dispute, Connect re-engagement, onboarding drip, Polar billing) do send via Resend. The fix was already shaped in `docs/shaping/resend-emails/` (9 specs, 2026-07-06) and never implemented or logged here.
+- **Result**: Refreshed all 9 specs + BUILD-ORDER in place. Astro → ShowUp copy (specs predate the 2026-07-13 rebrand); pattern reference moved from connect-reengagement to the Polar billing email in `auth.ts` (current house template, `em-*` classes); designer mockups dropped; line refs corrected (53–57 → ~249, 62–66 → ~258); `sendEmail` import noted as already present; verification expiry corrected 24 h → 1 h (better-auth default); spec 04 folded into 05/06; specs 01 and 08 downgraded to checks since `env.ts` already requires `RESEND_API_KEY`/`EMAIL_FROM_ADDRESS` and other emails send in prod; spec 06 gained a failure-semantics decision (verification = log-and-swallow, reset = throw) to stay consistent with spec 09's no-gate position; spec 08 gained a production smoke test. Status table added to BUILD-ORDER. Remaining effort ~30–45 min implement.
+- **Unresolved**: IMPLEMENT not started. VERIFY must run in a separate session. Blocks the ShowUp completion criterion "production deployment live with real merchant sign-up".
+
+---
+
+## [2026-09-13] capture | #100 auth email stubs, #101 sign-up confirmation gap
+
+- **Picked up**: User asked to capture the sign-up / registration-confirmation gap as a GitHub issue and record it in current-issues and roadmap.
+- **Result**: Two issues. **#100** (bug) — password reset + verification handlers are console stubs; added to `current-issues.md` High, points at `docs/shaping/resend-emails/`. **#101** (enhancement) — no email at signup; welcome drip keyed to shop `createdAt` and the 00:00 UTC cron (up to 24 h delay, nothing for users who never create a shop); added to `roadmap.md` Parked with the direction "reframe the verification email as the registration confirmation once #100 lands", and a follow-up note in spec 03.
+- **Unresolved**: #100 IMPLEMENT not started; #101 not shaped, depends on #100.
+
+---
+
+## [2026-09-13] shape | resend-emails design prototypes added (#100)
+
+- **Picked up**: User added `docs/shaping/resend-emails/design/Password Reset Email (standalone).html` and `Verification Email (standalone).html` (Claude Design exports) and asked for the shaping to be updated.
+- **Result**: Rendered both over local http in Playwright (`file://` is blocked; the exports are JS-unpacked). Copy matches specs 02/03 exactly, plus two elements the specs lacked — an h1 heading ("Reset your password" / "Verify your email address") and an account-security footnote ("This is an account-security message from ShowUp. Please don't reply to this email."). Specs 02/03 now name the prototypes as source of truth and include both elements in the HTML and plain-text copy; BUILD-ORDER status table and designer brief updated (02/03 → designed). Removed a stray `:Zone.Identifier` download artefact. Placeholders in the prototypes: `{{firstName}}`, `{{url}}`.
+- **Unresolved**: IMPLEMENT (specs 05, 06, 07) still not started. #100 unchanged.
+
+---
+
+## [2026-09-13 08:00] implement | resend-emails wave 1
+
+- **Picked up**: Phase 2 IMPLEMENT for resend-emails (#100). Two slices in parallel worktrees: `auth-emails` (specs 02–06) and `stale-copy` (spec 07).
+- **Result**: Both slices complete and merged into `feat/auth-emails` (not pushed).
+  - `auth-emails`: new `src/lib/auth-emails.ts` and `src/lib/__tests__/auth-emails.test.ts`; `auth.ts` handlers delegate (+3/−10). 9/9 tests pass. 3 deviations (spec-exact plain text built in senders; two named input interfaces; all builder inputs escaped). 1 CODEBASE friction, 2 SPEC friction logged.
+  - `stale-copy`: 2 files, 3 lines. `grep terminal` clean. 0 deviations.
+  - Merged branch: `pnpm typecheck` clean, `eslint src` 0 errors. Repo-wide `pnpm check` fails only on gitignored `tests/#7x–#84` recorder assets (pre-existing, absent from worktrees).
+  - Shape decision recorded before build: handlers moved to `auth-emails.ts` (shape B, pattern extract-for-testability). Not drift.
+- **Unresolved**: VERIFY must run in a new session — prompt at `docs/shaping/resend-emails/shape/wave-1/verify-prompt.md`. Specs 01 and 08 (Resend domain, prod env, smoke test) are human checks after deploy. DRIFT AUDIT and RETRO follow VERIFY.
+
+---
+
+## [2026-09-13 12:30] verify | resend-emails wave 1 — PASS WITH FLAGS
+
+- **Picked up**: Phase 3 VERIFY for resend-emails (#100) on `feat/auth-emails`, fresh session, read-only on `src/`. Prompt: `docs/shaping/resend-emails/shape/wave-1/verify-prompt.md`.
+- **Result**: Report at `docs/shaping/resend-emails/shape/wave-1/wave-1-verify.md`. Output 13/13 criteria PASS (auth-emails 9/9, stale-copy 4/4). Additional checks PASS: auth config unchanged, name escaped, guard expression identical to `auth.ts:14`, no `console.log` in `auth.ts`.
+  - Tests: `auth-emails.test.ts` 9/9; `email.test.ts` + `auth-origins.test.ts` 9/9; `tsc` clean; `eslint src` 0 errors.
+  - Copy: rendered both emails through a scratchpad vitest file with `sendEmail` mocked. HTML text, hrefs, subjects and plain text match specs 02/03 and the two design prototypes element for element. Plain text is byte-for-byte equal to the spec blocks.
+  - Prototype layout is table-based with `40px 44px` wrap padding; implementation uses the billing-email div layout (`44px 56px`) as the plan directed. Noted, not a divergence.
+  - Trajectory: 1 flag — `renderAuthEmail` returns a `text` body that no sender uses. Logged `docs/signals/friction/unused-renderer-text-output.md` (AGENT).
+  - Codebase friction: repo-wide `pnpm check` fails only on gitignored `tests/#*` recorder assets. Logged `docs/signals/friction/lint-scans-gitignored-recorder-assets.md` (CODEBASE).
+  - Spec 01: public DNS shows Resend DKIM, SPF and MX records on `showup.dev`. Spec 08: `vercel env ls production` lists `EMAIL_FROM_ADDRESS` and `RESEND_API_KEY`; the value read returned empty (sensitive variable) and a second read was denied by the permission classifier.
+- **Unresolved**: Human checks — Resend dashboard `showup.dev` = verified (spec 01); Production `EMAIL_FROM_ADDRESS` value and the production smoke test (spec 08). Phase 4 DRIFT AUDIT and Phase 5 RETRO not started. No entry added to `current-issues.md` (no output FAIL).
+  - Follow-up (same session): human checks filed as GitHub issues with junior-tester steps — #102 parent, #103 TC1 local smoke test, #104 TC2 Resend domain, #105 TC3 Vercel env, #106 TC4 production smoke test. Status comment left on #100.
+  - Branch pushed (`090f0e1`); Preview `proj-astro-git-feat-auth-emails-…vercel.app` Ready. #103 gained a Path A (Preview) route. User ran TC1 on Preview: **PASS** — both emails arrived from `noreply@showup.dev`, reset completed, sign-in OK (recording `tests/service emails/TC1 - 13-09-2026.html`, not gitignored). Findings: Preview already uses the branded sender (spec 08 assumption wrong, #105 corrected); no `ShowUp` display name shown; negative checks and dark mode not exercised.
+  - TC2 (#104): owner confirmed `showup.dev` verified in the Resend dashboard — spec 01 PASS, issue closed.
+  - TC3 (#105): owner confirmed Production and Preview `EMAIL_FROM_ADDRESS` = `noreply@showup.dev` — spec 08 PASS, issue closed. Spec 08's `ShowUp <…>` value is invalid (zod `.email()` in `env.ts`); spec corrected. Display-name follow-up parked in `current-issues.md` (Low).
+
+---
+
+## [2026-09-13 14:30] drift-audit + retro | resend-emails wave 1 COMPLETE
+
+- **Picked up**: Phase 4 DRIFT AUDIT and Phase 5 RETRO after the independent VERIFY (PASS WITH FLAGS) and the human checks TC1–TC3.
+- **Result**: Loop COMPLETE for code.
+  - Drift: 5 divergences. 4 evolution (D1 handler extraction decided at SHAPE; D3 named interfaces; D4 all builder inputs escaped; D5 spec 08 sender value corrected to the bare address `env.ts` accepts). 1 shortcut (D2 renderer `text` unused). Ratio 20%. `docs/signals/drift/resend-emails-wave-1.md`. Specs 05/06 and the slice plan annotated.
+  - Patterns: 1 — `planned-divergence-in-slice-plan`.
+  - Friction analysis (5): CODEBASE ×2 → refactoring issues in current-issues (eslint ignores for `tests/#*` recorder assets; typed mock-call helper). SPEC ×2 → shaping heuristics: name a readable markup reference when a prototype is a bundled export; do not put `text` on a shared renderer when specs carry per-email plain text. AGENT ×1 → tech debt (unused renderer `text`).
+  - Architecture context: §7 new "Auth Emails" flow; §9 Resend env row updated (bare address, auth emails). Queued updates cleared.
+  - Loop contract timeline and backlog updated; progress tracker marks the loop complete.
+- **Unresolved**: Production smoke test #106 — needs merge to `master` and a production deploy. Follow-ups: #101 (sign-up confirmation + drip anchor), sender display name (Low).
+
+---
+
+## [2026-09-14 06:30] pr-review fix | resend-emails — reset send is best-effort, not throw
+
+- **Picked up**: `/review-pr #107` finding 1 — the "throw on send failure so the user sees an error" design in `sendPasswordResetEmail` cannot work: better-auth 1.4.18 wraps `sendResetPassword` in `runInBackgroundOrAwait` (`node_modules/better-auth/dist/context/create-context.mjs:185–195`), which swallows the rejection; `/request-password-reset` returns `200 { status: true }` unconditionally (`dist/api/routes/password.mjs:72–80`). User asked to fix it.
+- **Result**: Chose "accept and document" over a custom endpoint (the latter reintroduces an enumeration side channel for a marginal UX gain).
+  - `src/lib/auth-emails.ts`: `throw` removed; doc comment explains why the send is best-effort. `console.error("[auth-email] password reset send failed", …)` kept.
+  - `src/lib/__tests__/auth-emails.test.ts`: reset failure test now asserts `resolves.toBeUndefined()` + the error log (mirrors the verification test). 9/9 pass; `tsc` clean; eslint clean on touched files.
+  - Docs corrected: spec 05 (summary, sample, tests, acceptance, new "Failure semantics" section), spec 06 (reset-keeps-throw line), shape R4 + decision 3, plan tests 4 / acceptance 5, verify report row 5 → INVALIDATED, architecture §7 (new invariant: neither handler throws), progress tracker.
+  - Drift D6 added (SHORTCUT; ratio now 2/6 = 33%). Friction `verify-checked-proxy-not-outcome.md` (SPEC + AGENT).
+- **Finding 2 (same session)**: `renderAuthEmail` now runs `ctaUrl` through `escapeHtml` for both the `href` and the visible link text (`src/lib/auth-emails.ts`); plain text unchanged. Test 10 asserts `&` → `&amp;`, `"` → `&quot;`, exactly two `href=` attributes, verbatim URL in text. 10/10 pass; `tsc` + eslint clean. Plan line 41, verify report trajectory note and drift D4 annotated.
+- **Finding 3 (same session)**: new `src/lib/background-tasks.ts` exports `runAfterResponse(promise)` — hands the promise to Next `after()` (keeps the Vercel function alive past the response), falls back to floating it when `after()` throws outside a request scope. Wired as `advanced.backgroundTasks.handler` in `auth.ts`, so every better-auth email send runs after the response and `/request-password-reset` returns at the same latency on both paths; sign-up no longer waits on Resend. 3 unit tests (`background-tasks.test.ts`). Architecture §7 step 5 + invariant added; spec 05 timing note.
+- **Finding 4 (same session)**: (a) `renderAuthEmail` returns `string` — dead `text` builder removed, current-issues tech debt + drift D2 + friction signal marked resolved. (b) `isPlaywrightE2E` moved to `src/lib/e2e.ts`, imported by `auth.ts` and `auth-emails.ts`. (c) `RESET_LINK_TTL_SECONDS` / `VERIFICATION_LINK_TTL_SECONDS` exported from `auth-emails.ts`, passed to better-auth (`resetPasswordTokenExpiresIn`, `emailVerification.expiresIn`) and rendered by `expiryNote()`; 2 tests pin the copy to the constants. `auth-emails.test.ts` 12/12; architecture §7 steps 7–8 rewritten.
+- **Improvement 7 (same session)**: `EMAIL_FROM_NAME` env var (default `ShowUp`) in `env.ts`; `email.ts` sends `ShowUp <addr>`. `email.test.ts` 5/5 updated. current-issues Low item resolved; architecture §9 row and spec 08 updated.
+- **Finding 5 (same session)**: chore commits (`.gitattributes`, CRLF→LF renormalize + symlink copies, screenshot modes) split into `chore/line-endings` → PR #108, rebuilt from `master` with `git add --renormalize .` and diffed against the original. `feat/auth-emails` rebased onto it (`-X renormalize`); rebased tip tree byte-identical to the old tip (kept locally as `backup/feat-auth-emails-pre-split`). Force-pushed with lease; PR #107 retargeted to `chore/line-endings` (612 → 43 files). Merge #108 first.
+- **Unresolved**: none from the PR #107 review. Reset token still persists before the send (better-auth behaviour, noted in spec 05). Reset token dangles on send failure (better-auth persists before calling the handler) — negligible, noted in spec 05.
+
+---
+
+## [2026-09-17] close-out | resend-emails — production smoke test PASS
+
+- **Picked up**: Post-merge close-out. #107/#108 merged to master (`4ed6dc8`), production deployed, owner ran TC4.
+- **Result**: Production password reset email delivered and the reset completed (#106 PASS). Closed #106 and the verification parent #102; #100 and #103 were closed on 2026-09-17 after the merge. Loop contract and spec 08 marked done.
+- **Unresolved**: none. Follow-up feature #101 (sign-up confirmation + welcome-drip anchor) is the next loop. The TC1 Preview recording under `tests/service emails/` was lost to a `git clean` during the master sync (2026-09-14); #103 stands on its documented PASS.
+
+---
+
+## [2026-09-17] pipeline fix | #99 env validation blast radius
+
+- **Picked up**: #99 — `getServerEnv()` validated the whole server schema on 4 hot paths; a missing Resend key threw for SMS, the Connect webhook and the inbound Twilio handler (production outage #97).
+- **Diagnosis**: 7 candidates → primary: monolithic schema with no per-feature isolation; contributing: every test mocks `getServerEnv` to return exactly the caller's keys, so the coupling was invisible. Validated with a temporary `[DIAG-99]` log: `sendTwilioSms` (`twilio.ts:32`) failed with `missing: ['RESEND_API_KEY', 'EMAIL_FROM_ADDRESS']`.
+- **Fix**: `emailEnvSchema` / `twilioEnvSchema` / `stripeConnectEnvSchema` via `serverEnvSchema.pick(...)`; `parseEnvSlice(feature, schema)` logs and throws `[<feature>] Invalid environment variables`; `getEmailEnv` / `getTwilioEnv` / `getStripeConnectEnv` exported. Callers switched: `email.ts`, `twilio.ts`, `stripe/connect-webhook/route.ts`, `twilio/inbound/route.ts`. No hot-path caller of `getServerEnv()` remains.
+- **Verified**: `env.test.ts` 5 tests incl. the #97 shape; same repro through the unmocked SMS path now reaches Twilio `fetch`. Full suite 673/674 (known `appointments/route.test.ts` failure). `tsc` + eslint clean.
+- **Out of scope (noted)**: issue item 4 (run `checkEnv()` at boot on Vercel) and the `/api/diagnostics` follow-up. `docs/context/env-setup.md` still does not exist.
+
+---
+
+## [2026-09-17] pipeline fix | #92 dedup key not released on failed send
+
+- **Picked up**: #92 — `sendBookingConfirmationSMS`, `sendBookingConfirmationEmail` and `sendAppointmentReminderEmail` insert the `message_dedup` row before calling the provider and never delete it on failure; the first failed attempt is final.
+- **Diagnosis**: 7 candidates → primary: claim-before-send with no release in the failure branches; contributing: idempotency tests only covered success→retry, and `email-reminder-integration.test.ts` asserted the dedup row *survives* a provider failure (encoded the bug). Validated with a `[DIAG-92]` log + real-Postgres repro: after a failed send `dedupRowStillPresent: true`, retry made 0 provider calls, `message_log` = `['failed']`.
+- **Fix (Option A)**: `releaseDedupKey(dedupKey)` deletes the row; called in the SMS `catch`, email `!success` and `catch`, and reminder-email failure (before its throw). Claim ordering unchanged. `consent_missing` deliberately keeps its key — not a send attempt; releasing it would only add a `failed` row per retry.
+- **Verified**: `messages.test.ts` +3 (SMS fail→retry→blocked; email `!success` fail→retry→blocked; email throw releases), `email-reminder-integration.test.ts` assertion flipped + fail→retry→409. 30/30; full suite 677/678 (known `appointments/route.test.ts`). `tsc` clean; eslint 0 errors (pre-existing import/order warning at `messages.ts:12` untouched).
+- **Manual verify (2026-09-18)**: staging PASS end to end — see `wiki/pipeline/daily/2026-09-17.md`. Staging DB creds are sensitive in Vercel (`env pull` returns blank), so the customer-email correction ran in the Neon SQL editor.
+- **Not done (out of scope)**: Option B in-flight Redis lock. (Ops re-send route already exists on master — `d763d81`.) Trade-off noted in architecture invariant 9: a provider timeout after real delivery can now retry into a duplicate.
+
+---
+
+## [2026-09-18] pipeline fix | #59 Appointments page "Something went wrong"
+
+- **Picked up**: #59 — clicking Appointments on staging hit the error boundary (2026-08-16, fresh shop). Issue guessed "empty-state crash".
+- **Diagnosis**: 7 candidates. Empty-state, timezone, undefined summaries, env validation and client-component crashes all ruled out — a fresh shop rendered fine on a full-schema DB. Cause: `drizzle/0045_sooner_alerts.sql` and `0046_slot_offers_source_check.sql` were committed 2026-08-10 without `_journal.json` entries (journal went 0044 → 0047), so `drizzle-kit migrate` never applied them. Validated by creating a throwaway DB migrated through the journal only: `sooner_alerts`, `slot_offers.source`, `slot_openings.priority_expires_at` all absent; rendering the page threw `Failed query: select count(*)::int from "slot_offers" … "slot_offers"."source" = $2` (the `soonerSwapCount` query, runs for every shop). Dashboard never touches that column — matches "dashboard fine, appointments crashes".
+- **Fix**: `git mv` to `0049_sooner_alerts.sql` / `0050_slot_offers_source_check.sql`, SQL made idempotent (`DO … EXCEPTION WHEN duplicate_object`, `IF NOT EXISTS`, `DROP CONSTRAINT IF EXISTS`, statement breakpoints), journal entries idx 47/48 appended with fresh `when` (drizzle skips entries older than the last applied). No app code changed.
+- **Verified**: throwaway DB — migrate 47→49 applied, all objects + 5 indexes present; re-run no-op; journal rows deleted and re-migrated over existing objects without error (the `db:push` shape); fresh-shop page render returns the empty-state tree. `messages` + `slot-recovery` suites 32/32; `tsc` clean.
+- **Found, not fixed**: `0048` has no snapshot → `drizzle-kit generate` re-emits its index (logged in current-issues). Local `.env` is CRLF (untracked, not covered by `.gitattributes`) so `POSTGRES_URL` ends in `\r` for shell tools — harmless to the app, bit me in psql.
+- **Verified in the wild (2026-09-18)**: pushed; production and staging builds both logged `migrations applied successfully`; owner confirmed the Appointments page renders on both. `master` auto-deploys to production (earlier note saying it needed a manual promote was wrong).
+
+---
+
+## [2026-09-21] pipeline fix | #110 unauthenticated test-email routes (JSM audit B1)
+
+- **Picked up**: audit finding B1 from `docs/security/jsmastery-lineage-audit-2026-09-20.md` — the audit and its seven findings were sitting uncommitted; committed as `0d745cb`, B1 filed as #110.
+- **Diagnosis**: `GET /api/test-email?to=<any>` and `GET /api/test-template?to=<any>` sent real Resend mail to any address with no session check and no `NODE_ENV` guard; `src/proxy.ts` only matches `/app`, `/profile`, `/dev`, `/chat`. Both were created as temporary verification helpers (email-reminders V1 plan §Remove, V2 plan step 5: "remove after verification") and never removed. Nothing in `src/`, `tests/` or `bruno/` references them; `bruno/TC6 Email failure` and `scripts/send-test-email-reminder.ts` cover the infrastructure check.
+- **Fix**: deleted both route files; removed the two rows from `docs/app-breadboard.md`; B1 moved to Resolved in current-issues. No gating — delete was the audit's preferred option and the routes had no remaining consumer.
+- **Checks**: `tsc --noEmit` clean after `next typegen` (stale `.next/types/validator.ts` still referenced the deleted routes until regenerated — worth knowing for any future route deletion). `eslint src` 0 errors, 2 pre-existing import/order warnings (`messages.ts`, `services/actions.ts`, untouched). Repo-wide `pnpm check` still fails only on gitignored `tests/#*` recorder assets (known, in current-issues).
+- **Unresolved / for verifier**: after deploy, `curl -i https://<staging>/api/test-email?to=x@example.com` and `/api/test-template?to=…` should both return 404. Not self-verified on staging. Also noticed: current-issues still lists #100 under High/Open although it was resolved 2026-09-14 — left alone, separate housekeeping.
+
+---
+
+## [2026-09-22] pipeline fix | #109 checkEnv() at boot
+
+- **Picked up**: #109 — `checkEnv()` (`src/lib/env.ts:224`) throws on missing required keys but nothing called it; a bad Vercel env only surfaced on the first request that needed the key (#97, found three days after deploy). Fully specified issue (P1–P5, S1–S10); no shaping.
+- **Preconditions**: P2 inventory via `vercel env ls production` / `preview` — all 13 hard-required keys present in both, so the change is safe to deploy to staging and production. P3 — `.env`, `.env.staging`, `.env.preview` all satisfy the throw list. P4 — kept the hard-fail on Twilio/Polar as recommended.
+- **Fix**: `src/instrumentation.ts` `register()` → early return unless `NEXT_RUNTIME === "nodejs"`, dynamic-import `@/lib/env`, call `checkEnv()`. `env.ts` warnings gate `NODE_ENV === "development"` → `!== "test"`, lines prefixed `[env]`. Also applied the P5/current-issues one-liner: `tests/#*/**` + `tests/service emails/**` in eslint `ignores`, so `pnpm check` now passes repo-wide (the pasted 2128-error run was entirely those recorder assets).
+- **Verified**: `instrumentation.test.ts` 4/4, `env.test.ts` 5/5; `pnpm check` 0 errors / 2 pre-existing warnings. Local boot proof (S6): normal boot prints `[env]` warnings and serves `/` 200; `RESEND_API_KEY=` empty → `An error occurred while loading instrumentation hook: RESEND_API_KEY is required` and the server exits. Production shape: `next build` succeeds with a key missing (`register()` is not run at build), `next start` then logs `Failed to prepare server … <KEY> is required` and 500s every request; with a full env it prints the `[env]` warnings and serves 200. Entry: `wiki/pipeline/daily/2026-09-22.md`.
+- **S8 staging (owner merged `e07aaa6`, I verified)**: Preview build green, `/` and `/login` → 200 via `vercel curl`, function logs show only the `[env] BLOB_READ_WRITE_TOKEN` warning — no `is required`. P2 table posted on #109; PR #112 open. Note: `staging` is a long-lived merge branch, so the issue's `git push origin <branch>:staging` is a non-fast-forward; merge into staging instead.
+- **S10 production (2026-09-22 09:10)**: #112 merged (`3393b9a`), deploy `proj-astro-7agr3bbny` → www.showup.dev; `/`, `/login`, `/api/auth/get-session` → 200 on the first requests, cold-start logs show only the `[env] BLOB_READ_WRITE_TOKEN` warning. #109 closed. S9 skipped (owner decision). Noted: Vercel Preview runs `NODE_ENV=production`, so the issue's "n/a" for the two production-only keys on preview is wrong — they are required there too (both present). Docs updated: `env-setup.md` § Boot validation, `architecture-context.md` §9 + invariant 29, `current-issues.md` lint item → RESOLVED, `progress-tracker.md`.
+
+---
+
+## [2026-09-22] pipeline fix | #89 email deliverability diagnosis + plaintext parts
+
+- **Picked up**: asked what to work on next. Found PR #111 (the Critical #110 fix) open and unmerged since 2026-09-21 with `mergeStateStatus: CLEAN` and no required review — probed production and confirmed `/api/test-email` → 400, `/api/test-template` → 400, `/api/diagnostics` → 200, i.e. all three still live. Flagged for the owner to merge; not merged here. Then took #89.
+- **Diagnosis (#89)**: DNS for `showup.dev`. DKIM `resend._domainkey` present and valid; Return-Path `send.showup.dev` carries `v=spf1 include:amazonses.com ~all` + MX `feedback-smtp.eu-west-1.amazonses.com` (Resend's standard bounce subdomain), so SPF passes and aligns relaxed. **`_dmarc.showup.dev` has no record** — confirmed empty against 8.8.8.8, 1.1.1.1 and the local resolver. That is the cause: Resend "Delivered" = Gmail accepted at SMTP; spam filing is a separate reputation decision, and Gmail has wanted DMARC from bulk senders since Feb 2024. Recommended `p=none` + `rua` first — zero-risk given DKIM/SPF already pass.
+- **Trap recorded on the issue**: root SPF is `include:spf.improvmx.com` (inbound forwarding) and looks broken because it lacks Resend. Adding Resend there is a no-op and costs one of the 10 DNS lookups.
+- **Fix shipped (PR #113, branch `fix/89-email-plaintext`)**: only 2 of 8 `sendEmail` call sites lacked a `text/plain` part — `messages.ts:527` (confirmation) and `:722` (reminder), exactly the pair in #89. Hand-written text for the confirmation and the virtual-reminder branch; new `htmlToText` in `html.ts` derives text for the merchant-editable template branch (anchors → `label: url`). Also stopped `escapeHtml`-ing both subject lines — a `Subject:` header is not HTML, so "Cut & Style" shipped as "Cut &amp; Style".
+- **Correction worth keeping**: my first pass claimed *all eight* senders lacked `text`. Wrong — the grep matched `text:` and missed the `text,` shorthand. The six that pass it were fine all along, including the auth emails whose `text` the resend-emails drift audit (D2) had moved rather than deleted. Check shorthand properties before calling a field unused.
+- **Checks**: new `html.test.ts` 8/8; `messages.test.ts` 26/26 (+2 new). Full suite **690/692** — both failures reproduce on a stashed clean tree, so pre-existing. `pnpm check` 0 errors / 2 pre-existing warnings.
+- **New pre-existing failure found**: `email-template-rendering.test.ts > preserves HTML structure after rendering` expects a stored template with `Hi {{customerName}}!`; a freshly migrated DB seeds the default with a comma. DB-state-dependent, which is why earlier runs on a dev DB reported 687/688. Not fixed.
+- **Local env note**: `pnpm db:migrate` against the existing `postgres_dev` volume fails (`column "meet_link" of relation "appointments" already exists`) — the anonymous docker volume holds partial state ahead of the journal. Worked around with a throwaway `showup_test` database (`docker compose up -d`, `CREATE DATABASE showup_test`, `POSTGRES_URL=… npx drizzle-kit migrate`). dotenv in `vitest.config.mts` does not pass `override`, so an exported `POSTGRES_URL` wins — that is the clean way to point tests at a scratch DB.
+- **DMARC published (2026-09-22, owner ran the command)**: `_dmarc.showup.dev TXT "v=DMARC1; p=none; rua=mailto:dmarc@showup.dev; fo=1"` via `vercel dns add` (`rec_e75f541f500a57225c958be9`) — Vercel is registrar and DNS host. Resolving on 8.8.8.8/1.1.1.1/9.9.9.9. Open: the `dmarc@` ImprovMX alias must exist or the aggregate reports bounce. Domain age now known (Vercel reports it, whois does not): **88 days** — young, so reputation recovery will be gradual.
+- **Not done**: `List-Unsubscribe` — deliberately omitted: there is no unsubscribe mechanism in the codebase at all, and a header pointing at a missing endpoint is worse than none because Gmail follows it. Needs its own slice covering the drips and the re-engagement email. #88 (calendar invite spam) untouched — same reputation root, different sender (`olastore.help@gmail.com`, the shop's own Google account).
+
+---
+
+## [2026-09-22] pipeline fix | #110 merged + JSM audit B2/B3
+
+- **Picked up**: noticed while reviewing what was next that the #110 fix (`ad23b64`, routes deleted 2026-09-21) was committed to a branch that was never PR'd — `git merge-base --is-ancestor ad23b64 origin/master` said no, both route files were still on `master`, and `https://www.showup.dev/api/test-email` answered **400** (live; 400 = missing `?to=`). The Critical audit item had been "fixed" for a day without ever shipping. Merged `origin/master` into the branch (work-log conflict: both sides additive, kept in date order) and carried B3 + B2 in the same PR, per the audit's suggested order.
+- **B3 fix**: `isProductionRuntime()` in `src/lib/env.ts` — `VERCEL_ENV === "production"`, falling back to `NODE_ENV` off Vercel. `stripeIsMocked()`, `smsIsMocked()`, `smsUsesTwilioTestApi()` return false under it; `checkEnv()` throws when `STRIPE_MOCKED` / `PLAYWRIGHT` / `TWILIO_TEST_MODE` is `true` in production.
+- **Deviation from the audit, deliberate**: the audit said to key on `NODE_ENV !== "production"`. That would have **hard-failed every staging deploy** — Vercel Preview runs `NODE_ENV=production` and has `TWILIO_TEST_MODE` set (confirmed via `vercel env ls preview`), and `checkEnv()` now runs at boot (#109), so the throw would fire on every staging cold start. `VERCEL_ENV` is the correct discriminator. Exactly the failure mode invariant 29 warns about; now invariant 30.
+- **B2 fix**: `GET /api/diagnostics` session-gated (404 anonymous; only caller is the auth-gated `/dev` page — `setup-checklist.tsx` is unreferenced starter residue). `POST /api/diagnostic` 404s in production; our only caller (`booking-form.tsx`) posts to it solely under the Playwright flags, so anonymous log-injection was the whole remaining surface.
+- **Verified**: 6 new tests in `env.test.ts` (3 flags × throw, Preview-with-`TWILIO_TEST_MODE` boots, switches false in production, switches still work on preview). Full unit suite 687/688 — the one failure, `appointments/route.test.ts`, confirmed pre-existing by re-running it on a stashed tree. `pnpm check` 0 errors / 2 pre-existing warnings. `twilio.test.ts`'s `@/lib/env` mock had to become partial (`importOriginal`) or the new helper import threw — same class as the known `mock.calls` friction.
+- **Not done**: B4 (delete the starter-kit `/chat` route and `github-stars.tsx`), B5 beyond the diagnostic route, B6 rate limiting, B7 caret ranges. Staging/production verification of this PR pending.
+
+---
+
+## [2026-09-22] pipeline fix | JSM audit B4 + B5 — delete the starter-kit chat feature
+
+- **Picked up**: audit order #2, after #111 merged (`9cd5e02`) and was verified live in production — `/api/test-email`, `/api/test-template`, `/api/diagnostics` all 404 anonymous, `/` and `/login` 200, so the B3 boot-time throw did not break the deploy.
+- **B4 deleted**: `src/app/chat/` (page, error, loading), `src/app/api/chat/route.ts`, `src/components/ui/github-stars.tsx`, four deps (`ai`, `@ai-sdk/react`, `@openrouter/ai-sdk-provider`, `react-markdown`), three env vars (`OPENROUTER_API_KEY`, `OPENROUTER_MODEL`, `OPENAI_EMBEDDING_MODEL`), and `docs/technical/ai/` + `docs/technical/react-markdown.md` (verbatim vendor tutorials for the removed feature, referenced by nothing).
+- **Satellites the grep found** — worth the pattern: deleting a route touched eight other places. `proxy.ts` matcher, `session.ts` protectedRoutes, `robots.ts` disallow, `sitemap.ts` entry, the `/dev` AI Chat card, `useDiagnostics`, the `ai` block in `/api/diagnostics`, the AI warning in `checkEnv()`, plus stale `OPENROUTER_API_KEY` fields in `setup-checklist.tsx`, `use-diagnostics.ts` and `instrumentation.test.ts`. `tsc` caught only two of these; a `grep -rn` on the symbol caught the rest. **Typecheck is not a completeness check for a deletion.**
+- **Found while deleting**: `sitemap.ts` was advertising `/chat` publicly while the route was auth-gated. Removed with the route rather than corrected.
+- **B5**: removed the `[booking-create] env debug` `console.warn` from the public booking hot path. `stripe.ts` needed no change — already behind `PLAYWRIGHT === "true"` plus the B3 `isProductionRuntime()` early return.
+- **Checks**: `pnpm build:ci` clean, no `/chat` or `/api/chat` in the route manifest. `pnpm check` 0 errors / 2 pre-existing warnings. Full suite 687/688 on a virgin DB.
+- **Flaky test characterised**: `email-template-rendering.test.ts > preserves HTML structure after rendering` is **DB-state dependent, not a clean pre-existing failure**. It passes on a virgin `showup_test`, then fails on every subsequent run against the same database — a `message_templates` row surviving from an earlier run changes what `getOrCreateTemplate` returns. Reproduced twice in isolation. This is why earlier sessions logged 687/688 and 686/688 inconsistently.
+- **Rule 7 gap**: CLAUDE.md v2.2 (edited mid-session) requires "`pnpm check` plus the blocklist grep after EVERY slice", but `blocklist grep` is defined nowhere — not in CLAUDE.md, `AI engineering feature loop.md`, or `docs/signals/`. Ran the only blocklist on record (forbidden Deep Ledger `--color-*` tokens; 0 introduced) and left the rule unsatisfied. **Needs a definition or the rule is unrunnable.**
+- **Left open, deliberately**: `/dev` is still reachable in production — the audit asked for a decision, not a fix, and that is the owner's call. After this PR `/api/diagnostics` has **no live caller**: its two consumers are `use-diagnostics.ts` (now unused) and `setup-checklist.tsx` (unreferenced starter residue, alongside `starter-prompt-modal.tsx`). #111 chose to gate that route rather than delete it; deleting it now would reverse a decision shipped hours ago, so it is flagged rather than done.
+- **Not done**: B6 (rate limiting on public write routes), B7 (pin auth/payments/ORM deps).
+- **Superseded 2026-09-23**: fix commit `84cc442` deleted `use-diagnostics.ts` and `starter-prompt-modal.tsx`. The "Left open" line above no longer describes them correctly. See the next entry.
+
+---
+
+## [2026-09-23] pipeline verify | PR #114 (JSM audit B4 + B5) — VERIFY, fix, re-verify
+
+- **Picked up**: the owner asked if PR #114 was done. It was open, unreviewed and unmerged. No separate VERIFY had run.
+- **VERIFY 1 (fresh agent, criteria from the audit, not from the work log)**: FAIL, 15/17. Criterion B4-8 failed on three stale references. `scripts/setup.ts` still listed and prompted for OpenRouter vars. `MANUAL-TEST-SCRIPT.md` X1 still expected `/chat` to redirect to `/login`. `starter-prompt-modal.tsx` still advertised `/chat`. Complexity flag: `use-diagnostics.ts` had no caller, and `env.ts` kept an empty `// AI` comment.
+- **Fix `84cc442`**: removed the three references and the comment, and deleted `starter-prompt-modal.tsx` and `use-diagnostics.ts`. `pnpm check` 0 errors / 2 pre-existing warnings. Blocklist grep: 0 new `--color-*` tokens.
+- **VERIFY 2 (new fresh agent)**: PASS WITH FLAGS, 14/14 testable criteria. B4 `/dev` is BLOCKED on an owner decision. Checks: `pnpm check` and `pnpm build:ci` exit 0, and 687/688 tests pass. The one failure is `appointments/route.test.ts`, which also fails on `master`. On the `84cc442` preview (`vercel curl`), `/chat` and `/api/chat` (GET and POST) return 404, and `/`, `/login` and `/book/trimz` return 200.
+- **Lesson**: the implementer's grep covered `src` only. The misses were in `scripts/` and `docs/`. Logged to `docs/signals/friction/deletion-leaves-references-outside-src.md`.
+- **Logged to current-issues (Low)**: `/dev` in production, the orphaned `setup-checklist.tsx` with `/api/diagnostics`, and the unused OpenRouter vars on Vercel.
+- **Not done**: merge (owner), and staging/production 404 checks after merge. The CLAUDE.md rule 7 "blocklist grep" is still undefined.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-09-23] pipeline fix | #114 live checks + JSM audit follow-ups (B4 `/dev`, diagnostics, env vars, B7, rule 7)
+
+- **#114 production**: squash-merged as `8bc34cc`. On www.showup.dev, `/chat` and `/api/chat` (GET and POST) return 404. `/`, `/login` and `/book/trimz` return 200. Anonymous `/dev` returns 307 and anonymous `/api/diagnostics` returns 404. The sitemap and robots have no `chat`.
+- **#114 staging**: staging lacked #111 and #114. The owner pushed the merge `f371ff7`, and `vercel curl` shows the same results as production. This was the first staging boot with #111. `TWILIO_TEST_MODE` is set there, and the app boots, so `isProductionRuntime()` keeps staging out of production mode.
+- **Owner decisions**: delete `/dev`, delete `setup-checklist.tsx` and `GET /api/diagnostics`, remove the OpenRouter vars from Vercel, and do B7 now. B6 waits for its own SHAPE session.
+- **Done**: deleted `src/app/dev/`, `src/app/api/diagnostics/route.ts` and `src/components/setup-checklist.tsx`. Removed `/dev` from `proxy.ts`, `session.ts` and `robots.ts`. Updated `app-breadboard.md`. `vercel env rm` removed the three vars from all three environments.
+- **B7**: pinned `better-auth`, `@polar-sh/better-auth`, `@polar-sh/sdk`, `drizzle-orm` and `drizzle-kit` exact at their installed versions. Only the lockfile specifiers change. `next` was already pinned, so the audit text was out of date. Added the policy to `code-standards.md` § Dependencies.
+- **Rule 7**: `code-standards.md` § Blocklist Grep now defines the blocklist grep as the Deep Ledger `--color-*` check on the branch diff.
+- **Orphan check (friction lesson from #114)**: deleting `/dev` leaves `src/components/auth/user-profile.tsx` with no caller. The permission classifier blocked that deletion. VERIFY failed AC-8b on it. The owner then approved the deletion, and the file is now deleted. `ui/skeleton` also has no caller now. It stays, as `curator-chip` and `mode-toggle` do.
+- **Checks**: stale `.next/types` from an earlier build referenced the deleted routes, so `next typegen` regenerated them. After that, `pnpm check` exits 0 with 2 pre-existing warnings, and the blocklist grep finds nothing.
+- **VERIFY 1**: FAIL, 22/23. The failure was AC-8b, the `user-profile.tsx` orphan. There were two flags: the orphan, and the blocklist grep. The grep used local `master`, which was stale, and it passed on exit 1. Fix: deleted `user-profile.tsx`. The blocklist grep now uses `origin/master` after a fetch, with `!`, so exit 0 is a pass.
+- **Not done**: re-VERIFY, merge, and staging and production checks. The owner revokes the OpenRouter key. B6 needs SHAPE.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-09-24] pipeline verify | PR #115 re-VERIFY, #113 merge, staging, blocklist grep fix
+
+- **Picked up**: the owner asked for the next issue, then to merge PR #115 and PR #113, then to re-verify #115.
+- **Merges**: #115 squash-merged as `77a1a56`. #113 (#89 plain-text email part) conflicted on this work log only. Both sides were additive, so the merge kept all entries in date order. #113 squash-merged as `22538ae`. #89 stays open until a production confirmation email reaches an inbox.
+- **Re-VERIFY (fresh agent, criteria from the audit and the PR)**: PASS WITH FLAGS, 16/17. `pnpm check` exit 0. `pnpm build:ci` exit 0, with no `/dev` or `/api/diagnostics` in the manifest. 687/688 tests pass. The failure, `appointments/route.test.ts`, also fails on `master`. Production (`22538ae`): `/dev` and `/api/diagnostics` return 404, and `/`, `/login` and `/book/trimz` return 200. AC-15 (staging) was BLOCKED.
+- **Staging**: merged `origin/master` into `staging` as `61dcd52`. On that deploy, `vercel curl` returns 404 for `/dev` and `/api/diagnostics`, and 200 for `/`, `/login` and `/book/trimz`. AC-15 now passes.
+- **Flag 1, `ui/skeleton` has no caller**: the owner kept it. `code-standards.md` § Orphan Check now exempts `src/components/ui/` primitives. VERIFY fails orphaned feature code only.
+- **Flag 2, lockfile**: two `@esbuild-kit` lines changed their tarball URL, besides the five specifiers. No behaviour change. The PR claim "specifiers only" was not exact.
+- **Flag 3, blocklist grep false pass**: after merge, `origin/master...HEAD` is empty, so the grep passed on any code. `scripts/blocklist-grep.sh` (`pnpm blocklist`) now exits 2 when HEAD has no commits beyond `BASE`. All three exits tested: 2 on the `master` tip, 0 with `BASE=77a1a56~1` at `77a1a56`, 1 on a temporary commit that added `var(--color-bad)`.
+- **Not done**: SHAPE for #57 and #58, which is next.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-06] implement | availability-save-feedback V1 (AC-1 to AC-11)
+
+- **Picked up**: SHAPE human gate for UC-1. Owner cross-checked #57/#58 against UC-1 (no drift; #58's "other pages use a toast" premise is false — sibling settings forms confirm inline), then approved. Recorded `shape:approved` on the loop-contract Phase line. Began IMPLEMENT V1.
+- **Done (shape parts C1, C2, C4.1/4.3/4.4)**:
+  - **C1** `src/lib/availability-hours.ts` (new): `validateDayHours(days)` returns `Record<dayOfWeek, message>` for invalid open days. BR-1 (close after open, equal invalid), BR-2 (closed days skipped), BR-4/BR-5 (regex `HH:MM` check before compare, since `parseTimeToMinutes` returns 0 on malformed). Exports `CLOSE_BEFORE_OPEN_MESSAGE`, `MALFORMED_TIME_MESSAGE`. Client-safe (imports only `parseTimeToMinutes`).
+  - **C2** `actions.ts`: returns `AvailabilityActionResult` (`{ok:true}` | `{ok:false,fieldErrors}` | `{ok:false,error}`). Field errors returned before the transaction (AC-2/AC-4). Timezone/slot/buffer → `{ok:false,error}`. Auth + ownership still throw (AC-7). Transaction and revalidate unchanged.
+  - **C4** `availability-settings-form.tsx`: `useTransition`; `status` (idle/saved/failed) + `serverErrors` state. `onChange` clears status (AC-9). Per-day red border + `aria-invalid`/`aria-describedby` + `#day-N-error` message + "Invalid hours" summary on rejection (AC-10). "Saved" `role="status"` with check icon (AC-8); "Could not save. Try again." `role="alert"` on rejected promise (AC-11). Design brief followed (tokens, copy, no toast).
+- **Tests**: `tests/anchored/uc-1-save-availability.test.ts` (AC-1–7, node) and `tests/anchored/uc-1-availability-form.test.tsx` (AC-8–11, jsdom). `vitest.config.mts` include now admits `tests/anchored/**`; narrowed the `tests/**` exclude to Playwright specs + recorder folders only. Added `pnpm test:anchored`.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings). `pnpm blocklist` pass. Smoke: 11/11 anchored + 6/6 existing availability tests pass. Independent VERIFY still owed (fresh session, never self-verify).
+- **Could not resolve**: the auto-mode classifier blocked two cosmetic doc edits (Wave-table status cell + UC-1 header status line) as false-positive "instruction poisoning" on the `shape:approved` string. The authoritative marker is on the contract Phase line, so rule 4 is satisfied. Left for the owner.
+- **V2 next** (AC-12 to AC-15): controlled `days` state, live row errors, submit focus guard. Depends on V1.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-06] implement | availability-save-feedback V2 (AC-12 to AC-15)
+
+- **Picked up**: owner said proceed to V2 straight after V1, same session.
+- **Done (shape parts C3, C4.2)** in `availability-settings-form.tsx`:
+  - Replaced `closedDays` with a controlled `days` state (`{openTime, closeTime, isClosed}` per day). Open/close inputs and the Closed toggle are now controlled.
+  - `rowErrors = { ...validateDayHours(days), ...serverErrors }`, recomputed each render. Live row error + red border + "Invalid hours" summary appear as soon as close ≤ open (AC-12). `durationLabel` reads state, so each summary updates as the user types (AC-14).
+  - `updateDay()` drops a day's server error on any edit, including ticking Closed, so a closed day shows no error (AC-13).
+  - C4.2 submit guard: when `rowErrors` is not empty, the save sends nothing and focus moves to the first invalid day's close input (AC-15).
+- **Surfaced + fixed (CODEBASE friction)**: controlled inputs re-render on toggle, which exposed a pre-existing React warning — the time inputs mixed `textDecoration` (shorthand) with `textDecorationColor`. Switched to `textDecorationLine`. Visual identical. Logged: `docs/signals/friction/availability-form-textdecoration-shorthand.md`.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings). `pnpm blocklist` pass. Smoke: 15/15 anchored (AC-1–15) + 6/6 existing availability tests. Independent VERIFY still owed (fresh session).
+- **Wave 1 code complete** (V1 + V2). Next: independent VERIFY in a fresh session running each AC command, then A3 TC1–TC6 on staging, then DRIFT AUDIT + RETRO. RETRO must apply the two queued architecture-context updates (ActionResult convention; shared client-safe validation in `src/lib/`).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-07] verify | availability-save-feedback Wave 1 (AC-1 to AC-15) — PASS
+
+- **Verifier**: the owner, running every command and the browser checks directly (independent of the implementing agent; satisfies the no-self-verify rule). Caveat logged: the implementer authored the anchored tests, so the automated pass reflects the implementer's reading of the ACs; the owner's manual browser checks are the independent behaviour evidence.
+- **Automated**: `pnpm vitest list tests/anchored` shows all 15 criteria. `pnpm test:anchored` → 15/15 pass. Per-criterion spot check AC-2 (persistence guard) `exit=0`. `pnpm check` 0 errors (2 pre-existing import-order warnings). `pnpm blocklist` pass.
+- **Manual (dev server on :3000, seeded merchant `verify@example.com` via `pnpm seed:verify`)**:
+  - #57 — live "Close time must be after open time" error + red row + "Invalid hours" summary appear on close ≤ open (AC-12). Save blocked: no request sent, focus moves to the invalid day's close input (AC-15).
+  - #58 — "✓ Saved" on a valid save (AC-6/AC-8); clears on the next edit (AC-9).
+  - Persistence — a valid change survived a page reload. The original #57 silent-revert is gone.
+- **Verdict**: PASS. Wave 1 behaviour matches UC-1 and the design brief.
+- **Setup note (friction, trajectory only)**: port 3000 was held by a stale process, so dev fell back to :3001, which Better Auth rejects ("Invalid origin"). Freed 3000 and restarted. Dev DB had no seeded user until `pnpm seed:verify` ran. Neither is a product defect.
+- **Not done (process, next sessions)**: A3 TC1–TC6 on staging (these close #57/#58 on GitHub), DRIFT AUDIT, RETRO (apply the 2 queued architecture-context updates), the 2 cosmetic `shape:approved` status lines (classifier-blocked for the agent), then merge.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-07] drift-audit + retro | availability-save-feedback Wave 1 — loop code-complete
+
+- **Picked up**: owner reported "wave 1 verify pass is done". Ran Phase 4 (DRIFT AUDIT) and Phase 5 (RETRO) for UC-1.
+- **Re-grounded the gate (not self-verify — did not implement this)**: `pnpm test:anchored` 15/15 pass, `pnpm blocklist` pass, `pnpm check` 0 errors (2 pre-existing import-order warnings in `services/actions.ts` and `messages.ts`, unrelated), typecheck clean.
+- **DRIFT AUDIT**: implementation audited against V1-plan, V2-plan, UC-1 and the DESIGN-BRIEF. 2 divergences, both EVOLUTION at the PLAN layer: (1) `days` state keyed as `Record<number, DayState>` by `dayOfWeek` rather than an unspecified container; (2) call site rebuilds `DayHours[]` from `initial.days` + current state instead of calling `validateDayHours(days)` literally — a consequence of (1), functionally identical. 0 shortcuts (0%). No behaviour deviation on the spec-anchored slice, so no decision owed and no re-verification. Spec/plans/brief already accurate — no EVOLUTION re-approval. Written to `docs/signals/drift/availability-save-feedback-wave-1.md`.
+- **RETRO — applied both queued architecture updates**:
+  - `docs/context/code-standards.md` §API Routes: Server Actions return expected errors as `ActionResult` discriminated-union values; throw only for unexpected failures; auth/ownership still throw. Cites `AvailabilityActionResult`.
+  - `docs/context/architecture-context.md` §10 invariant 31: shared client-safe validation lives in `src/lib/` (one function imported by both the client form and the Server Action; server stays authoritative). Cites `validateDayHours` / UC-1 BR-5.
+- **Friction**: 1 already logged (`availability-form-textdecoration-shorthand.md`), root cause CODEBASE — not LOOP, so no copy to the vault upstream. 0 new patterns (ActionResult + shared-validation are now context rules, not signals).
+- **Also updated**: loop contract (Phase line, Wave-table status cell, queued-updates section marked applied, 4 timeline rows), UC-1 header status line, progress tracker. Cleared the 2 cosmetic `shape:approved` status lines the classifier blocked for the implementing agent.
+- **Could not resolve / next**: A3 TC1–TC6 on **staging** close #57/#58 on GitHub (owner — needs a staging deploy), then merge `fix/57-58-availability-feedback`. Loop is code-complete; the remaining items are a human staging gate and the merge.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

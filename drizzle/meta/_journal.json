@@ -330,6 +330,20 @@
       "when": 1786858395684,
       "tag": "0048_connect_prompt_shown_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1789710489280,
+      "tag": "0049_sooner_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1789710489281,
+      "tag": "0050_slot_offers_source_check",
+      "breakpoints": true
     }
   ]
 }

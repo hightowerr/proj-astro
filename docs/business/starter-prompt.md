@@ -9,7 +9,6 @@ I'm working with an agentic coding boilerplate project that includes authenticat
 - **Current Routes**:
   - `/` - Home page with setup instructions and feature overview
   - `/dashboard` - Protected dashboard page (requires authentication)
-  - `/chat` - AI chat interface (requires OpenAI API key)
 
 ## Important Context
 

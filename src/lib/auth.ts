@@ -4,15 +4,21 @@ import { Redis } from "@upstash/redis"
 import { betterAuth } from "better-auth"
 import { drizzleAdapter } from "better-auth/adapters/drizzle"
 import { eq } from "drizzle-orm"
+import {
+  RESET_LINK_TTL_SECONDS,
+  VERIFICATION_LINK_TTL_SECONDS,
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+} from "./auth-emails"
 import { getTrustedAuthOrigins } from "./auth-origins"
+import { runAfterResponse } from "./background-tasks"
 import { db } from "./db"
+import { isPlaywrightE2E } from "./e2e"
 import { sendEmail } from "./email"
 import { escapeHtml } from "./html"
 import { polarClient } from "./polar"
 import { messageDedup, processedPolarEvents, shops, user } from "./schema"
 
-const isPlaywrightE2E =
-  process.env.PLAYWRIGHT === "true" && process.env.NODE_ENV !== "production"
 const trustedOrigins = getTrustedAuthOrigins()
 
 function requireEnv(name: string): string {
@@ -228,6 +234,12 @@ export const auth = betterAuth({
   }),
   ...(trustedOrigins ? { trustedOrigins } : {}),
   ...(secondaryStorage ? { secondaryStorage } : {}),
+  advanced: {
+    // Run email sends after the response so /request-password-reset returns
+    // at the same latency whether or not the account exists. See
+    // background-tasks.ts.
+    backgroundTasks: { handler: runAfterResponse },
+  },
   // Rate limiting is built into Better Auth core (IP-based, per-endpoint).
   // Enabled in all environments so dev/staging behave consistently with prod.
   // Storage is auto-selected as "secondary-storage" (Redis) when secondaryStorage
@@ -246,20 +258,15 @@ export const auth = betterAuth({
     // Invalidate all existing sessions when a password is reset so a
     // compromised-email attacker cannot hold a parallel live session.
     revokeSessionsOnPasswordReset: true,
-    sendResetPassword: async ({ user, url }) => {
-      // Log password reset URL to terminal (no email integration yet)
-      // eslint-disable-next-line no-console
-      console.log(`\n${"=".repeat(60)}\nPASSWORD RESET REQUEST\nUser: ${user.email}\nReset URL: ${url}\n${"=".repeat(60)}\n`)
-    },
+    // Same constant the email copy is derived from (auth-emails.ts).
+    resetPasswordTokenExpiresIn: RESET_LINK_TTL_SECONDS,
+    sendResetPassword: async ({ user, url }) => { await sendPasswordResetEmail({ user, url }) },
   },
   emailVerification: {
     // E2E tests use a dev server and expect immediate post-signup access.
     sendOnSignUp: !isPlaywrightE2E,
-    sendVerificationEmail: async ({ user, url }) => {
-      // Log verification URL to terminal (no email integration yet)
-      // eslint-disable-next-line no-console
-      console.log(`\n${"=".repeat(60)}\nEMAIL VERIFICATION\nUser: ${user.email}\nVerification URL: ${url}\n${"=".repeat(60)}\n`)
-    },
+    expiresIn: VERIFICATION_LINK_TTL_SECONDS,
+    sendVerificationEmail: async ({ user, url }) => { await sendVerificationEmail({ user, url }) },
   },
   plugins: [
     polar({

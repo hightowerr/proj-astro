@@ -1,0 +1,5 @@
+- Pattern name: Planned divergence in slice plan
+- Problem it solves: When SHAPE chooses a better structure than the spec describes, the drift audit later has to guess whether the divergence was a decision or an accident.
+- Solution: Record the divergence in the slice plan under a "Planned divergence from specs" heading before IMPLEMENT, with the reason and the pattern it applies. The drift audit then classifies it as EVOLUTION with no ambiguity.
+- First used in: resend-emails wave 1 (`shape/wave-1/auth-emails-plan.md` — handlers moved from `auth.ts` to `auth-emails.ts`, pattern extract-for-testability). Drift audit D1 cited the plan directly.
+- Reusable? YES — any time a refreshed or re-shaped plan overrides an older spec's structure. Costs one paragraph; saves a classification argument later.

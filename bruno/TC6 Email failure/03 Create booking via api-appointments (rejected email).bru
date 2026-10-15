@@ -1,0 +1,72 @@
+meta {
+  name: 03 Create booking via /api/appointments (rejected email)
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/appointments
+  body: json
+  auth: none
+}
+
+headers {
+  x-vercel-protection-bypass: {{vercelBypass}}
+}
+
+body:json {
+  {
+    "shop": "{{shopSlug}}",
+    "startsAt": "{{startsAt}}",
+    "customer": {
+      "fullName": "{{customerName}}",
+      "phone": "{{customerPhone}}",
+      "email": "{{tc6RejectedEmail}}",
+      "smsOptIn": true,
+      "emailOptIn": true
+    }
+  }
+}
+
+vars:pre-request {
+  tc6RejectedEmail: tc6-reject@example.com
+}
+
+script:pre-request {
+  // Runs before variable substitution, so read the env var directly.
+  // Only attach eventTypeId when one is set; blank = default booking path.
+  let body = req.getBody();
+  if (typeof body === "string") body = JSON.parse(body);
+  const eventTypeId = (bru.getEnvVar("eventTypeId") || "").trim();
+  if (eventTypeId) {
+    body.eventTypeId = eventTypeId;
+  } else {
+    delete body.eventTypeId;
+  }
+  req.setBody(body);
+}
+
+script:post-response {
+  if (res.getStatus() === 200 && res.getBody().appointment) {
+    bru.setVar("tc6AppointmentId", res.getBody().appointment.id);
+  }
+}
+
+assert {
+  res.status: eq 200
+  res.body.appointment.id: isDefined
+  res.body.appointment.status: eq booked
+}
+
+docs {
+  TC6 (GH #82) — route variant.
+
+  The booking form picks its endpoint by shop payment status
+  (src/components/booking/booking-form.tsx): payments enabled -> /api/bookings/create
+  (covered by request 01), payments disabled -> /api/appointments (this request).
+  Both routes wire the confirmation email the same way; this proves it.
+
+  Same body and same rejected address as 01. Requires a FRESH `customerPhone` and a
+  `startsAt` different from the one used by 01 (the slot is now taken).
+  Stores `tc6AppointmentId`, so send 04 (or re-send 02) afterwards.
+}

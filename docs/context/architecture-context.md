@@ -284,6 +284,17 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 5. Refund on original deposit, new charge for earlier slot
 6. Vacated slot enters general recovery (with customer exclusion guard)
 
+### Auth Emails (Password Reset + Verification)
+
+1. `better-auth` calls `sendResetPassword` (on `/request-password-reset`) or `sendVerificationEmail` (on sign-up, `sendOnSignUp: true`).
+2. `src/lib/auth.ts` delegates to `sendPasswordResetEmail()` / `sendVerificationEmail()` in `src/lib/auth-emails.ts`.
+3. `renderAuthEmail()` builds the HTML from the design prototypes (`docs/shaping/resend-emails/design/`); `sendEmail()` (Resend) sends from `EMAIL_FROM_ADDRESS`.
+4. Both sends are best-effort: a failed send logs `[auth-email] … send failed` and returns. **Invariant:** neither handler throws — better-auth wraps them in `runInBackgroundOrAwait`, which swallows rejections and returns 200 regardless, so a throw can never reach the user and only duplicates the log line. Surfacing a reset-send failure to the user would need a custom endpoint and would reintroduce an enumeration side channel; not done (spec 05 "Failure semantics"). Verification is **not gated** (`docs/shaping/resend-emails/09-no-verification-gate.md`); unverified users reach the dashboard.
+5. Sends run **after the response**: `advanced.backgroundTasks.handler` in `auth.ts` is `runAfterResponse` (`src/lib/background-tasks.ts`), which hands the promise to Next's `after()` so the Vercel function stays alive until Resend answers. **Invariant:** `/request-password-reset` must return at the same latency whether or not the account exists — without this handler better-auth awaits the send only on the existing-account path (timing side channel, PR #107 review). Applies to every better-auth email send (reset, verification, change-email, delete-account). Outside a request scope `after()` throws and the promise floats.
+6. `PLAYWRIGHT=true` (non-production) prints the URL banner to the console instead of sending; E2E tests rely on this.
+7. Link TTLs are explicit: `RESET_LINK_TTL_SECONDS` and `VERIFICATION_LINK_TTL_SECONDS` (both 3600) in `auth-emails.ts` feed better-auth's `resetPasswordTokenExpiresIn` / `emailVerification.expiresIn` **and** the emails' "This link expires in …" copy via `expiryNote()`. **Invariant:** change the TTL there, never inline in `auth.ts`, or the copy lies. `revokeSessionsOnPasswordReset: true`; rate limits `/request-password-reset` and `/reset-password` at 5/60 s.
+8. The Playwright guard is `isPlaywrightE2E` from `src/lib/e2e.ts` — the single source for `auth.ts` and `auth-emails.ts`. (`twilio.ts` / `stripe.ts` keep their own broader guards that also fire under `NODE_ENV=test`.)
+
 ## 8. Authorization Model
 
 | Operation | Who | Enforcement | Location |
@@ -316,15 +327,14 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 | `POLAR_ACCESS_TOKEN` | Polar API access (required) | Runtime |
 | `POLAR_WEBHOOK_SECRET` | Polar webhook signature validation (optional, required in prod) | Runtime |
 | `TWILIO_ACCOUNT_SID` / `AUTH_TOKEN` / `PHONE_NUMBER` | SMS sending | Runtime |
-| `RESEND_API_KEY` / `EMAIL_FROM_ADDRESS` | Email sending | Runtime |
+| `RESEND_API_KEY` / `EMAIL_FROM_ADDRESS` / `EMAIL_FROM_NAME` (optional, default `ShowUp`) | Email sending — booking, reminders, disputes, re-engagement, drips, billing, **auth (reset + verification)**. `EMAIL_FROM_ADDRESS` must be a bare address (zod `.email()`); Production and Preview use `noreply@showup.dev` | Runtime |
 | `UPSTASH_REDIS_REST_URL` / `TOKEN` | Redis cache + locks | Runtime |
 | `GOOGLE_CLIENT_ID` / `SECRET` / `REDIRECT_URI` | Calendar OAuth | Runtime |
 | `CALENDAR_ENCRYPTION_KEY` | Token encryption (base64 32-byte) | Runtime |
 | `NEXT_PUBLIC_APP_URL` | Public URL for links | Build + Runtime |
-| `OPENROUTER_API_KEY` | AI chat (optional) | Runtime |
 | `BLOB_READ_WRITE_TOKEN` | File storage (optional) | Runtime |
 
-**Validation:** All env vars validated at startup via Zod schema in `src/lib/env.ts`. Server vars are strict; client vars prefixed `NEXT_PUBLIC_`.
+**Validation:** All env vars validated via Zod schema in `src/lib/env.ts`. Server vars are strict; client vars prefixed `NEXT_PUBLIC_`. **Invariant (#99):** hot paths never call `getServerEnv()` — they use a per-feature slice (`getEmailEnv`, `getTwilioEnv`, `getStripeConnectEnv`, `getGoogleCalendarOAuthEnv`, `getCalendarEncryptionKey`) so a missing key degrades only the feature that reads it. Slice failures log `[<feature>] Invalid environment variables:` with the field errors. `getServerEnv()` remains for whole-schema checks only. **Boot (#109):** `src/instrumentation.ts` `register()` calls `checkEnv()` once per server start (Node runtime only; dynamic import keeps zod out of the edge bundle). A missing hard-required key fails the cold start with the variable name in the log, so a bad Vercel env surfaces at deploy rather than on the first request. Optional-key warnings are logged `[env]`-prefixed in every `NODE_ENV` except `test`. Note `NODE_ENV=production` on Vercel Preview as well, so the production-only keys (`STRIPE_CONNECT_WEBHOOK_SECRET`, `POLAR_WEBHOOK_SECRET`) are required on staging too. For "is this really production?" use `isProductionRuntime()` (`VERCEL_ENV === "production"`, falling back to `NODE_ENV` off Vercel), never `NODE_ENV` alone — see invariant 30.
 
 ## 10. Invariants
 
@@ -336,7 +346,8 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 6. **Phone numbers parsed via `libphonenumber-js`** — raw string phones are never stored. `src/lib/phone.ts`
 7. **Manage tokens are hashed (SHA256)** — raw token shown only once at booking confirmation. `src/lib/manage-tokens.ts`
 8. **Appointment uniqueness: `(shopId, startsAt)` where status IN (pending, booked)** — prevents double-booking. `src/lib/schema.ts`
-9. **Message dedup by body hash** — prevents duplicate SMS/email sends. `src/lib/messages.ts`, `messageDedup` table
+8b. **Every `drizzle/*.sql` file must have a `_journal.json` entry** — `drizzle-kit migrate` (run at build: `pnpm run db:migrate && next build`) applies journal entries only; an unjournaled file is applied nowhere except a `db:push`ed dev DB. Append new entries at the end with a fresh `when` — drizzle skips entries older than the last applied migration. Hand-written migrations should be idempotent (`IF NOT EXISTS`, `DROP CONSTRAINT IF EXISTS`). Broke the Appointments page on staging/production for five weeks (#59). `drizzle/`, `drizzle/meta/_journal.json`
+9. **Message dedup key claimed before send, released on failure** — `messageDedup` prevents duplicate *successful* SMS/email sends. The key is inserted before the provider call (`onConflictDoNothing`; a conflict means "already claimed, return"). Every failure branch (`!result.success`, `catch`, reminder throw) calls `releaseDedupKey()` so the next attempt can retry; the `failed` `messageLog` row stays for audit (#92). A `consent_missing` SMS is not a send attempt and keeps its key. Known trade-off: a provider timeout after a real delivery can retry into a duplicate — accepted over permanently un-notifiable bookings. `src/lib/messages.ts`
 10. **Stripe webhook events deduped via `processedStripeEvents`** — prevents reprocessing. `src/app/api/stripe/webhook/route.ts`
 11. **No `src/middleware.ts`** — route protection uses `src/proxy.ts` pattern. `CLAUDE.md`
 12. **No `dynamic` with `ssr: false` in page/layout files.** `CLAUDE.md`
@@ -355,7 +366,10 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 25. **Virtual bookings require Calendar OAuth at three entry points** — service settings toggle, booking page query, and slot recovery offer loop all check for active calendar connection before allowing virtual service creation/display/offering. `src/lib/google-calendar.ts`, `src/lib/queries/event-types.ts`, `src/lib/slot-recovery.ts`.
 26. **Calendar call is transactional for virtual, best-effort for physical** — when `isVirtual = true`, calendar event creation failure rolls back the booking. `src/lib/queries/appointments.ts`.
 27. **Sooner Swap cancellations are score-neutral** — `sooner_swap_vacated` appointment events are excluded from the reliability scoring pipeline. A system-initiated cancellation must not penalise the customer. `src/lib/scoring.ts`.
+30. **Mock switches are inert in production** — `stripeIsMocked()`, `smsIsMocked()` and `smsUsesTwilioTestApi()` return false when `isProductionRuntime()`, and `checkEnv()` refuses to boot production when `STRIPE_MOCKED`, `PLAYWRIGHT` or `TWILIO_TEST_MODE` is `true` (JSM audit B3). Use `isProductionRuntime()` (`VERCEL_ENV === "production"`, falling back to `NODE_ENV` off Vercel) for any "is this really production?" test — **never `NODE_ENV === "production"` alone**, because Vercel Preview/staging runs with `NODE_ENV=production` and legitimately sets `TWILIO_TEST_MODE`. `src/lib/env.ts`, `src/lib/stripe.ts`, `src/lib/twilio.ts`
+29. **`checkEnv()` runs at boot** — `src/instrumentation.ts` calls it once per server start; add any new hard-required key to `checkEnv()` in `src/lib/env.ts` or the deploy will not catch its absence. Conversely, a key must not be added to the throw list until `vercel env ls production` and `vercel env ls preview` both show it, or the next deploy 500s on every request. `src/instrumentation.ts`, `src/lib/env.ts`
 28. **Vacancy guard excludes swap originator** — when a Sooner Swap vacates a slot, `excludeCustomerId` on the slot opening prevents offering the vacated slot back to the customer who just swapped out. `src/lib/slot-recovery.ts`.
+31. **Shared client-safe validation lives in `src/lib/`** — when a form needs fast in-page feedback and the server must still decide validity, write one validation function in `src/lib/` and import it from both the client component and the Server Action. The function imports only client-safe deps (no `db`, no server-only modules) so the same rule runs in both places; the server stays authoritative (the page check is fast feedback only). Example: `validateDayHours()` in `src/lib/availability-hours.ts`, used by `availability-settings-form.tsx` and `settings/availability/actions.ts` (UC-1 BR-5).
 
 ## 11. Codebase Quality Assessment
 

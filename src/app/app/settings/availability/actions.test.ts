@@ -131,10 +131,12 @@ describe("updateAvailabilitySettings", () => {
   });
 
   it("rejects invalid defaultBufferMinutes", async () => {
-    await expect(
-      updateAvailabilitySettings("shop-1", createFormData(7))
-    ).rejects.toThrow("Default buffer time is invalid");
+    const result = await updateAvailabilitySettings("shop-1", createFormData(7));
 
+    expect(result).toEqual({
+      ok: false,
+      error: "Default buffer time is invalid",
+    });
     expect(mockTransaction).not.toHaveBeenCalled();
   });
 

@@ -19,10 +19,6 @@ const serverEnvSchema = z.object({
   GOOGLE_REDIRECT_URI: z.string().url().optional(),
   CALENDAR_ENCRYPTION_KEY: z.string().optional(),
 
-  // AI
-  OPENROUTER_API_KEY: z.string().optional(),
-  OPENROUTER_MODEL: z.string().default("openai/gpt-5-mini"),
-
   // Storage
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
 
@@ -51,6 +47,9 @@ const serverEnvSchema = z.object({
     .string()
     .trim()
     .email("EMAIL_FROM_ADDRESS must be a valid email"),
+  // Display name shown in inboxes: `ShowUp <noreply@showup.dev>`. Kept apart
+  // from the address because the address is validated as a bare email.
+  EMAIL_FROM_NAME: z.string().trim().min(1).default("ShowUp"),
 
   // App
   NODE_ENV: z
@@ -69,8 +68,35 @@ const clientEnvSchema = z.object({
     .min(1, "NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY is required"),
 });
 
+/**
+ * Per-feature slices of the server schema. Hot paths validate only the keys
+ * they read, so a missing key degrades that one feature instead of every
+ * caller of the shared validator (#99, #97).
+ */
+const emailEnvSchema = serverEnvSchema.pick({
+  RESEND_API_KEY: true,
+  EMAIL_FROM_ADDRESS: true,
+  EMAIL_FROM_NAME: true,
+});
+
+const twilioEnvSchema = serverEnvSchema.pick({
+  TWILIO_ACCOUNT_SID: true,
+  TWILIO_AUTH_TOKEN: true,
+  TWILIO_PHONE_NUMBER: true,
+  TWILIO_TEST_MODE: true,
+  TWILIO_TEST_FROM_NUMBER: true,
+  TWILIO_TEST_TO_NUMBER_OVERRIDE: true,
+});
+
+const stripeConnectEnvSchema = serverEnvSchema.pick({
+  STRIPE_CONNECT_WEBHOOK_SECRET: true,
+});
+
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 export type ClientEnv = z.infer<typeof clientEnvSchema>;
+export type EmailEnv = z.infer<typeof emailEnvSchema>;
+export type TwilioEnv = z.infer<typeof twilioEnvSchema>;
+export type StripeConnectEnv = z.infer<typeof stripeConnectEnvSchema>;
 export type GoogleCalendarOAuthEnv = {
   GOOGLE_CLIENT_ID: string;
   GOOGLE_CLIENT_SECRET: string;
@@ -93,6 +119,35 @@ export function getServerEnv(): ServerEnv {
   }
 
   return parsed.data;
+}
+
+function parseEnvSlice<T extends z.ZodTypeAny>(feature: string, schema: T): z.infer<T> {
+  const parsed = schema.safeParse(process.env);
+
+  if (!parsed.success) {
+    console.error(
+      `[${feature}] Invalid environment variables:`,
+      parsed.error.flatten().fieldErrors
+    );
+    throw new Error(`[${feature}] Invalid environment variables`);
+  }
+
+  return parsed.data;
+}
+
+/** Resend keys only. Used by `sendEmail`. */
+export function getEmailEnv(): EmailEnv {
+  return parseEnvSlice("email", emailEnvSchema);
+}
+
+/** Twilio keys only. Used by `sendTwilioSms` and the inbound SMS webhook. */
+export function getTwilioEnv(): TwilioEnv {
+  return parseEnvSlice("twilio", twilioEnvSchema);
+}
+
+/** Stripe Connect webhook secret only. Used by the Connect webhook route. */
+export function getStripeConnectEnv(): StripeConnectEnv {
+  return parseEnvSlice("stripe-connect", stripeConnectEnvSchema);
 }
 
 /**
@@ -159,6 +214,19 @@ export function getCalendarEncryptionKey(): string {
 }
 
 /**
+ * True on the real deployed production environment.
+ *
+ * `NODE_ENV` alone is not enough: Vercel Preview deploys also run with
+ * `NODE_ENV=production` (they are `next build` + `next start`), and staging
+ * legitimately sets `TWILIO_TEST_MODE`. `VERCEL_ENV` distinguishes
+ * production from preview; off Vercel it is absent and `NODE_ENV` decides.
+ */
+export function isProductionRuntime(): boolean {
+  if (process.env.VERCEL_ENV) return process.env.VERCEL_ENV === "production";
+  return process.env.NODE_ENV === "production";
+}
+
+/**
  * Checks if required environment variables are set.
  * Logs warnings for missing optional variables.
  */
@@ -220,10 +288,6 @@ export function checkEnv(): void {
     warnings.push("CALENDAR_ENCRYPTION_KEY is not set. Google Calendar token storage will be disabled.");
   }
 
-  if (!process.env.OPENROUTER_API_KEY) {
-    warnings.push("OPENROUTER_API_KEY is not set. AI chat will not work.");
-  }
-
   if (!process.env.BLOB_READ_WRITE_TOKEN) {
     warnings.push("BLOB_READ_WRITE_TOKEN is not set. Using local storage for file uploads.");
   }
@@ -246,10 +310,21 @@ export function checkEnv(): void {
     warnings.push("POLAR_WEBHOOK_SECRET is not set. Polar webhook events will not be verified.");
   }
 
-  // Log warnings in development
-  if (process.env.NODE_ENV === "development" && warnings.length > 0) {
-    console.warn("\n⚠️  Environment warnings:");
-    warnings.forEach((w) => console.warn(`   - ${w}`));
-    console.warn("");
+  // Mock/test switches must never be active in production: one mis-set Vercel
+  // variable would silently mock every deposit or SMS while bookings proceed
+  // (JSM audit B3). Preview/staging is not production — see isProductionRuntime.
+  if (isProductionRuntime()) {
+    for (const flag of ["STRIPE_MOCKED", "PLAYWRIGHT", "TWILIO_TEST_MODE"] as const) {
+      if (process.env[flag] === "true") {
+        throw new Error(`${flag} must not be set in production (it disables real payments or SMS)`);
+      }
+    }
+  }
+
+  // Log warnings everywhere except tests, so "[env]" lines are grep-able
+  // in Vercel function logs as well as the local terminal (#109).
+  if (process.env.NODE_ENV !== "test" && warnings.length > 0) {
+    console.warn("[env] ⚠️  Environment warnings:");
+    warnings.forEach((w) => console.warn(`[env]    - ${w}`));
   }
 }

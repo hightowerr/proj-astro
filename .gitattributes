@@ -1,0 +1,24 @@
+# Normalise line endings to LF in the repo and on checkout, regardless of
+# which git (WSL or Windows, with core.autocrlf on) touches the working tree.
+* text=auto eol=lf
+
+# Binary assets — never touch line endings
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.pdf binary
+
+# Parallel waves append to these files from separate worktrees.
+# The work log merges entry by entry through scripts/merge-work-log.py. Set the driver up once
+# per clone: git config merge.work-log.driver "python3 scripts/merge-work-log.py %O %A %B"
+# Without that config, git uses its normal merge and reports conflicts.
+docs/loops/work-log.md merge=work-log
+# The issues file is edited, not only appended. Union keeps both sides' lines; check the result
+# for a duplicated or stale line.
+docs/context/current-issues.md merge=union
