@@ -30,8 +30,10 @@ the six, so adding a tenth schedule by hand fails the criterion until someone re
 
 ### Documentation
 
-Add a short section to `docs/production/` naming the four held jobs, why each is held, and the command that
-runs one by hand. The owner needs that to clear a backlog.
+Add `docs/production/background-jobs.md`, naming the scheduled jobs, the five held jobs, why each is held,
+the condition that clears it, and the command that runs one by hand. The owner needs that to clear a
+backlog. (Drift D3, EVOLUTION: the plan first said to add a section to an existing file there, but the only
+one covers email reminder deployment.)
 
 ## Gates
 

@@ -1340,3 +1340,16 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Filed**: #120, the offer loop re-offers a slot whose time has passed. Dormant only because #118 kept the jobs unreachable. It blocks ever scheduling `expire-offers` and `expire-pending-recoveries`, and it blocks #43.
 - **Could not resolve**: VERIFY. The implementing agent never verifies its own work, so AC-16 to AC-24 need a fresh session. The job route integration tests under `src/app/api/jobs/` need a local Postgres; all 96 failures seen here were `ECONNREFUSED` with no assertion failures.
 - **Shaping minutes**: ~45. **Ambiguity stops**: 2 (D1 and D2, both answered by the owner).
+
+---
+
+## [2026-10-18] drift-audit + retro | cron-execution UC-2 (#118) wave 1 — loop code-complete
+
+- **Picked up**: the owner reported VERIFY PASS WITH FLAGS. Ran Phase 4 and Phase 5 for UC-2.
+- **Verifier's decisive finding**: `vercel curl` on the PR #121 preview returned 401, not 405, for GET on `send-reminders`, `resolve-outcomes` and `scan-calendar-conflicts`. The anchored tests could not prove the framework registers `export const GET = route.GET`, so this closed the real question behind #118. The verifier also walked BR-4 line by line across all 11 routes.
+- **DRIFT AUDIT**: 3 divergences, every one EVOLUTION at the PLAN layer. D1 the anchored tests exercise `defineCronRoute` directly rather than eleven route modules; D2 `eslint.config.mjs` changed outside any plan; D3 the held-job documentation became its own file. 0 shortcuts, so no SHORTCUT returned to IMPLEMENT. The SPEC layer did not move, so the spec-anchored gate stays approved and no re-verification is owed. Plans edited to match code, per rule 8.
+- **RETRO, architecture updates applied**: §4 Cron Schedule rewritten as 6 scheduled and 5 held with a transport note. That section had listed `connect-reengagement` at "Daily 05:00 UTC", a schedule that has never existed in `vercel.json` — documentation drift that predates this slice. §7 Outcome Resolution and Slot Recovery Loop now state that their jobs are held. Invariant 32 (a job route is defined through `defineCronRoute`, never a bare method export) and invariant 33 (a job reaching rows older than today stays off the schedule). The §8 authorization row corrected to both transports. `code-standards.md` gained a Background job routes rule with the export shape.
+- **Patterns**: 1 new, `guard-by-construction` — move the invariant into the factory so the wrong shape cannot be expressed, then anchor one criterion on universal adoption. Reuse recorded on `extract-for-testability`, `single-file-sweep` and `explicit-scope-fencing`, which had no `Used in` field until now.
+- **Friction**: 2, neither root cause LOOP, so nothing copied to the vault upstream. `recorder-assets-escape-lint-ignore` (CODEBASE) is already fixed. `ac22-test-dynamic-import-warning` (AGENT) stays logged without rework, because the loop sends trajectory flags to RETRO rather than to immediate fixes.
+- **Could not resolve**: the merges and the production checks. PR #119 then PR #121, then TC2 to TC4 need one nightly cycle against production. The operator POST transport was BLOCKED on the preview by Vercel attack-challenge mode, so confirm it by hand after deploy.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

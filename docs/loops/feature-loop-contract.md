@@ -11,8 +11,10 @@ Switch the jobs on without refunding or cancelling a stale booking. Verify indep
 - Loop copy: v2.3 re-copied from the second-brain vault 2026-09-24 (jumps from v2). Check with `python3 scripts/loop-copies.py` in the vault.
 - Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
 - Wave: 1 of 1
-- Phase: SHAPE complete 2026-10-18. Spike complete (two passes). Shape C selected. D1 and D2 answered by the owner. The owner accepted the correction to D2 on 2026-10-18, so `expire-offers` and `expire-pending-recoveries` stay off the schedule. **shape:approved 2026-10-18 (owner).** V1 and V2 IMPLEMENTED 2026-10-18. Gates green: `pnpm check` 0 errors, `pnpm test:anchored` 25/25, `pnpm blocklist` pass. **VERIFY is owed and must run in a fresh session, because the implementing agent never verifies its own work.**
-- Shaping: docs/shaping/cron-execution/shape/cron-execution-shape.md (shapes A, B, C; C recommended)
+- Phase: SHAPE complete 2026-10-18. Spike complete (two passes). Shape C selected. D1 and D2 answered by the owner. The owner accepted the correction to D2 on 2026-10-18, so `expire-offers` and `expire-pending-recoveries` stay off the schedule. **shape:approved 2026-10-18 (owner).** V1 and V2 IMPLEMENTED 2026-10-18. VERIFIED PASS WITH FLAGS 2026-10-18 (fresh session; 12/12 criteria, 2 trajectory flags, preview GET returns 401 not 405 on three job paths). DRIFT AUDITED (3/0, 0% shortcuts). RETRO applied 2026-10-18. **Loop is code-complete. Remaining for the owner: merge PR #119 then PR #121, deploy, and run TC2 to TC4 after one nightly cycle.**
+- Shaping: docs/shaping/cron-execution/shape/cron-execution-shape.md (shapes A, B, C; C selected)
+- Verify report: docs/shaping/cron-execution/shape/wave-1/wave-1-verify.md
+- Drift: docs/signals/drift/cron-execution-wave-1.md
 - Spike: docs/shaping/cron-execution/shape/spike-first-run-blast-radius.md
 - Use case: docs/use-cases/UC-2-scheduler-executes-a-job.md (AC-16 to AC-24)
 - Plans: docs/shaping/cron-execution/V1-plan.md, V2-plan.md
@@ -23,7 +25,7 @@ Switch the jobs on without refunding or cancelling a stale booking. Verify indep
 ## Wave plan
 | Wave | Slices | Status |
 |------|--------|--------|
-| 1 | cron-execution V1 transport (AC-16 to AC-23), then V2 schedule (AC-24). Sequential: V2 is pointless until V1 lands. | IMPLEMENTED 2026-10-18. AWAITING VERIFY |
+| 1 | cron-execution V1 transport (AC-16 to AC-23), then V2 schedule (AC-24). Sequential: V2 is pointless until V1 lands. | VERIFIED PASS WITH FLAGS + DRIFT AUDITED + RETRO applied. Merge and production checks remain. |
 | 1 | V1 save outcome (AC-1 to AC-11), then V2 live row check (AC-12 to AC-15). Sequential: same files. | VERIFIED PASS + DRIFT AUDITED + RETRO applied. Merged as PR #117. Staging TC1–TC6 remain. |
 
 ## Backlog
@@ -51,6 +53,9 @@ Switch the jobs on without refunding or cancelling a stale booking. Verify indep
 | 2026-10-07 | 1 | RETRO | — | Applied both queued architecture updates (code-standards §API Routes ActionResult; architecture-context §10 invariant 31 shared client-safe validation). 0 new patterns. Friction already logged (root cause CODEBASE → no upstream copy). Staging TC1–TC6 + merge remain for owner. |
 | 2026-10-18 | 1 | SHAPE | one session | cron-execution (#118). Spike pass 1: `resolve-outcomes` and `expire-confirmations` scan all history and change money, so a first run would refund served appointments. Pass 2: `expire-offers` and `expire-pending-recoveries` call the offer loop, which never checks whether a slot has passed, so a backlog sends stale SMS offers. R0–R8 set, shapes A/B/C, C selected for R7. D1 and D2 answered; D2's schedule half needs a correction. UC-2 (AC-16 to AC-24), V1 and V2 plans, criteria registry created. No approval yet. |
 | 2026-10-18 | 1 | IMPLEMENT | one session | `shape:approved` by the owner. V1: new `src/lib/cron-route.ts` (`authorizeCronRequest`, `defineCronRoute`), applied to all 11 job routes. Each `POST` body became a local `run`, the inline secret block went to the factory, and both `GET` and `POST` now export through it. No job's selection or work changed. V2: `vercel.json` 9 schedules to 6. `tests/anchored/uc-2-cron-execution.test.ts` covers AC-16 to AC-24. 1 CODEBASE friction (recorder assets escaped the lint ignore). Gates green. VERIFY owed. |
+| 2026-10-18 | 1 | VERIFY | fresh session | PASS WITH FLAGS. 12/12 criteria at exit 0, 3 gates green. Decisive evidence: `vercel curl` on the PR #121 preview returned 401, not 405, for GET on three job paths, which unit tests cannot prove. BR-4 confirmed line by line across all 11 routes. 2 flags: `eslint.config.mjs` changed outside any plan (CODEBASE friction already logged), and the AC-22 template-literal import prints a Vite warning (AGENT friction logged). 1 BLOCKED: Vercel attack-challenge mode intercepts preview POST. TC2 to TC4 await production. |
+| 2026-10-18 | 1 | DRIFT AUDIT | — | 3 divergences, all EVOLUTION at the PLAN layer: test strategy exercises the factory rather than eleven route modules; the lint ignore changed unplanned; held-job docs became their own file. 0 shortcuts (0%). SPEC layer did not move, so the gate stays approved and no re-verification is owed. `docs/signals/drift/cron-execution-wave-1.md`. |
+| 2026-10-18 | 1 | RETRO | — | Applied the queued architecture updates: §4 Cron Schedule rewritten as 6 scheduled plus 5 held (the old table listed `connect-reengagement` at 05:00, a schedule that never existed), §7 Outcome Resolution and Slot Recovery Loop marked held, invariants 32 and 33 added, the authorization row corrected, and a code-standards rule for job routes. 1 new pattern (guard-by-construction); reuse recorded on 3 existing patterns. 2 friction signals, neither root cause LOOP, so no vault copy. |
 
 ## Dependency graph
 ```

@@ -56,9 +56,12 @@ scheduled. `resend-booking-confirmation` stays as it is.
 
 ### Tests
 
-New: `tests/anchored/uc-2-cron-execution.test.ts`, covering AC-16 to AC-23. Drive the route modules
-directly with a constructed `Request`. Mock the database so no criterion needs a live connection, except
-AC-23, which needs the lock path to report a skip.
+New: `tests/anchored/uc-2-cron-execution.test.ts`, covering AC-16 to AC-23. Exercise
+`defineCronRoute` directly with a constructed `Request` for AC-16 to AC-21, because the factory is the
+authorization for every route. Import route modules only where a criterion needs one: AC-22, which
+iterates them all, and AC-23, which needs the lock path to report a skip. Mock the database so no
+criterion needs a live connection. (Drift D1, EVOLUTION: the plan first said to drive route modules for
+every criterion, which would import eleven dependency trees per criterion.)
 
 AC-22 iterates every route module under `src/app/api/jobs/`, excluding `offer-loop` and
 `resend-booking-confirmation`, and asserts that both `GET` and `POST` are functions. This criterion is what
@@ -70,7 +73,9 @@ the test asserted the old inline error shape.
 
 ## Gates
 
-- `pnpm check` exits 0.
+- `pnpm check` exits 0. (Drift D2, EVOLUTION: this slice also widened the `eslint.config.mjs` ignore to
+  `tests/*/**/assets/**`, because Playwright recorder assets already in the tree failed the gate with 56
+  errors. Friction logged with root cause CODEBASE.)
 - `pnpm blocklist` passes.
 - `pnpm test:anchored` passes, including the new file.
 - The seven existing job route tests pass unchanged.
