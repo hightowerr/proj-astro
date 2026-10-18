@@ -1,10 +1,10 @@
 import { and, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
+import { defineCronRoute } from "@/lib/cron-route";
 import { db } from "@/lib/db";
 import { appointments, slotOffers, slotOpenings } from "@/lib/schema";
 
 export const runtime = "nodejs";
 
-const CRON_HEADER = "x-cron-secret";
 const LOCK_ID = 482176;
 const BATCH_SIZE = 25;
 const DEFAULT_TTL_HOURS = 2;
@@ -22,20 +22,7 @@ const DEFAULT_TTL_HOURS = 2;
  * Authentication: x-cron-secret header.
  * Optional query param: ?ttlHours=N (overrides default 2h, non-production use)
  */
-export async function POST(req: Request) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret) {
-    return Response.json(
-      { error: "CRON_SECRET not configured" },
-      { status: 500 }
-    );
-  }
-
-  const provided = req.headers.get(CRON_HEADER);
-  if (!provided || provided !== cronSecret) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
+async function run(req: Request) {
   const url = new URL(req.url);
   const ttlHours = Math.max(
     0,
@@ -170,3 +157,7 @@ export async function POST(req: Request) {
     await db.execute(sql`select pg_advisory_unlock(${LOCK_ID})`);
   }
 }
+
+const route = defineCronRoute(run);
+export const GET = route.GET;
+export const POST = route.POST;

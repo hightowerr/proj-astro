@@ -1,7 +1,7 @@
 # UC-2 — Scheduler Executes a Background Job
 
 **Rigor:** spec-anchored. **Issue:** #118. **Shaping:** [cron-execution-shape.md](../shaping/cron-execution/shape/cron-execution-shape.md). **Spike:** [spike-first-run-blast-radius.md](../shaping/cron-execution/shape/spike-first-run-blast-radius.md).
-**Status:** shaped 2026-10-18, D1 and D2 answered. Awaiting `shape:approved`. Not implemented.
+**Status:** shape approved 2026-10-18. V1 and V2 implemented 2026-10-18. VERIFY owed in a fresh session.
 
 ## Actors
 

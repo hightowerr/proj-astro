@@ -11,7 +11,7 @@ Switch the jobs on without refunding or cancelling a stale booking. Verify indep
 - Loop copy: v2.3 re-copied from the second-brain vault 2026-09-24 (jumps from v2). Check with `python3 scripts/loop-copies.py` in the vault.
 - Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
 - Wave: 1 of 1
-- Phase: SHAPE complete 2026-10-18. Spike complete (two passes). Shape C selected. D1 and D2 answered by the owner. A correction to D2 awaits the owner, because the second spike pass found two more hazards. **`shape:approved` is NOT recorded, so IMPLEMENT does not begin.**
+- Phase: SHAPE complete 2026-10-18. Spike complete (two passes). Shape C selected. D1 and D2 answered by the owner. The owner accepted the correction to D2 on 2026-10-18, so `expire-offers` and `expire-pending-recoveries` stay off the schedule. **shape:approved 2026-10-18 (owner).** V1 and V2 IMPLEMENTED 2026-10-18. Gates green: `pnpm check` 0 errors, `pnpm test:anchored` 25/25, `pnpm blocklist` pass. **VERIFY is owed and must run in a fresh session, because the implementing agent never verifies its own work.**
 - Shaping: docs/shaping/cron-execution/shape/cron-execution-shape.md (shapes A, B, C; C recommended)
 - Spike: docs/shaping/cron-execution/shape/spike-first-run-blast-radius.md
 - Use case: docs/use-cases/UC-2-scheduler-executes-a-job.md (AC-16 to AC-24)
@@ -23,7 +23,7 @@ Switch the jobs on without refunding or cancelling a stale booking. Verify indep
 ## Wave plan
 | Wave | Slices | Status |
 |------|--------|--------|
-| 1 | cron-execution V1 transport (AC-16 to AC-23), then V2 schedule (AC-24). Sequential: V2 is pointless until V1 lands. | SHAPED. AWAITING `shape:approved` |
+| 1 | cron-execution V1 transport (AC-16 to AC-23), then V2 schedule (AC-24). Sequential: V2 is pointless until V1 lands. | IMPLEMENTED 2026-10-18. AWAITING VERIFY |
 | 1 | V1 save outcome (AC-1 to AC-11), then V2 live row check (AC-12 to AC-15). Sequential: same files. | VERIFIED PASS + DRIFT AUDITED + RETRO applied. Merged as PR #117. Staging TC1–TC6 remain. |
 
 ## Backlog
@@ -50,6 +50,7 @@ Switch the jobs on without refunding or cancelling a stale booking. Verify indep
 | 2026-10-07 | 1 | DRIFT AUDIT | — | 2 divergences, both EVOLUTION at the PLAN layer (record-shaped `days` state; call-site rebuild of `DayHours[]`). 0 shortcuts (0%). No decision owed, no re-verification. `docs/signals/drift/availability-save-feedback-wave-1.md`. |
 | 2026-10-07 | 1 | RETRO | — | Applied both queued architecture updates (code-standards §API Routes ActionResult; architecture-context §10 invariant 31 shared client-safe validation). 0 new patterns. Friction already logged (root cause CODEBASE → no upstream copy). Staging TC1–TC6 + merge remain for owner. |
 | 2026-10-18 | 1 | SHAPE | one session | cron-execution (#118). Spike pass 1: `resolve-outcomes` and `expire-confirmations` scan all history and change money, so a first run would refund served appointments. Pass 2: `expire-offers` and `expire-pending-recoveries` call the offer loop, which never checks whether a slot has passed, so a backlog sends stale SMS offers. R0–R8 set, shapes A/B/C, C selected for R7. D1 and D2 answered; D2's schedule half needs a correction. UC-2 (AC-16 to AC-24), V1 and V2 plans, criteria registry created. No approval yet. |
+| 2026-10-18 | 1 | IMPLEMENT | one session | `shape:approved` by the owner. V1: new `src/lib/cron-route.ts` (`authorizeCronRequest`, `defineCronRoute`), applied to all 11 job routes. Each `POST` body became a local `run`, the inline secret block went to the factory, and both `GET` and `POST` now export through it. No job's selection or work changed. V2: `vercel.json` 9 schedules to 6. `tests/anchored/uc-2-cron-execution.test.ts` covers AC-16 to AC-24. 1 CODEBASE friction (recorder assets escaped the lint ignore). Gates green. VERIFY owed. |
 
 ## Dependency graph
 ```
@@ -57,7 +58,7 @@ C1 shared day rule ─→ V1 (server result + save outcome) ─→ V2 (live row 
 ```
 
 ## Critical path
-`shape:approved` → V1 → V2 → VERIFY (new session, AC-1 to AC-15) → staging A3 TC1–TC6.
+`shape:approved` → V1 → V2 → VERIFY (new session, AC-16 to AC-24) → production TC1–TC4 after one nightly cycle.
 
 ## Architecture context updates needed (apply in RETRO)
 Both applied 2026-10-07 (RETRO):
