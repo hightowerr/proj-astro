@@ -1311,3 +1311,15 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Also updated**: loop contract (Phase line, Wave-table status cell, queued-updates section marked applied, 4 timeline rows), UC-1 header status line, progress tracker. Cleared the 2 cosmetic `shape:approved` status lines the classifier blocked for the implementing agent.
 - **Could not resolve / next**: A3 TC1–TC6 on **staging** close #57/#58 on GitHub (owner — needs a staging deploy), then merge `fix/57-58-availability-feedback`. Loop is code-complete; the remaining items are a human staging gate and the merge.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-15] docs + finding | PR #95 conflict, stale-doc fixes, cron execution defect (#118)
+
+- **Picked up**: the owner asked to resolve the PR #95 conflict, then asked what remains before launch, then approved the doc fixes and the cron ticket.
+- **PR #95**: the work log conflicted because the branch predates `.gitattributes`, so git never routed it through `scripts/merge-work-log.py`. GitHub cannot run a custom merge driver either. Resolved with the driver's own output: 99 entries, none lost, no duplicates, TC6 PASS entry in date order. Merge `068c65d` pushed. The PR is now MERGEABLE.
+- **Stale docs corrected**: the loop contract Phase line, the Wave table cell, the progress tracker and the UC-1 status line all said `fix/57-58-availability-feedback` still needed merging. It merged 2026-10-07 as PR #117 (`753fe1d`). `current-issues.md` carried two resolved items under Open/High (#100, closed 2026-09-17, and JSM audit B3). Both moved to Resolved, so Open High now reads `_(none)_` correctly.
+- **New finding, filed as #118 and logged Critical**: no scheduled cron job has ever run in production. Vercel invokes with `GET` and `Authorization: Bearer ${CRON_SECRET}`. Every job route exports `POST` only and reads `x-cron-secret`, so production returns 405 for every scheduled path. Root cause recorded in `docs/SLICE-4-COMPLETE.md:180` as an unverified assumption. Two further routes, `connect-reengagement` and `expire-pending-recoveries`, have neither a schedule nor a caller.
+- **Also**: published a launch readiness page for the owner covering six gates, the eight E2E flow tickets and the open bugs.
+- **Could not resolve**: the fix for #118. It is a code change and needs its own slice. The doc edits above sit uncommitted in the working tree.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

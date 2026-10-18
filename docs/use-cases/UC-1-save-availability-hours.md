@@ -1,7 +1,7 @@
 # UC-1 — Merchant Saves Availability Hours
 
 **Rigor:** spec-anchored. **Issues:** #57, #58. **Shaping:** [shaping.md](../shaping/availability-save-feedback/shaping.md). **Problem report:** [A3](../output/a3-availability-save-feedback.md). **Design brief:** [DESIGN-BRIEF.md](../shaping/availability-save-feedback/DESIGN-BRIEF.md).
-**Status:** shape approved 2026-10-06. Wave 1 implemented, verified PASS (2026-10-07), drift audited, retro applied. Staging TC1–TC6 and merge remain.
+**Status:** shape approved 2026-10-06. Wave 1 implemented, verified PASS (2026-10-07), drift audited, retro applied. Merged 2026-10-07 as PR #117. Staging TC1–TC6 remain.
 
 ## Actors
 
