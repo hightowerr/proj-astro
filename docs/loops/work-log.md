@@ -1323,3 +1323,33 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Also**: published a launch readiness page for the owner covering six gates, the eight E2E flow tickets and the open bugs.
 - **Could not resolve**: the fix for #118. It is a code change and needs its own slice. The doc edits above sit uncommitted in the working tree.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-18] shape + implement | cron-execution UC-2 (#118) V1 and V2
+
+- **Picked up**: the owner asked where to begin on getting the product live. #118 is gate 01 on the readiness page, so SHAPE started there.
+- **Rigor correction**: first called this spec-first. The Project Profile lists auth as a spec-anchored domain, and the slice rewrites route authorization, so it is spec-anchored. Reset to the heavier path before writing anything.
+- **Spike, two passes**: pass 1 found `resolve-outcomes` (scans all history, writes `financialOutcome`) and `expire-confirmations` (cancels a booking and refunds its deposit). Pass 2, prompted by D2, found `expire-offers` and `expire-pending-recoveries` call the offer loop after releasing a slot, and the offer loop never checks whether the slot has passed. Six of ten jobs are safe. Four are not.
+- **Decisions**: D1 answered C3-C with C3-B, so hold the hazardous jobs rather than change any selection. D2 answered schedule `expire-pending-recoveries`, then corrected after pass 2 and accepted by the owner, so it stays held.
+- **SHAPE artifacts**: shaping doc (R0–R8, shapes A/B/C, C selected for R7), spike, UC-2 (BR-1 to BR-6, AC-16 to AC-24), V1 and V2 plans. Created `docs/context/anchored-criteria.md`, which the loop requires and the project never had. UC-1's AC-1 to AC-15 still need backfilling into it.
+- **IMPLEMENT V1**: new `src/lib/cron-route.ts`. `authorizeCronRequest` accepts `Authorization: Bearer $CRON_SECRET` and `x-cron-secret` with equal authority, compared with `timingSafeEqual` after a length check. `defineCronRoute` returns `{ GET, POST }`, so a route cannot expose one method. Applied to all 11 job routes: each `POST` body became a local `run`, the inline secret block moved to the factory, and both methods export through it. Error bodies unchanged. No job's selection or work touched.
+- **IMPLEMENT V2**: `vercel.json` from 9 schedules to 6. `docs/production/background-jobs.md` records each held job and the condition that clears it.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing import-order warnings), `pnpm test:anchored` 25/25 (UC-1 15, UC-2 10), `pnpm blocklist` pass. Each AC command isolates one criterion, checked on AC-16, AC-22 and AC-24.
+- **Friction, CODEBASE**: `pnpm check` failed with 56 errors from `tests/56-57/.../assets/*.js`, Playwright recorder exports already in the tree. The 2026-09-22 fix matched `tests/#*/**`, and this run folder carries no `#`. Widened to `tests/*/**/assets/**`. Logged as `recorder-assets-escape-lint-ignore.md`, because a guard written against a naming convention failed when the convention drifted.
+- **Filed**: #120, the offer loop re-offers a slot whose time has passed. Dormant only because #118 kept the jobs unreachable. It blocks ever scheduling `expire-offers` and `expire-pending-recoveries`, and it blocks #43.
+- **Could not resolve**: VERIFY. The implementing agent never verifies its own work, so AC-16 to AC-24 need a fresh session. The job route integration tests under `src/app/api/jobs/` need a local Postgres; all 96 failures seen here were `ECONNREFUSED` with no assertion failures.
+- **Shaping minutes**: ~45. **Ambiguity stops**: 2 (D1 and D2, both answered by the owner).
+
+---
+
+## [2026-10-18] drift-audit + retro | cron-execution UC-2 (#118) wave 1 — loop code-complete
+
+- **Picked up**: the owner reported VERIFY PASS WITH FLAGS. Ran Phase 4 and Phase 5 for UC-2.
+- **Verifier's decisive finding**: `vercel curl` on the PR #121 preview returned 401, not 405, for GET on `send-reminders`, `resolve-outcomes` and `scan-calendar-conflicts`. The anchored tests could not prove the framework registers `export const GET = route.GET`, so this closed the real question behind #118. The verifier also walked BR-4 line by line across all 11 routes.
+- **DRIFT AUDIT**: 3 divergences, every one EVOLUTION at the PLAN layer. D1 the anchored tests exercise `defineCronRoute` directly rather than eleven route modules; D2 `eslint.config.mjs` changed outside any plan; D3 the held-job documentation became its own file. 0 shortcuts, so no SHORTCUT returned to IMPLEMENT. The SPEC layer did not move, so the spec-anchored gate stays approved and no re-verification is owed. Plans edited to match code, per rule 8.
+- **RETRO, architecture updates applied**: §4 Cron Schedule rewritten as 6 scheduled and 5 held with a transport note. That section had listed `connect-reengagement` at "Daily 05:00 UTC", a schedule that has never existed in `vercel.json` — documentation drift that predates this slice. §7 Outcome Resolution and Slot Recovery Loop now state that their jobs are held. Invariant 32 (a job route is defined through `defineCronRoute`, never a bare method export) and invariant 33 (a job reaching rows older than today stays off the schedule). The §8 authorization row corrected to both transports. `code-standards.md` gained a Background job routes rule with the export shape.
+- **Patterns**: 1 new, `guard-by-construction` — move the invariant into the factory so the wrong shape cannot be expressed, then anchor one criterion on universal adoption. Reuse recorded on `extract-for-testability`, `single-file-sweep` and `explicit-scope-fencing`, which had no `Used in` field until now.
+- **Friction**: 2, neither root cause LOOP, so nothing copied to the vault upstream. `recorder-assets-escape-lint-ignore` (CODEBASE) is already fixed. `ac22-test-dynamic-import-warning` (AGENT) stays logged without rework, because the loop sends trajectory flags to RETRO rather than to immediate fixes.
+- **Could not resolve**: the merges and the production checks. PR #119 then PR #121, then TC2 to TC4 need one nightly cycle against production. The operator POST transport was BLOCKED on the preview by Vercel attack-challenge mode, so confirm it by hand after deploy.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

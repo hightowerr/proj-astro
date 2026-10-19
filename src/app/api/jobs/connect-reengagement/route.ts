@@ -1,4 +1,5 @@
 import { sql, eq, and, between, isNull } from "drizzle-orm";
+import { defineCronRoute } from "@/lib/cron-route";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { escapeHtml } from "@/lib/html";
@@ -6,24 +7,10 @@ import { eventTypes, shopHours, shops, user } from "@/lib/schema";
 
 export const runtime = "nodejs";
 
-const CRON_HEADER = "x-cron-secret";
 const LOCK_ID = 482181;
 
-export async function POST(req: Request) {
+async function run(_req: Request) {
   const startTime = Date.now();
-  const cronSecret = process.env.CRON_SECRET;
-
-  if (!cronSecret) {
-    return Response.json(
-      { error: "CRON_SECRET not configured" },
-      { status: 500 }
-    );
-  }
-
-  const provided = req.headers.get(CRON_HEADER);
-  if (!provided || provided !== cronSecret) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
 
   const lockResult = await db.execute(
     sql`select pg_try_advisory_lock(${LOCK_ID}) as locked`
@@ -162,3 +149,7 @@ export async function POST(req: Request) {
     await db.execute(sql`select pg_advisory_unlock(${LOCK_ID})`);
   }
 }
+
+const route = defineCronRoute(run);
+export const GET = route.GET;
+export const POST = route.POST;

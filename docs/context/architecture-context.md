@@ -85,19 +85,34 @@ A multi-tenant appointment booking and no-show risk management system for servic
 
 ### Cron Schedule
 
+**Transport.** Vercel Cron requests a job path with `GET` and presents `CRON_SECRET` as
+`Authorization: Bearer <secret>`. An operator runs the same job with `POST` and `x-cron-secret`. Both
+transports carry equal authority through `defineCronRoute` in `src/lib/cron-route.ts` (UC-2, #118).
+
+**Scheduled (6).** These reach no row older than today.
+
 | Job | Schedule | Lock ID | Purpose |
 |-----|----------|---------|---------|
-| `resolve-outcomes` | Daily 00:00 UTC | 482173 | Settle financial outcomes for ended appointments |
-| `expire-offers` | Daily 01:00 UTC | 482174 | Expire unanswered slot recovery offers + matched sooner alerts past 30-min priority window + active alerts past original appointment date |
 | `recompute-scores` | Daily 02:00 UTC | 482175 | Recalculate customer tier scores |
 | `recompute-no-show-stats` | Daily 02:00 UTC | 482177 | Update no-show frequency stats |
 | `send-email-reminders` | Daily 02:00 UTC | 202603171 | Send email reminders via Resend |
 | `send-reminders` | Daily 03:00 UTC | 482178 | Send SMS reminders for high-risk appointments |
 | `send-confirmations` | Daily 03:05 UTC | 482179 | Send confirmation request SMS/email |
-| `expire-confirmations` | Daily 03:10 UTC | 482180 | Cancel unconfirmed appointments |
 | `scan-calendar-conflicts` | Daily 04:00 UTC | 987654321 | Google Calendar overlap detection |
-| `connect-reengagement` | Daily 05:00 UTC | 482181 | Email shop owners who abandoned Connect onboarding (24–48h window) |
-| `expire-pending-recoveries` | On-demand | 482176 | Cancel abandoned slot-recovery bookings |
+
+**Held (5).** Each works and answers both transports. None carries a schedule. See
+`docs/production/background-jobs.md` for the condition that clears each one.
+
+| Job | Lock ID | Held because |
+|-----|---------|--------------|
+| `resolve-outcomes` | 482173 | Selects every past appointment with no lower bound and writes `financialOutcome` (UC-2 BR-5) |
+| `expire-confirmations` | 482180 | Cancels a booked appointment and refunds its deposit (UC-2 BR-5) |
+| `expire-offers` | 482174 | Calls the offer loop, which can re-offer a slot that has passed, #120 (UC-2 BR-6) |
+| `expire-pending-recoveries` | 482176 | Calls the offer loop after reopening a slot, #120 (UC-2 BR-6) |
+| `connect-reengagement` | 482181 | Emails merchants who abandoned Connect onboarding. Awaiting a product decision |
+
+`offer-loop` is not scheduled by design: `slot-recovery.ts` and `sooner-swap.ts` call it in process behind
+`x-internal-secret`. `resend-booking-confirmation` is a verification helper.
 
 ## 5. Content Model
 
@@ -232,9 +247,14 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 5. Customer replies "YES" via SMS → `POST /api/twilio/inbound` → accept offer, create appointment
 5b. Derive `paymentsEnabled` from `shop.stripeOnboardingStatus === "complete"`. If Connect incomplete, booking is created as free (no PaymentIntent).
 5c. Recovery SMS branches on `paymentRequired`: paid bookings get payment link, free bookings get confirmation-only text.
-6. If no response → cron `expire-offers` marks sent→expired → loops to next customer
+6. If no response → cron `expire-offers` marks sent→expired → loops to next customer.
+   **`expire-offers` is currently held** (UC-2 BR-6), because the loop never checks whether the slot has
+   passed (#120), so an unanswered offer is not expired automatically today.
 
 ### Outcome Resolution
+
+**Currently held.** `resolve-outcomes` carries no schedule, so this flow runs only when an operator
+triggers it. Scheduling it resolves every unresolved past appointment in one run (UC-2 BR-5).
 
 1. Cron `resolve-outcomes` acquires advisory lock
 2. Query appointments: `financialOutcome=unresolved`, `status=booked`, `endsAt <= now - graceMinutes`
@@ -303,7 +323,7 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 | Cancel booking | Customer | Hashed manage token validated against `bookingManageTokens` | `src/app/api/manage/[token]/cancel/route.ts` |
 | Update preferences | Customer | Same manage token | `src/app/api/manage/[token]/update-preferences/route.ts` |
 | Dashboard read/write | Owner | `requireShopAuth()` → session + shop + subscription status gate. Redirects `canceled`/expired-trial to `/app/billing/subscribe`. `requireAuth()` kept for billing pages only. | `src/lib/session.ts`, `src/app/app/layout.tsx` |
-| Cron jobs | System | `x-cron-secret` header vs `CRON_SECRET` env var | Each `src/app/api/jobs/*/route.ts` |
+| Cron jobs | System | `Authorization: Bearer <CRON_SECRET>` (the platform's scheduled GET) or `x-cron-secret` (an operator's POST), compared timing-safely. Equal authority. | `src/lib/cron-route.ts`, used by each `src/app/api/jobs/*/route.ts` |
 | Offer loop | Internal | `x-internal-secret` header vs `INTERNAL_SECRET` env var | `src/app/api/jobs/offer-loop/route.ts` |
 | Stripe webhook | Stripe | `stripe-signature` header (HMAC-SHA256) | `src/app/api/stripe/webhook/route.ts` |
 | Twilio inbound | Twilio | `X-Twilio-Signature` header (HMAC-SHA1) | `src/app/api/twilio/inbound/route.ts` |
@@ -370,6 +390,8 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 29. **`checkEnv()` runs at boot** — `src/instrumentation.ts` calls it once per server start; add any new hard-required key to `checkEnv()` in `src/lib/env.ts` or the deploy will not catch its absence. Conversely, a key must not be added to the throw list until `vercel env ls production` and `vercel env ls preview` both show it, or the next deploy 500s on every request. `src/instrumentation.ts`, `src/lib/env.ts`
 28. **Vacancy guard excludes swap originator** — when a Sooner Swap vacates a slot, `excludeCustomerId` on the slot opening prevents offering the vacated slot back to the customer who just swapped out. `src/lib/slot-recovery.ts`.
 31. **Shared client-safe validation lives in `src/lib/`** — when a form needs fast in-page feedback and the server must still decide validity, write one validation function in `src/lib/` and import it from both the client component and the Server Action. The function imports only client-safe deps (no `db`, no server-only modules) so the same rule runs in both places; the server stays authoritative (the page check is fast feedback only). Example: `validateDayHours()` in `src/lib/availability-hours.ts`, used by `availability-settings-form.tsx` and `settings/availability/actions.ts` (UC-1 BR-5).
+32. **A background job route is defined through `defineCronRoute`, never a bare method export** — Vercel Cron requests a cron path with `GET` and presents `CRON_SECRET` as a bearer token, so a route that exports `POST` alone is never invoked and answers 405. `defineCronRoute` in `src/lib/cron-route.ts` returns `{ GET, POST }` behind one authorization check, which accepts the platform's bearer token and an operator's `x-cron-secret` with equal authority. A job added without it cannot be reached by the scheduler. `tests/anchored/uc-2-cron-execution.test.ts` AC-22 asserts both methods on every job endpoint (UC-2 BR-2, #118).
+33. **A job that reaches rows older than today stays off the schedule** — a job whose selection has no lower bound processes its whole backlog on its first run. Where that writes money or sends a message, the job keeps its route and its manual transport but carries no `vercel.json` entry until an operator clears the backlog. `docs/production/background-jobs.md` records each held job and its clearing condition (UC-2 BR-5 and BR-6).
 
 ## 11. Codebase Quality Assessment
 

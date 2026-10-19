@@ -1,32 +1,38 @@
 # Feature Loop Contract
 
 ## Goal
-Fix #57 and #58 (availability save feedback) as one spec-anchored use case, UC-1, in 2 slices.
-Verify independently in a new session. Audit drift. Log the retrospective.
+Make Vercel's scheduler execute every cron job (#118) as one spec-anchored use case, UC-2.
+Switch the jobs on without refunding or cancelling a stale booking. Verify independently. Audit drift. Log the retrospective.
 
 ## Current state
-- Feature: availability-save-feedback (#57 close-before-open error, #58 save confirmation).
-- Rigor: spec-anchored (availability).
-- Surface: frontend + server action
+- Feature: cron-execution (#118 no scheduled job has ever executed in production).
+- Rigor: spec-anchored. Reason: the slice rewrites route authorization, and it switches on jobs that write payment state and reopen availability.
+- Surface: backend
 - Loop copy: v2.3 re-copied from the second-brain vault 2026-09-24 (jumps from v2). Check with `python3 scripts/loop-copies.py` in the vault.
 - Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
 - Wave: 1 of 1
-- Phase: RETRO done 2026-10-07. Wave 1 (V1 + V2, AC-1 to AC-15) IMPLEMENTED, VERIFIED PASS (2026-10-07), DRIFT AUDITED (2/0, 0% shortcuts), architecture updates applied. #57 and #58 closed on GitHub 2026-10-07 (owner request, ahead of staging). `fix/57-58-availability-feedback` merged 2026-10-07 as PR #117 (`753fe1d`). Remaining: A3 TC1–TC6 on staging.
-- Use case: docs/use-cases/UC-1-save-availability-hours.md (AC-1 to AC-15)
-- Problem report: docs/output/a3-availability-save-feedback.md
-- Shaping: docs/shaping/availability-save-feedback/shaping.md (selected shape C)
-- Plans: docs/shaping/availability-save-feedback/V1-plan.md, V2-plan.md
-- Design brief: docs/shaping/availability-save-feedback/DESIGN-BRIEF.md
-- Branch: fix/57-58-availability-feedback
-- Previous loop: resend-emails (#100), COMPLETE 2026-09-17. History in the timeline below.
+- Phase: SHAPE complete 2026-10-18. Spike complete (two passes). Shape C selected. D1 and D2 answered by the owner. The owner accepted the correction to D2 on 2026-10-18, so `expire-offers` and `expire-pending-recoveries` stay off the schedule. **shape:approved 2026-10-18 (owner).** V1 and V2 IMPLEMENTED 2026-10-18. VERIFIED PASS WITH FLAGS 2026-10-18 (fresh session; 12/12 criteria, 2 trajectory flags, preview GET returns 401 not 405 on three job paths). DRIFT AUDITED (3/0, 0% shortcuts). RETRO applied 2026-10-18. **Loop is code-complete. Remaining for the owner: merge PR #119 then PR #121, deploy, and run TC2 to TC4 after one nightly cycle.**
+- Shaping: docs/shaping/cron-execution/shape/cron-execution-shape.md (shapes A, B, C; C selected)
+- Verify report: docs/shaping/cron-execution/shape/wave-1/wave-1-verify.md
+- Drift: docs/signals/drift/cron-execution-wave-1.md
+- Spike: docs/shaping/cron-execution/shape/spike-first-run-blast-radius.md
+- Use case: docs/use-cases/UC-2-scheduler-executes-a-job.md (AC-16 to AC-24)
+- Plans: docs/shaping/cron-execution/V1-plan.md, V2-plan.md
+- Criteria registry: docs/context/anchored-criteria.md (created by UC-2; UC-1 backfill owed)
+- Branch: shape/118-cron-execution (stacked on docs/context-hygiene, PR #119)
+- Previous loop: availability-save-feedback (#57, #58), code-complete 2026-10-07, merged as PR #117. A3 TC1–TC6 on staging remain for the owner. History in the timeline below.
 
 ## Wave plan
 | Wave | Slices | Status |
 |------|--------|--------|
+| 1 | cron-execution V1 transport (AC-16 to AC-23), then V2 schedule (AC-24). Sequential: V2 is pointless until V1 lands. | VERIFIED PASS WITH FLAGS + DRIFT AUDITED + RETRO applied. Merge and production checks remain. |
 | 1 | V1 save outcome (AC-1 to AC-11), then V2 live row check (AC-12 to AC-15). Sequential: same files. | VERIFIED PASS + DRIFT AUDITED + RETRO applied. Merged as PR #117. Staging TC1–TC6 remain. |
 
 ## Backlog
 - Waves remaining: 1
+- Owed, own slice: the offer loop never checks whether a released slot has passed. It blocks scheduling `expire-offers` and `expire-pending-recoveries`.
+- Owed, own decision: `connect-reengagement`, which emails merchants who have not connected Stripe.
+- Owed, manual: clear the backlog for `resolve-outcomes` and `expire-confirmations`, then schedule each.
 - Deferred: overnight hours (BR-4, out of scope)
 - Blocked specs: none
 
@@ -45,6 +51,11 @@ Verify independently in a new session. Audit drift. Log the retrospective.
 | 2026-10-07 | 1 | VERIFY | fresh session (owner) | 15/15 anchored PASS, AC-2 spot-check exit 0, check/blocklist clean. Manual browser checks: #57 live error + save block + persistence; #58 "Saved" + clears on edit. Verdict PASS. |
 | 2026-10-07 | 1 | DRIFT AUDIT | — | 2 divergences, both EVOLUTION at the PLAN layer (record-shaped `days` state; call-site rebuild of `DayHours[]`). 0 shortcuts (0%). No decision owed, no re-verification. `docs/signals/drift/availability-save-feedback-wave-1.md`. |
 | 2026-10-07 | 1 | RETRO | — | Applied both queued architecture updates (code-standards §API Routes ActionResult; architecture-context §10 invariant 31 shared client-safe validation). 0 new patterns. Friction already logged (root cause CODEBASE → no upstream copy). Staging TC1–TC6 + merge remain for owner. |
+| 2026-10-18 | 1 | SHAPE | one session | cron-execution (#118). Spike pass 1: `resolve-outcomes` and `expire-confirmations` scan all history and change money, so a first run would refund served appointments. Pass 2: `expire-offers` and `expire-pending-recoveries` call the offer loop, which never checks whether a slot has passed, so a backlog sends stale SMS offers. R0–R8 set, shapes A/B/C, C selected for R7. D1 and D2 answered; D2's schedule half needs a correction. UC-2 (AC-16 to AC-24), V1 and V2 plans, criteria registry created. No approval yet. |
+| 2026-10-18 | 1 | IMPLEMENT | one session | `shape:approved` by the owner. V1: new `src/lib/cron-route.ts` (`authorizeCronRequest`, `defineCronRoute`), applied to all 11 job routes. Each `POST` body became a local `run`, the inline secret block went to the factory, and both `GET` and `POST` now export through it. No job's selection or work changed. V2: `vercel.json` 9 schedules to 6. `tests/anchored/uc-2-cron-execution.test.ts` covers AC-16 to AC-24. 1 CODEBASE friction (recorder assets escaped the lint ignore). Gates green. VERIFY owed. |
+| 2026-10-18 | 1 | VERIFY | fresh session | PASS WITH FLAGS. 12/12 criteria at exit 0, 3 gates green. Decisive evidence: `vercel curl` on the PR #121 preview returned 401, not 405, for GET on three job paths, which unit tests cannot prove. BR-4 confirmed line by line across all 11 routes. 2 flags: `eslint.config.mjs` changed outside any plan (CODEBASE friction already logged), and the AC-22 template-literal import prints a Vite warning (AGENT friction logged). 1 BLOCKED: Vercel attack-challenge mode intercepts preview POST. TC2 to TC4 await production. |
+| 2026-10-18 | 1 | DRIFT AUDIT | — | 3 divergences, all EVOLUTION at the PLAN layer: test strategy exercises the factory rather than eleven route modules; the lint ignore changed unplanned; held-job docs became their own file. 0 shortcuts (0%). SPEC layer did not move, so the gate stays approved and no re-verification is owed. `docs/signals/drift/cron-execution-wave-1.md`. |
+| 2026-10-18 | 1 | RETRO | — | Applied the queued architecture updates: §4 Cron Schedule rewritten as 6 scheduled plus 5 held (the old table listed `connect-reengagement` at 05:00, a schedule that never existed), §7 Outcome Resolution and Slot Recovery Loop marked held, invariants 32 and 33 added, the authorization row corrected, and a code-standards rule for job routes. 1 new pattern (guard-by-construction); reuse recorded on 3 existing patterns. 2 friction signals, neither root cause LOOP, so no vault copy. |
 
 ## Dependency graph
 ```
@@ -52,7 +63,7 @@ C1 shared day rule ─→ V1 (server result + save outcome) ─→ V2 (live row 
 ```
 
 ## Critical path
-`shape:approved` → V1 → V2 → VERIFY (new session, AC-1 to AC-15) → staging A3 TC1–TC6.
+`shape:approved` → V1 → V2 → VERIFY (new session, AC-16 to AC-24) → production TC1–TC4 after one nightly cycle.
 
 ## Architecture context updates needed (apply in RETRO)
 Both applied 2026-10-07 (RETRO):
