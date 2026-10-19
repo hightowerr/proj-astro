@@ -11,7 +11,7 @@ Verify independently in a new session. Audit drift. Log the retrospective.
 - Loop copy: v2.3 re-copied from the second-brain vault 2026-09-24 (jumps from v2). Check with `python3 scripts/loop-copies.py` in the vault.
 - Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
 - Wave: 1 of 1
-- Phase: RETRO done 2026-10-07. Wave 1 (V1 + V2, AC-1 to AC-15) IMPLEMENTED, VERIFIED PASS (2026-10-07), DRIFT AUDITED (2/0, 0% shortcuts), architecture updates applied. #57 and #58 closed on GitHub 2026-10-07 (owner request, ahead of staging). Remaining: A3 TC1–TC6 on staging and merge of `fix/57-58-availability-feedback` (still recommended before release).
+- Phase: RETRO done 2026-10-07. Wave 1 (V1 + V2, AC-1 to AC-15) IMPLEMENTED, VERIFIED PASS (2026-10-07), DRIFT AUDITED (2/0, 0% shortcuts), architecture updates applied. #57 and #58 closed on GitHub 2026-10-07 (owner request, ahead of staging). `fix/57-58-availability-feedback` merged 2026-10-07 as PR #117 (`753fe1d`). Remaining: A3 TC1–TC6 on staging.
 - Use case: docs/use-cases/UC-1-save-availability-hours.md (AC-1 to AC-15)
 - Problem report: docs/output/a3-availability-save-feedback.md
 - Shaping: docs/shaping/availability-save-feedback/shaping.md (selected shape C)
@@ -23,7 +23,7 @@ Verify independently in a new session. Audit drift. Log the retrospective.
 ## Wave plan
 | Wave | Slices | Status |
 |------|--------|--------|
-| 1 | V1 save outcome (AC-1 to AC-11), then V2 live row check (AC-12 to AC-15). Sequential: same files. | VERIFIED PASS + DRIFT AUDITED + RETRO applied. Staging TC1–TC6 + merge remain. |
+| 1 | V1 save outcome (AC-1 to AC-11), then V2 live row check (AC-12 to AC-15). Sequential: same files. | VERIFIED PASS + DRIFT AUDITED + RETRO applied. Merged as PR #117. Staging TC1–TC6 remain. |
 
 ## Backlog
 - Waves remaining: 1
