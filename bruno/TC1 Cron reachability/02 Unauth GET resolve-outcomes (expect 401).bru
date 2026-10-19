@@ -1,0 +1,20 @@
+meta {
+  name: 02 Unauth GET resolve-outcomes (expect 401)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/api/jobs/resolve-outcomes
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 401
+}
+
+docs {
+  TC1 (#122): unauthenticated GET must return 401, not 405. A 405 means the #118 fix
+  did not take. A 403 means Vercel attack-challenge intercepted the request.
+}

@@ -71,3 +71,4 @@ tests/number-40-connect.zip
 tests/number-40.zip
 tests/#*
 tests/service emails/
+.env*

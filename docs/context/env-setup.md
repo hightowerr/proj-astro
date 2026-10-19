@@ -5,7 +5,7 @@ Copy `env.example` to `.env` and populate the following values.
 ## Core Database & Auth
 * `POSTGRES_URL`: PostgreSQL connection string (e.g., `postgresql://dev_user:dev_password@localhost:5432/postgres_dev`).
 * `BETTER_AUTH_SECRET`: Secret for securing user sessions.
-* `CRON_SECRET`: Used to authenticate automated background requests.
+* `CRON_SECRET`: Authenticates automated background job requests. You generate this value yourself (Vercel does not create it) with `openssl rand -base64 32`, then store it as a Vercel environment variable. The running app and every caller must share the exact same value. When a `CRON_SECRET` variable exists, Vercel Cron automatically sends `Authorization: Bearer <CRON_SECRET>` on each scheduled GET; an operator sends the same value as an `x-cron-secret` header. To run jobs locally or against production, retrieve the value with `vercel env pull` rather than minting a new one. See `src/lib/cron-route.ts`.
 * `NEXT_PUBLIC_APP_URL`: Public app URL for generating links and redirects.
 
 ## Third-Party Integrations

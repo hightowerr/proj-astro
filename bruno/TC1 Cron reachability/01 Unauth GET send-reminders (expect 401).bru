@@ -1,0 +1,23 @@
+meta {
+  name: 01 Unauth GET send-reminders (expect 401)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/jobs/send-reminders
+  body: none
+  auth: none
+}
+
+assert {
+  res.status: eq 401
+}
+
+docs {
+  TC1 (#122): the scheduler can reach the job at all. No cron secret is sent, so the
+  route must answer 401, not 405. A 405 means the #118 fix did not take — stop and
+  reopen #118. A 403 means Vercel attack-challenge intercepted the request; the
+  collection pre-request script attaches x-vercel-protection-bypass, so set a valid
+  production bypass secret. This path only checks the 401; it never sends SMS.
+}
