@@ -30,7 +30,7 @@ Switch the jobs on without refunding or cancelling a stale booking. Verify indep
 
 ## Backlog
 - Waves remaining: 1
-- Owed, own slice: the offer loop never checks whether a released slot has passed. It blocks scheduling `expire-offers` and `expire-pending-recoveries`.
+- Owed, own slice: the offer loop never checks whether a released slot has passed. It blocks scheduling `expire-offers` and `expire-pending-recoveries`. **SHAPED 2026-10-19** (#125, `docs/shaping/offer-loop-past-slot/offer-loop-past-slot-shape.md`): shape D selected, scope `startsAt <= now`, one slice. Awaiting `shape:approved` + UC-3 anchoring before IMPLEMENT.
 - Owed, own decision: `connect-reengagement`, which emails merchants who have not connected Stripe.
 - Owed, manual: clear the backlog for `resolve-outcomes` and `expire-confirmations`, then schedule each.
 - Deferred: overnight hours (BR-4, out of scope)
