@@ -3,3 +3,4 @@
 - Solution: When violations are concentrated in one file (e.g., atelier-dashboard.tsx had 12 hardcoded hex values), use a single sweep slice that resolves everything in one pass. This was chosen as "Option A" for the home screen DS conformance and completed faster than the multi-slice alternative would have. Best for: files with 10+ violations that are all the same type of fix (token substitution). Not suitable for: mixed fix types or files requiring structural changes.
 - First used in: Home Screen DS Conformance — Spec #11 (hex-to-token)
 - Reusable? YES
+- Used in: cron-execution V1 (UC-2, #118) — one mechanical edit applied to all 11 job routes in a single pass.

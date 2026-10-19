@@ -8,7 +8,7 @@
 
 #### High — breaks core trust contracts, no workaround
 
-_(none)_
+- **The offer loop re-offers a slot whose time has passed** — `getEligibleCustomers` (`src/lib/slot-recovery.ts:295`) reads `slotOpening.startsAt` only to test the slot against calendar events. No comparison against the current time exists in that path, and `offer-loop/route.ts:62-112` checks the opening's status and its priority window, not its time. Both `expire-offers` (`route.ts:99`) and `expire-pending-recoveries` call the offer loop after they release a slot, so an offer that expires after its own slot has passed produces an SMS offer for a slot that has gone. The customer reads "your slot is available" for a date behind them. **Dormant today** only because no cron job executes (#118). Fixing #118 arms it, which is why UC-2 holds `expire-offers` and `expire-pending-recoveries` off the schedule (BR-6). **Fix**: compare the opening's `startsAt` against the current time before selecting candidates, and expire the opening instead of offering it. **Deps: independent of #118's transport fix. Blocks: scheduling `expire-offers` and `expire-pending-recoveries`; #43 slot recovery testing.** **Discovered**: 2026-10-18, cron-execution spike pass 2.
 
 ### Resolved
 

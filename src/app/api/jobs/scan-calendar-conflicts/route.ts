@@ -4,12 +4,12 @@ import {
   debugScanConflictsForShop,
   scanAndDetectConflicts,
 } from "@/lib/calendar-conflicts";
+import { defineCronRoute } from "@/lib/cron-route";
 import { db } from "@/lib/db";
 import { calendarConnections } from "@/lib/schema";
 
 export const runtime = "nodejs";
 
-const CRON_HEADER = "x-cron-secret";
 const DEFAULT_LOCK_ID = 987654321;
 
 const parseLockId = (req: Request): number => {
@@ -52,17 +52,7 @@ const parseDebugLimit = (req: Request): number => {
   return Math.min(parsed, 1000);
 };
 
-export async function POST(req: Request) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret) {
-    return Response.json({ error: "CRON_SECRET not configured" }, { status: 500 });
-  }
-
-  const provided = req.headers.get(CRON_HEADER);
-  if (!provided || provided !== cronSecret) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
+async function run(req: Request) {
   const startedAt = Date.now();
   const lockId = parseLockId(req);
   const debugMode = parseDebugMode(req);
@@ -189,3 +179,7 @@ export async function POST(req: Request) {
     await db.execute(sql`select pg_advisory_unlock(${lockId})`);
   }
 }
+
+const route = defineCronRoute(run);
+export const GET = route.GET;
+export const POST = route.POST;

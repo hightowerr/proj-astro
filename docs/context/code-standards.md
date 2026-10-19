@@ -41,6 +41,28 @@
 - Keep route handlers thin — push complexity into shared modules or background tasks.
 - Server Actions return expected errors as `ActionResult` values, not thrown errors. Model the result as a discriminated union, for example `{ ok: true } | { ok: false; fieldErrors } | { ok: false; error }`, so the client can render the outcome. Throw only for unexpected failures. Auth and ownership failures keep throwing. Example: `AvailabilityActionResult` in `src/app/app/settings/availability/actions.ts`.
 
+### Background job routes
+
+A background job route is defined through `defineCronRoute` from `src/lib/cron-route.ts`:
+
+```ts
+async function run(req: Request) { /* the job's work */ }
+
+const route = defineCronRoute(run);
+export const GET = route.GET;
+export const POST = route.POST;
+```
+
+Never export a bare `POST` from a job route. Vercel Cron requests a cron path with `GET`, so a
+`POST`-only route is never invoked and answers 405. That defect hid every scheduled job for months
+(#118). Assign the two exports separately, rather than destructuring inside the export statement, so the
+framework's static analysis sees two named exports.
+
+Do not write an inline secret check. `defineCronRoute` owns authorization for both transports.
+
+A new job also needs a decision about its schedule. A job whose selection reaches rows older than today
+stays out of `vercel.json` until an operator clears its backlog (architecture invariant 33).
+
 ## Domain Rules
 
 - Service duration (`durationMinutes`) and calendar grid cadence (`slotMinutes`) are orthogonal. Do not add validation that couples them.

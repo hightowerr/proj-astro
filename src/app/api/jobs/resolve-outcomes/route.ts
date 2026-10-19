@@ -1,4 +1,5 @@
 import { and, asc, eq, sql } from "drizzle-orm";
+import { defineCronRoute } from "@/lib/cron-route";
 import { db } from "@/lib/db";
 import { processOnboardingDrips } from "@/lib/onboarding-drips";
 import { backfillCancelledOutcome, resolveFinancialOutcome } from "@/lib/outcomes";
@@ -12,7 +13,6 @@ import {
 
 export const runtime = "nodejs";
 
-const CRON_HEADER = "x-cron-secret";
 const DEFAULT_LIMIT = 200;
 const MAX_LIMIT = 1000;
 const DEFAULT_LOCK_ID = 482173;
@@ -59,20 +59,7 @@ const parseLockId = (req: Request) => {
  * - backfilled: number of cancelled unresolved appointments backfilled
  * - errors: array of error messages
  */
-export async function POST(req: Request) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret) {
-    return Response.json(
-      { error: "CRON_SECRET not configured" },
-      { status: 500 }
-    );
-  }
-
-  const provided = req.headers.get(CRON_HEADER);
-  if (!provided || provided !== cronSecret) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
+async function run(req: Request) {
   const limit = parseLimit(req);
   const lockId = parseLockId(req);
 
@@ -350,3 +337,7 @@ async function detectAndRecordNoShow(
       },
     });
 }
+
+const route = defineCronRoute(run);
+export const GET = route.GET;
+export const POST = route.POST;

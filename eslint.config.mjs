@@ -14,8 +14,10 @@ const config = [
       "scripts/**",
       "docs/**",
       "shaping/**",
-      // Gitignored Playwright recorder exports (tests/#<issue>/…/assets/*.js) — not our code.
+      // Playwright recorder exports (tests/<run>/…/assets/*.js) — not our code. The run
+      // folder is named by hand, so match the assets folder rather than the prefix.
       "tests/#*/**",
+      "tests/*/**/assets/**",
       "tests/service emails/**",
     ],
   },
