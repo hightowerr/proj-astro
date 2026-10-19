@@ -21,3 +21,14 @@ Test file: `tests/anchored/uc-2-cron-execution.test.ts`
 | AC-22 | System answers both request methods on every job endpoint. | V1 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-22"` |
 | AC-23 | System reports a skipped run when another run holds the same job's lock. | V1 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-23"` |
 | AC-24 | System schedules the six jobs that reach no row older than today, and no other job. | V2 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-24"` |
+
+## UC-3 — Offer Loop Never Offers a Slot That Has Passed (#120)
+
+Test file: `tests/anchored/uc-3-offer-loop-past-slot.test.ts`
+
+| AC | Criterion | Slice | Command |
+|----|-----------|-------|---------|
+| AC-25 | System treats a slot whose start time is at or before the current time as passed. | V1 | `pnpm vitest run tests/anchored/uc-3-offer-loop-past-slot.test.ts -t "AC-25"` |
+| AC-26 | System treats a slot whose start time is in the future as not passed. | V1 | `pnpm vitest run tests/anchored/uc-3-offer-loop-past-slot.test.ts -t "AC-26"` |
+| AC-27 | System returns no eligible customer for a past-dated slot opening. | V1 | `pnpm vitest run tests/anchored/uc-3-offer-loop-past-slot.test.ts -t "AC-27"` |
+| AC-28 | System expires a past-dated open slot opening and sends no offer, reporting the skip as slot_passed. | V1 | `pnpm vitest run tests/anchored/uc-3-offer-loop-past-slot.test.ts -t "AC-28"` |

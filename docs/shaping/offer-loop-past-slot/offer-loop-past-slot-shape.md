@@ -1,10 +1,10 @@
 # Offer Loop Past-Slot Guard — Shaping
 
-**Status:** SHAPE — shape selected (D); awaiting `shape:approved` human gate before IMPLEMENT
+**Status:** shape:approved 2026-10-19 (owner). V1 IMPLEMENTED 2026-10-19 (shape D). VERIFY owed in a fresh session. UC-3 anchors AC-25 to AC-28.
 **Selected shape:** D (route chokepoint guard + defensive candidate check)
 **R6 lead-time:** deferred — ship `startsAt <= now` now; lead-time filed as a separate question
 **Date:** 2026-10-19
-**Issue:** #125
+**Issue:** #120
 **Origin:** `docs/shaping/cron-execution/shape/cron-execution-shape.md:220` — "The offer loop's missing past-slot guard. The spike found it. It needs its own issue and its own slice." Held open by UC-2 BR-6.
 
 ---
