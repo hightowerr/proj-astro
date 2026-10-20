@@ -244,13 +244,13 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 5b. Derive `paymentsEnabled` from `shop.stripeOnboardingStatus === "complete"`. If Connect incomplete, booking is created as free (no PaymentIntent).
 5c. Recovery SMS branches on `paymentRequired`: paid bookings get payment link, free bookings get confirmation-only text.
 6. If no response → cron `expire-offers` marks sent→expired → loops to next customer.
-   **`expire-offers` is currently held** (UC-2 BR-6), because the loop never checks whether the slot has
-   passed (#120), so an unanswered offer is not expired automatically today.
+   `expire-offers` is scheduled (every 15 min). The offer loop refuses a slot whose start time has
+   passed (#120, invariant 34), so BR-6 is cleared and an unanswered offer expires automatically.
 
 ### Outcome Resolution
 
-**Currently held.** `resolve-outcomes` carries no schedule, so this flow runs only when an operator
-triggers it. Scheduling it resolves every unresolved past appointment in one run (UC-2 BR-5).
+`resolve-outcomes` is scheduled (daily 04:30 UTC), bounded by `JOBS_HISTORY_FLOOR` (#128, invariant 35):
+it resolves no appointment dated before the floor, so no pre-floor backlog is resolved in one run (UC-2 BR-5).
 
 1. Cron `resolve-outcomes` acquires advisory lock
 2. Query appointments: `financialOutcome=unresolved`, `status=booked`, `endsAt <= now - graceMinutes`
