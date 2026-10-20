@@ -101,6 +101,7 @@ const seedSlotOpening = async (input?: {
   sourceSmsOptIn?: boolean;
   withEligibleCustomer?: boolean;
   forceCooldownForEligible?: boolean;
+  startsAtOverride?: Date;
 }) => {
   const shop = await createShop({
     ownerUserId: userId,
@@ -108,7 +109,8 @@ const seedSlotOpening = async (input?: {
     slug: `offer-loop-${userId.slice(0, 8)}`,
   });
 
-  const startsAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+  const startsAt =
+    input?.startsAtOverride ?? new Date(Date.now() + 24 * 60 * 60 * 1000);
   const endsAt = new Date(startsAt.getTime() + 60 * 60 * 1000);
 
   const [sourceCustomer] = await db
@@ -323,6 +325,39 @@ describeIf("POST /api/jobs/offer-loop", () => {
     expect(data.completed).toBe(true);
     expect(data.reason).toBe("no_eligible_customers");
     expect(sendTwilioSmsMock).not.toHaveBeenCalled();
+  });
+
+  it("expires a slot whose time has passed without sending an offer (UC-3, #120)", async () => {
+    const { slotOpening } = await seedSlotOpening({
+      slotStatus: "open",
+      sourceSmsOptIn: false,
+      withEligibleCustomer: true,
+      startsAtOverride: new Date(Date.now() - 60 * 60 * 1000),
+    });
+
+    const response = await POST(makeRequest({ slotOpeningId: slotOpening.id }));
+    const data = (await response.json()) as {
+      success: boolean;
+      skipped: boolean;
+      reason: string;
+    };
+
+    expect(response.status).toBe(200);
+    expect(data.success).toBe(true);
+    expect(data.skipped).toBe(true);
+    expect(data.reason).toBe("slot_passed");
+    expect(sendTwilioSmsMock).not.toHaveBeenCalled();
+
+    const offersForSlot = await db.query.slotOffers.findMany({
+      where: (table, { eq: whereEq }) =>
+        whereEq(table.slotOpeningId, slotOpening.id),
+    });
+    expect(offersForSlot).toHaveLength(0);
+
+    const updatedSlot = await db.query.slotOpenings.findFirst({
+      where: (table, { eq: whereEq }) => whereEq(table.id, slotOpening.id),
+    });
+    expect(updatedSlot?.status).toBe("expired");
   });
 
   it("skips when slot status is not open", async () => {

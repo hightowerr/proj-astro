@@ -1365,3 +1365,31 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Friction**: 2, neither root cause LOOP, so nothing copied to the vault upstream. `recorder-assets-escape-lint-ignore` (CODEBASE) is already fixed. `ac22-test-dynamic-import-warning` (AGENT) stays logged without rework, because the loop sends trajectory flags to RETRO rather than to immediate fixes.
 - **Could not resolve**: the merges and the production checks. PR #119 then PR #121, then TC2 to TC4 need one nightly cycle against production. The operator POST transport was BLOCKED on the preview by Vercel attack-challenge mode, so confirm it by hand after deploy.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-19] verify-support + shape + implement | #118 production TC1, offer-loop past-slot guard (UC-3, #120)
+
+- **Picked up**: the owner asked where `CRON_SECRET` is generated, then worked through #122 TC1 on production, then asked to look at the offer-loop past-slot bug and approved shaping it through to implementation.
+- **#118 TC1 settled on production**: the owner ran the Bruno checks against `www.showup.dev`. Unauthenticated `GET` on `send-reminders` returned 401 (was 405), and authorised `GET`/`POST` on `recompute-no-show-stats` returned 200 with `processed: 12, errors: 0`. The fix had been stranded — PR #121 merged into `docs/context-hygiene` (already merged away), so master never got it. Re-landed as PR #123. #118 moved to Resolved.
+- **Followups (PR #124)**: a Bruno `TC1 Cron reachability` collection + production environment, a `CRON_SECRET` clarification in `env-setup.md` (self-generated, shared app/caller, `vercel env pull --environment=production`), `.gitignore` `.env*`, and the #118 resolution note.
+- **SHAPE offer-loop past-slot (PR #126)**: `/shaping` run. Frame, R0–R6, shapes A (route guard), B (candidate guard), C (SQL filter), D (chokepoint + defensive), binary fit check. C fails R0/R1/R2/R4; B fails R5 (misleading `no_eligible_customers`). Owner selected D; lead-time (R6) deferred to `startsAt <= now`. One vertical slice.
+- **Duplicate issue caught**: filed the bug as #125 before noticing the 2026-10-18 session already filed it as #120. Folded all artifacts onto the canonical #120 and closed #125 as a duplicate. Root cause: the `current-issues.md` High entry carried no issue number, so I did not grep open issues first.
+- **IMPLEMENT V1 (shape D)**: `slotHasPassed(startsAt, now)` in `slot-recovery.ts` (inclusive boundary). Route guard in `offer-loop/route.ts` after the status and priority checks: a passed slot is expired (`status = 'open'` guarded update) and returns `{ skipped: true, reason: "slot_passed" }`. Defensive `[]` at the top of `getEligibleCustomers`. UC-3 (BR-1 to BR-5, AC-25 to AC-28). `tests/anchored/uc-3-offer-loop-past-slot.test.ts` mocks only `@/lib/db`, so the four criteria run without Postgres. Added one DB-backed integration case to the offer-loop route test.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing import-order warnings), `pnpm blocklist` pass, `pnpm test:anchored` 29/29 (UC-1 7 shown, UC-2 10, UC-3 4), offer-loop route test 8/8 against a live local Postgres — the future-slot "sends offer" case confirms R3 (no regression).
+- **Could not resolve**: independent VERIFY. The implementing agent never verifies its own work, so AC-25 to AC-28 and TC1/TC2 need a fresh session. PRs #124 and #126 await the owner's merge.
+- **Shaping minutes**: ~25. **Ambiguity stops**: 2 (shape choice and lead-time, both answered by the owner).
+
+---
+
+## [2026-10-20] verify + drift-audit + retro | offer-loop past-slot guard (UC-3, #120) — loop code-complete
+
+- **Picked up**: the owner approved VERIFY in a fresh session, then handed the verify prompt back. As the implementing agent I could not self-verify (rule 1), so I dispatched a fresh independent subagent with no implementation context.
+- **VERIFY verdict: PASS**. The independent verifier confirmed POSTGRES_URL loaded (Neon via dotenv), so the DB-backed tests RAN, not skipped. AC-25 to AC-28 each exit 0. `pnpm check` 0 errors (only the 2 documented pre-existing import-order warnings), `pnpm blocklist` pass. TC1 (past slot expires, reason `slot_passed`, 0 offers, Twilio not called) and TC2 (future slot still offers, Twilio called once) both pass.
+- **Adversarial checks the verifier ran**: AC-27 asserts `findFirst` is never called, proving the guard returns before any DB access; the route guard sits after the status and priority-window checks, so a filled or priority-held slot keeps its own skip reason; all 7 triggers reach the guard through the one route (slot-recovery.ts:220, sooner-swap.ts:138, expire-offers:74 and :109, expire-pending-recoveries:127, stripe/webhook:150) plus the defence-in-depth return in getEligibleCustomers; no hallucinated dependency.
+- **DRIFT AUDIT**: 2 divergences, both EVOLUTION at the PLAN layer, 0 shortcuts. D1 extracted one shared `slotHasPassed` predicate (already named in the breadboard). D2 added a DB-backed integration case beyond the four anchored criteria, because a local Postgres was available. SPEC layer did not move, so the gate stays approved and no re-verification is owed. `docs/signals/drift/offer-loop-past-slot-wave-1.md`.
+- **RETRO, architecture updates applied**: invariant 34 (the offer loop never offers a passed slot; `slotHasPassed` + route guard + defensive check). The §4 held-job table notes for `expire-offers` and `expire-pending-recoveries` now say the guard is implemented and verified, schedulable once PR #126 merges. No new pattern; `guard-by-construction` and `extract-for-testability` both reused.
+- **Friction**: 1 trajectory flag, non-blocking — the DB test logs `[calendar-cache] Redis unavailable` because the test env has no Redis. Not a slice defect; no rework.
+- **Process note**: filed a duplicate issue (#125) before noticing the prior session's #120. Folded onto #120, closed #125, saved a memory to grep open issues first. Root cause: the `current-issues.md` entry carried no issue number.
+- **Could not resolve**: the merge and the BR-6 lift. PR #126 awaits the owner. Scheduling `expire-offers` + `expire-pending-recoveries` is its own slice, unblocked once #126 merges.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

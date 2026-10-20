@@ -107,8 +107,8 @@ transports carry equal authority through `defineCronRoute` in `src/lib/cron-rout
 |-----|---------|--------------|
 | `resolve-outcomes` | 482173 | Selects every past appointment with no lower bound and writes `financialOutcome` (UC-2 BR-5) |
 | `expire-confirmations` | 482180 | Cancels a booked appointment and refunds its deposit (UC-2 BR-5) |
-| `expire-offers` | 482174 | Calls the offer loop, which can re-offer a slot that has passed, #120 (UC-2 BR-6) |
-| `expire-pending-recoveries` | 482176 | Calls the offer loop after reopening a slot, #120 (UC-2 BR-6) |
+| `expire-offers` | 482174 | Calls the offer loop. The past-slot guard (#120, invariant 34) is implemented and verified in PR #126; once that merges, UC-2 BR-6 lifts and this job can be scheduled |
+| `expire-pending-recoveries` | 482176 | Calls the offer loop after reopening a slot. Same as `expire-offers`: schedulable once PR #126 merges (#120, UC-2 BR-6) |
 | `connect-reengagement` | 482181 | Emails merchants who abandoned Connect onboarding. Awaiting a product decision |
 
 `offer-loop` is not scheduled by design: `slot-recovery.ts` and `sooner-swap.ts` call it in process behind
@@ -392,6 +392,7 @@ triggers it. Scheduling it resolves every unresolved past appointment in one run
 31. **Shared client-safe validation lives in `src/lib/`** — when a form needs fast in-page feedback and the server must still decide validity, write one validation function in `src/lib/` and import it from both the client component and the Server Action. The function imports only client-safe deps (no `db`, no server-only modules) so the same rule runs in both places; the server stays authoritative (the page check is fast feedback only). Example: `validateDayHours()` in `src/lib/availability-hours.ts`, used by `availability-settings-form.tsx` and `settings/availability/actions.ts` (UC-1 BR-5).
 32. **A background job route is defined through `defineCronRoute`, never a bare method export** — Vercel Cron requests a cron path with `GET` and presents `CRON_SECRET` as a bearer token, so a route that exports `POST` alone is never invoked and answers 405. `defineCronRoute` in `src/lib/cron-route.ts` returns `{ GET, POST }` behind one authorization check, which accepts the platform's bearer token and an operator's `x-cron-secret` with equal authority. A job added without it cannot be reached by the scheduler. `tests/anchored/uc-2-cron-execution.test.ts` AC-22 asserts both methods on every job endpoint (UC-2 BR-2, #118).
 33. **A job that reaches rows older than today stays off the schedule** — a job whose selection has no lower bound processes its whole backlog on its first run. Where that writes money or sends a message, the job keeps its route and its manual transport but carries no `vercel.json` entry until an operator clears the backlog. `docs/production/background-jobs.md` records each held job and its clearing condition (UC-2 BR-5 and BR-6).
+34. **The offer loop never offers a slot whose start time has passed** — `slotHasPassed(startsAt, now)` in `src/lib/slot-recovery.ts` is the single predicate (inclusive boundary). The `offer-loop` route checks it after the status and priority-window checks: a passed slot is set to `expired` and the route returns `reason: slot_passed`, so it is never re-selected. `getEligibleCustomers` repeats the check as defence in depth for any direct caller. Every trigger reaches the guard through the one route, so no path can send a stale "your slot is available" offer. `tests/anchored/uc-3-offer-loop-past-slot.test.ts` AC-25 to AC-28 (UC-3 BR-1 to BR-5, #120).
 
 ## 11. Codebase Quality Assessment
 

@@ -271,9 +271,22 @@ export function getEffectiveScore(score: number | null): number {
 }
 
 /**
+ * A slot has passed when its start time is at or before the current time (UC-3 BR-1, #120).
+ * A passed slot must never be offered, because the offer would reach a customer for a time
+ * already behind them.
+ */
+export function slotHasPassed(
+  startsAt: Date,
+  now: Date = new Date()
+): boolean {
+  return startsAt.getTime() <= now.getTime();
+}
+
+/**
  * Get eligible customers for a slot opening.
  *
  * Filters:
+ * - slot has not passed (UC-3 BR-2)
  * - sms_opt_in = true
  * - phone present
  * - no overlapping booked/pending appointment
@@ -291,6 +304,12 @@ export function getEffectiveScore(score: number | null): number {
 export async function getEligibleCustomers(
   slotOpening: typeof slotOpenings.$inferSelect
 ): Promise<EligibleCustomer[]> {
+  // Past-slot guard (UC-3 BR-2, #120): a slot whose start time has passed is never eligible.
+  // Defence in depth behind the offer-loop route guard, for any future direct caller.
+  if (slotHasPassed(slotOpening.startsAt)) {
+    return [];
+  }
+
   // Calendar OAuth guard: virtual services require an active calendar connection
   if (slotOpening.eventTypeId) {
     const [et] = await db
