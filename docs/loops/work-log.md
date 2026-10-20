@@ -1379,3 +1379,17 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Gates**: `pnpm check` 0 errors (2 pre-existing import-order warnings), `pnpm blocklist` pass, `pnpm test:anchored` 29/29 (UC-1 7 shown, UC-2 10, UC-3 4), offer-loop route test 8/8 against a live local Postgres — the future-slot "sends offer" case confirms R3 (no regression).
 - **Could not resolve**: independent VERIFY. The implementing agent never verifies its own work, so AC-25 to AC-28 and TC1/TC2 need a fresh session. PRs #124 and #126 await the owner's merge.
 - **Shaping minutes**: ~25. **Ambiguity stops**: 2 (shape choice and lead-time, both answered by the owner).
+
+---
+
+## [2026-10-20] verify + drift-audit + retro | offer-loop past-slot guard (UC-3, #120) — loop code-complete
+
+- **Picked up**: the owner approved VERIFY in a fresh session, then handed the verify prompt back. As the implementing agent I could not self-verify (rule 1), so I dispatched a fresh independent subagent with no implementation context.
+- **VERIFY verdict: PASS**. The independent verifier confirmed POSTGRES_URL loaded (Neon via dotenv), so the DB-backed tests RAN, not skipped. AC-25 to AC-28 each exit 0. `pnpm check` 0 errors (only the 2 documented pre-existing import-order warnings), `pnpm blocklist` pass. TC1 (past slot expires, reason `slot_passed`, 0 offers, Twilio not called) and TC2 (future slot still offers, Twilio called once) both pass.
+- **Adversarial checks the verifier ran**: AC-27 asserts `findFirst` is never called, proving the guard returns before any DB access; the route guard sits after the status and priority-window checks, so a filled or priority-held slot keeps its own skip reason; all 7 triggers reach the guard through the one route (slot-recovery.ts:220, sooner-swap.ts:138, expire-offers:74 and :109, expire-pending-recoveries:127, stripe/webhook:150) plus the defence-in-depth return in getEligibleCustomers; no hallucinated dependency.
+- **DRIFT AUDIT**: 2 divergences, both EVOLUTION at the PLAN layer, 0 shortcuts. D1 extracted one shared `slotHasPassed` predicate (already named in the breadboard). D2 added a DB-backed integration case beyond the four anchored criteria, because a local Postgres was available. SPEC layer did not move, so the gate stays approved and no re-verification is owed. `docs/signals/drift/offer-loop-past-slot-wave-1.md`.
+- **RETRO, architecture updates applied**: invariant 34 (the offer loop never offers a passed slot; `slotHasPassed` + route guard + defensive check). The §4 held-job table notes for `expire-offers` and `expire-pending-recoveries` now say the guard is implemented and verified, schedulable once PR #126 merges. No new pattern; `guard-by-construction` and `extract-for-testability` both reused.
+- **Friction**: 1 trajectory flag, non-blocking — the DB test logs `[calendar-cache] Redis unavailable` because the test env has no Redis. Not a slice defect; no rework.
+- **Process note**: filed a duplicate issue (#125) before noticing the prior session's #120. Folded onto #120, closed #125, saved a memory to grep open issues first. Root cause: the `current-issues.md` entry carried no issue number.
+- **Could not resolve**: the merge and the BR-6 lift. PR #126 awaits the owner. Scheduling `expire-offers` + `expire-pending-recoveries` is its own slice, unblocked once #126 merges.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

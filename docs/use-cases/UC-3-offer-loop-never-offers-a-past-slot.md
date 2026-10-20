@@ -1,7 +1,7 @@
 # UC-3 — Offer Loop Never Offers a Slot That Has Passed
 
 **Rigor:** spec-anchored. **Issue:** #120. **Shaping:** [offer-loop-past-slot-shape.md](../shaping/offer-loop-past-slot/offer-loop-past-slot-shape.md).
-**Status:** shape approved 2026-10-19 (owner). V1 implemented 2026-10-19. VERIFY owed in a fresh session.
+**Status:** shape approved 2026-10-19 (owner). V1 implemented 2026-10-19. VERIFIED PASS 2026-10-20 (independent fresh session; AC-25 to AC-28 exit 0, TC1/TC2 pass). DRIFT AUDITED + RETRO applied. Merge PR #126 and lift UC-2 BR-6 remain.
 
 ## Actors
 

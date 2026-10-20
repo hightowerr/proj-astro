@@ -1,6 +1,6 @@
 # Offer Loop Past-Slot Guard — Shaping
 
-**Status:** shape:approved 2026-10-19 (owner). V1 IMPLEMENTED 2026-10-19 (shape D). VERIFY owed in a fresh session. UC-3 anchors AC-25 to AC-28.
+**Status:** shape:approved 2026-10-19 (owner). V1 IMPLEMENTED 2026-10-19 (shape D). VERIFIED PASS 2026-10-20 (independent). DRIFT AUDITED (2/0, 0% shortcuts) + RETRO applied. UC-3 anchors AC-25 to AC-28. Merge PR #126 and lift UC-2 BR-6 remain.
 **Selected shape:** D (route chokepoint guard + defensive candidate check)
 **R6 lead-time:** deferred — ship `startsAt <= now` now; lead-time filed as a separate question
 **Date:** 2026-10-19
