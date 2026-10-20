@@ -1393,3 +1393,29 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Process note**: filed a duplicate issue (#125) before noticing the prior session's #120. Folded onto #120, closed #125, saved a memory to grep open issues first. Root cause: the `current-issues.md` entry carried no issue number.
 - **Could not resolve**: the merge and the BR-6 lift. PR #126 awaits the owner. Scheduling `expire-offers` + `expire-pending-recoveries` is its own slice, unblocked once #126 merges.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-20] independent re-verify | offer-loop past-slot guard (UC-3, #120)
+
+- **Picked up**: the owner handed the verify prompt to a genuinely independent fresh session. The prior 2026-10-20 verify ran inside a subagent the implementing agent dispatched, so I re-ran it clean with no implementation context.
+- **Re-verify verdict: PASS**. Every result reproduced. AC-25 to AC-28 each exit 0. `pnpm check` 0 errors (only the 2 documented pre-existing import-order warnings). `pnpm blocklist` exit 0, 4 commits checked against `origin/master`. Route test exit 0, 8 passed; TC1 (past slot expires, `slot_passed`, 0 offers, Twilio not called) and TC2 (future slot still offers) both ran on live Neon and passed.
+- **Not skipped, proven**: `vitest.config.mts` auto-loads `.env.local` then `.env`; `requirePostgresUrl` throws when `POSTGRES_URL` is absent, so the DB suite errors rather than skips. A silent skip cannot masquerade as a pass.
+- **Adversarial re-confirmed**: AC-27 asserts `findFirst` never called (guard before any DB access); route guard sits after the status and priority-window checks; all offer-send paths POST the one route (slot-recovery.ts:220, sooner-swap.ts:138, expire-offers:74 and :109, expire-pending-recoveries:127, stripe/webhook:150), and `sendOffer` is called only inside the route; no hallucinated dependency.
+- **Trajectory flags**: 2, both environment-only. A stray shell `BASE=https://www.showup.dev` made the first `pnpm blocklist` exit 2 (gate could not run, not blocked lines found); the script default `BASE=origin/master` passed. The `[calendar-cache] Redis unavailable` stderr recurred; all tests still passed.
+- **Could not resolve**: the merge and the BR-6 lift stay with the owner. PR #126 awaits merge.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-20] implement + verify | UC-2 BR-6 lift — schedule expire-offers + expire-pending-recoveries (#118 #120)
+
+- **Picked up**: after #120 (the offer-loop past-slot guard) merged to master via PR #126, the owner said to proceed. BR-6's condition was now cleared, so the two released-slot jobs could be scheduled.
+- **One owner decision**: cadence. No prior spec set one. Daily would make an expired offer wait up to 24 h for the next customer, defeating the recovery loop; the owner chose every 15 minutes. The plan is not Hobby (6 daily crons already exceed Hobby's limit), so a 15-minute schedule is available.
+- **Blast-radius check before scheduling**: both jobs batch at 25 per run. With #120 on master the offer loop expires a past slot silently (no SMS), so a first run over any backlog sends only legitimate future-slot offers, capped at 25 per 15-minute tick. The dangerous case (stale offers for past slots) is neutralised, which is exactly why BR-6 could lift.
+- **IMPLEMENT**: added both paths to `vercel.json` at `*/15 * * * *`. AC-24 changed six→eight (a SPEC evolution, re-approved by the owner and the mechanism BR-6 itself documented), test expected-set updated in lockstep. BR-6 marked cleared in UC-2, success postcondition now eight. `background-jobs.md` moved both from Held to Scheduled; architecture §4 now reads Scheduled (8) / Held (3).
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings), `pnpm blocklist` pass, `pnpm test:anchored` 29/29.
+- **Independent VERIFY: PASS**. Fresh session confirmed AC-24 exit 0, UC-2 10/10 no regression, gates clean, vercel.json holds exactly the eight paths with the two at `*/15`, the three held jobs absent, test and config and docs all agree, and the #120 guard (`slotHasPassed`) is present and called on master.
+- **DRIFT AUDIT**: SPEC 1/0 (AC-24 six→eight, re-approved + re-verified), PLAN 1/0 (V2 plan's "not added" superseded), 0 shortcuts. `docs/signals/drift/br6-lift-schedule-offer-jobs.md`.
+- **Could not resolve**: the merge and the production turn-on. The jobs go live only when the owner merges the PR and deploys. Recommended watching the first cron cycle (#122 TC2) and, optionally, running each once by hand first to inspect the response counts.
+- **Shaping minutes**: 0. **Ambiguity stops**: 1 (cadence, answered by the owner).
