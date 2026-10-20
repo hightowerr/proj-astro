@@ -1,0 +1,25 @@
+meta {
+  name: 05 Authorised POST recompute-no-show-stats (expect 200)
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/jobs/recompute-no-show-stats
+  body: none
+  auth: none
+}
+
+headers {
+  x-cron-secret: {{cronSecret}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  TC1 (#122): the operator transport (custom header) that could not be observed on the
+  preview. Authorised POST must return 200. Same safety rule as request 04: only ever
+  run recompute-no-show-stats here, never a job that contacts customers.
+}
