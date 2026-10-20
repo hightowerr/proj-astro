@@ -5,6 +5,12 @@ How to turn the background jobs on in production safely, in waves. Related: [UC-
 Enable the jobs in waves. Observe each wave before starting the next. The reversible jobs are already
 live. The jobs that send a message, cancel a booking or move money get a human-observed first run.
 
+**Cadence.** Every job runs **daily** at launch. The current Vercel plan caps cron frequency at once
+per day, so the responsive targets (`*/15` for the offer-expiry jobs, hourly for `expire-confirmations`)
+are the post-launch goal, not the launch config. This does not change the steps below — each wave's
+manual run and its PASS/STOP criteria are the same whatever the cadence. Revisit frequency once real
+volume makes latency a felt problem (upgrade the plan or add an external scheduler).
+
 ## Prerequisites
 
 - Hold the production `CRON_SECRET`. Run `vercel env pull --environment=production`, then read it from `.env.production`.
