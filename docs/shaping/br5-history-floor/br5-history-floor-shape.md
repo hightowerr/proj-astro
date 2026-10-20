@@ -1,6 +1,6 @@
 # BR-5 History Floor — Shaping
 
-**Status:** shape:approved 2026-10-20 (owner). Shape A. IMPLEMENT in progress. VERIFY owed (fresh session).
+**Status:** shape:approved 2026-10-20 (owner). Shape A. V1 IMPLEMENTED 2026-10-20. VERIFIED PASS 2026-10-20 (independent). DRIFT AUDITED (SPEC 1/0, PLAN 1/0, 0% shortcuts) + RETRO applied. UC-4 anchors AC-29 to AC-31. On branch `feat/128-jobs-history-floor` (stacked on #127). Merge + set `JOBS_HISTORY_FLOOR` in production remain.
 **Date:** 2026-10-20
 **Issue:** #128 · **Related:** #118, UC-2 BR-5
 **Decisions (owner, 2026-10-20):** (1) env `JOBS_HISTORY_FLOOR`, fail-closed; (2) resolve-outcomes daily 04:30 UTC, expire-confirmations hourly `0 * * * *`; (3) floor the backfill select too; (4) owner sets `JOBS_HISTORY_FLOOR` in production before scheduling.
