@@ -19,6 +19,7 @@ runs the same job with `POST` and the `x-cron-secret` header. Both transports ca
 | `/api/jobs/expire-pending-recoveries` | `20 4 * * *` | Same guard; acts only on recoveries abandoned past the 2 h TTL, 25 per run. |
 | `/api/jobs/resolve-outcomes` | `30 4 * * *` | Bounded by `JOBS_HISTORY_FLOOR` (#128, invariant 35): acts on no appointment dated before the floor, so no pre-floor history is resolved or voided. |
 | `/api/jobs/expire-confirmations` | `40 4 * * *` | Bounded by `JOBS_HISTORY_FLOOR` (#128): cancels/refunds no confirmation whose deadline precedes the floor. 25 per run. |
+| `/api/jobs/connect-reengagement` | `0 5 * * *` | One reminder email to a merchant who began Stripe onboarding 24–48 h ago and has not finished. Window-bounded and deduped (`connectReengagementSentAt`), so the first run reaches only shops in that window. |
 
 **`JOBS_HISTORY_FLOOR` must be set in production before `resolve-outcomes` and `expire-confirmations` run, or each fails closed with 500.** Set it to the go-live date.
 
@@ -30,12 +31,8 @@ latency a felt problem.
 
 ## Held jobs
 
-Each job below works and answers both transports. None carries a schedule. Do not add one without
-clearing the stated condition first.
-
-| Path | Held because | Condition to clear |
-|------|--------------|--------------------|
-| `/api/jobs/connect-reengagement` | Emails merchants who have not connected Stripe. | Decide whether the campaign should run at all. |
+None. Every background job now carries a schedule. `connect-reengagement` was the last held job;
+it was scheduled on 2026-10-20 after the owner decided the campaign should run.
 
 ## Running one job by hand
 

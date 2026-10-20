@@ -89,7 +89,7 @@ A multi-tenant appointment booking and no-show risk management system for servic
 `Authorization: Bearer <secret>`. An operator runs the same job with `POST` and `x-cron-secret`. Both
 transports carry equal authority through `defineCronRoute` in `src/lib/cron-route.ts` (UC-2, #118).
 
-**Scheduled (10).** Each reaches no row older than its configured bound.
+**Scheduled (11).** Each reaches no row older than its configured bound.
 
 | Job | Schedule | Lock ID | Purpose |
 |-----|----------|---------|---------|
@@ -103,13 +103,9 @@ transports carry equal authority through `defineCronRoute` in `src/lib/cron-rout
 | `expire-pending-recoveries` | Daily 04:20 UTC | 482176 | Expire recoveries abandoned past the 2 h TTL, reopen the slot, offer the next customer. Same guard; 25 per run. Daily at launch; `*/15` post-launch |
 | `resolve-outcomes` | Daily 04:30 UTC | 482173 | Resolve financial outcomes for ended appointments. Bounded by `JOBS_HISTORY_FLOOR` (#128, invariant 35) |
 | `expire-confirmations` | Daily 04:40 UTC | 482180 | Cancel + refund past-deadline pending confirmations. Bounded by `JOBS_HISTORY_FLOOR` (#128); 25 per run. Daily at launch; hourly post-launch |
+| `connect-reengagement` | Daily 05:00 UTC | 482181 | One reminder email to a merchant who began Stripe onboarding 24–48 h ago. Window-bounded + deduped |
 
-**Held (1).** Works and answers both transports. Carries no schedule. See
-`docs/production/background-jobs.md` for the condition that clears it.
-
-| Job | Lock ID | Held because |
-|-----|---------|--------------|
-| `connect-reengagement` | 482181 | Emails merchants who abandoned Connect onboarding. Awaiting a product decision |
+**Held (0).** Every background job now carries a schedule.
 
 `offer-loop` is not scheduled by design: `slot-recovery.ts` and `sooner-swap.ts` call it in process behind
 `x-internal-secret`. `resend-booking-confirmation` is a verification helper.

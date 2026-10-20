@@ -153,7 +153,7 @@ describe("UC-2 cron execution", () => {
     }
   });
 
-  it("AC-24 schedules the ten jobs cleared to run, and no other job", () => {
+  it("AC-24 schedules the eleven jobs cleared to run, and no other job", () => {
     const scheduled = (
       JSON.parse(readFileSync(path.join(process.cwd(), "vercel.json"), "utf-8"))
         .crons as Array<{ path: string }>
@@ -163,10 +163,12 @@ describe("UC-2 cron execution", () => {
 
     // BR-6 cleared by UC-3 (#120): expire-offers, expire-pending-recoveries scheduled.
     // BR-5 cleared by the history floor (UC-4, #128): resolve-outcomes and
-    // expire-confirmations are now scheduled behind JOBS_HISTORY_FLOOR. Only
-    // connect-reengagement stays held, pending a product decision.
+    // expire-confirmations scheduled behind JOBS_HISTORY_FLOOR. connect-reengagement
+    // is scheduled after the product decision (#128 follow-up); it is window-bounded
+    // (24-48h) and deduped. No job remains held.
     expect(scheduled).toEqual(
       [
+        "/api/jobs/connect-reengagement",
         "/api/jobs/expire-confirmations",
         "/api/jobs/expire-offers",
         "/api/jobs/expire-pending-recoveries",
