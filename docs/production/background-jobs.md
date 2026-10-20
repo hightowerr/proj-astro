@@ -15,6 +15,8 @@ runs the same job with `POST` and the `x-cron-secret` header. Both transports ca
 | `/api/jobs/send-reminders` | `0 3 * * *` | Selects a forward window only. |
 | `/api/jobs/send-confirmations` | `5 3 * * *` | Selects 24 to 48 hours ahead. |
 | `/api/jobs/scan-calendar-conflicts` | `0 4 * * *` | Writes conflict records. Sends nothing. |
+| `/api/jobs/expire-offers` | `*/15 * * * *` | Offer loop refuses a passed slot (#120, invariant 34); 25 per run caps each burst. Only future-slot openings produce an SMS. |
+| `/api/jobs/expire-pending-recoveries` | `*/15 * * * *` | Same guard; acts only on recoveries abandoned past the 2 h TTL, 25 per run. |
 
 ## Held jobs
 
@@ -25,8 +27,6 @@ clearing the stated condition first.
 |------|--------------|--------------------|
 | `/api/jobs/resolve-outcomes` | Selects every past appointment with no lower bound, and writes `financialOutcome`. | Clear or accept the backlog of unresolved past appointments. |
 | `/api/jobs/expire-confirmations` | Cancels a booked appointment and refunds its deposit. 25 per run. | Clear the backlog of past-deadline pending confirmations. |
-| `/api/jobs/expire-offers` | Calls the offer loop after it releases a slot. | Fix #120, so the offer loop refuses a slot that has passed. |
-| `/api/jobs/expire-pending-recoveries` | Calls the offer loop after it reopens a slot. | Fix #120. |
 | `/api/jobs/connect-reengagement` | Emails merchants who have not connected Stripe. | Decide whether the campaign should run at all. |
 
 ## Running one job by hand

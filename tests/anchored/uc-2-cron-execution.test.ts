@@ -153,7 +153,7 @@ describe("UC-2 cron execution", () => {
     }
   });
 
-  it("AC-24 schedules the six jobs that reach no row older than today, and no other job", () => {
+  it("AC-24 schedules the eight jobs that reach no row older than today, and no other job", () => {
     const scheduled = (
       JSON.parse(readFileSync(path.join(process.cwd(), "vercel.json"), "utf-8"))
         .crons as Array<{ path: string }>
@@ -161,11 +161,14 @@ describe("UC-2 cron execution", () => {
       .map((cron) => cron.path)
       .sort();
 
-    // UC-2 BR-5 and BR-6. resolve-outcomes and expire-confirmations reach all history and
-    // change money. expire-offers and expire-pending-recoveries call the offer loop, which
-    // can re-offer a slot that has passed (#120). All four stay off the schedule.
+    // UC-2 BR-5 still holds resolve-outcomes and expire-confirmations off the schedule:
+    // they reach all history and change money. BR-6 is now cleared — UC-3 (#120) made the
+    // offer loop refuse a slot that has passed — so expire-offers and expire-pending-recoveries
+    // are scheduled. connect-reengagement stays held pending a product decision.
     expect(scheduled).toEqual(
       [
+        "/api/jobs/expire-offers",
+        "/api/jobs/expire-pending-recoveries",
         "/api/jobs/recompute-no-show-stats",
         "/api/jobs/recompute-scores",
         "/api/jobs/scan-calendar-conflicts",

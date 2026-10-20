@@ -89,7 +89,7 @@ A multi-tenant appointment booking and no-show risk management system for servic
 `Authorization: Bearer <secret>`. An operator runs the same job with `POST` and `x-cron-secret`. Both
 transports carry equal authority through `defineCronRoute` in `src/lib/cron-route.ts` (UC-2, #118).
 
-**Scheduled (6).** These reach no row older than today.
+**Scheduled (8).** These reach no row older than today.
 
 | Job | Schedule | Lock ID | Purpose |
 |-----|----------|---------|---------|
@@ -99,16 +99,16 @@ transports carry equal authority through `defineCronRoute` in `src/lib/cron-rout
 | `send-reminders` | Daily 03:00 UTC | 482178 | Send SMS reminders for high-risk appointments |
 | `send-confirmations` | Daily 03:05 UTC | 482179 | Send confirmation request SMS/email |
 | `scan-calendar-conflicts` | Daily 04:00 UTC | 987654321 | Google Calendar overlap detection |
+| `expire-offers` | Every 15 min | 482174 | Expire lapsed offers, then offer the next customer. Past-slot guard (#120, invariant 34); 25 per run |
+| `expire-pending-recoveries` | Every 15 min | 482176 | Expire recoveries abandoned past the 2 h TTL, reopen the slot, offer the next customer. Same guard; 25 per run |
 
-**Held (5).** Each works and answers both transports. None carries a schedule. See
+**Held (3).** Each works and answers both transports. None carries a schedule. See
 `docs/production/background-jobs.md` for the condition that clears each one.
 
 | Job | Lock ID | Held because |
 |-----|---------|--------------|
 | `resolve-outcomes` | 482173 | Selects every past appointment with no lower bound and writes `financialOutcome` (UC-2 BR-5) |
 | `expire-confirmations` | 482180 | Cancels a booked appointment and refunds its deposit (UC-2 BR-5) |
-| `expire-offers` | 482174 | Calls the offer loop. The past-slot guard (#120, invariant 34) is implemented and verified in PR #126; once that merges, UC-2 BR-6 lifts and this job can be scheduled |
-| `expire-pending-recoveries` | 482176 | Calls the offer loop after reopening a slot. Same as `expire-offers`: schedulable once PR #126 merges (#120, UC-2 BR-6) |
 | `connect-reengagement` | 482181 | Emails merchants who abandoned Connect onboarding. Awaiting a product decision |
 
 `offer-loop` is not scheduled by design: `slot-recovery.ts` and `sooner-swap.ts` call it in process behind
