@@ -26,11 +26,11 @@
     },
     {
       "path": "/api/jobs/expire-offers",
-      "schedule": "*/15 * * * *"
+      "schedule": "10 4 * * *"
     },
     {
       "path": "/api/jobs/expire-pending-recoveries",
-      "schedule": "*/15 * * * *"
+      "schedule": "20 4 * * *"
     }
   ]
 }

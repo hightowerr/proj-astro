@@ -99,8 +99,8 @@ transports carry equal authority through `defineCronRoute` in `src/lib/cron-rout
 | `send-reminders` | Daily 03:00 UTC | 482178 | Send SMS reminders for high-risk appointments |
 | `send-confirmations` | Daily 03:05 UTC | 482179 | Send confirmation request SMS/email |
 | `scan-calendar-conflicts` | Daily 04:00 UTC | 987654321 | Google Calendar overlap detection |
-| `expire-offers` | Every 15 min | 482174 | Expire lapsed offers, then offer the next customer. Past-slot guard (#120, invariant 34); 25 per run |
-| `expire-pending-recoveries` | Every 15 min | 482176 | Expire recoveries abandoned past the 2 h TTL, reopen the slot, offer the next customer. Same guard; 25 per run |
+| `expire-offers` | Daily 04:10 UTC | 482174 | Expire lapsed offers, then offer the next customer. Past-slot guard (#120, invariant 34); 25 per run. Launch cadence is daily (plan limit); `*/15` is the post-launch target |
+| `expire-pending-recoveries` | Daily 04:20 UTC | 482176 | Expire recoveries abandoned past the 2 h TTL, reopen the slot, offer the next customer. Same guard; 25 per run. Daily at launch; `*/15` post-launch |
 
 **Held (3).** Each works and answers both transports. None carries a schedule. See
 `docs/production/background-jobs.md` for the condition that clears each one.

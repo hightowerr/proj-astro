@@ -15,8 +15,13 @@ runs the same job with `POST` and the `x-cron-secret` header. Both transports ca
 | `/api/jobs/send-reminders` | `0 3 * * *` | Selects a forward window only. |
 | `/api/jobs/send-confirmations` | `5 3 * * *` | Selects 24 to 48 hours ahead. |
 | `/api/jobs/scan-calendar-conflicts` | `0 4 * * *` | Writes conflict records. Sends nothing. |
-| `/api/jobs/expire-offers` | `*/15 * * * *` | Offer loop refuses a passed slot (#120, invariant 34); 25 per run caps each burst. Only future-slot openings produce an SMS. |
-| `/api/jobs/expire-pending-recoveries` | `*/15 * * * *` | Same guard; acts only on recoveries abandoned past the 2 h TTL, 25 per run. |
+| `/api/jobs/expire-offers` | `10 4 * * *` | Offer loop refuses a passed slot (#120, invariant 34); 25 per run caps each burst. Only future-slot openings produce an SMS. |
+| `/api/jobs/expire-pending-recoveries` | `20 4 * * *` | Same guard; acts only on recoveries abandoned past the 2 h TTL, 25 per run. |
+
+**Cadence note.** These run daily at launch. The current Vercel plan limits cron frequency to once
+per day. The post-launch target, once on a plan or external scheduler that allows it, is `*/15 * * * *`
+for `expire-offers` and `expire-pending-recoveries` (responsive slot recovery). Changing the cadence is
+a one-line `vercel.json` edit; no code change. Defer until real cancellation volume makes latency a felt problem.
 
 ## Held jobs
 
