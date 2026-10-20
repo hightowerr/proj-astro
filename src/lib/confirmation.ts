@@ -334,7 +334,10 @@ export async function findAppointmentsNeedingConfirmation(limit: number = 25) {
     .limit(limit);
 }
 
-export async function findExpiredConfirmationAppointments(limit: number = 25) {
+export async function findExpiredConfirmationAppointments(
+  limit: number = 25,
+  floor: Date
+) {
   const now = new Date();
 
   return await db
@@ -346,6 +349,9 @@ export async function findExpiredConfirmationAppointments(limit: number = 25) {
       and(
         eq(appointments.status, "booked"),
         eq(appointments.confirmationStatus, "pending"),
+        // History floor (UC-2 BR-5, #128): never expire a confirmation whose deadline
+        // predates the configured go-live cutoff.
+        gte(appointments.confirmationDeadline, floor),
         lte(appointments.confirmationDeadline, now)
       )
     )

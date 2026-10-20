@@ -156,6 +156,8 @@ const createAppointment = async (input: CreateAppointmentInput = {}) => {
 describeIf("resolve outcomes job", () => {
   beforeAll(() => {
     vi.stubEnv("CRON_SECRET", "test-secret");
+    // Floor far in the past so every seeded appointment (ends ~1h ago) is in range.
+    vi.stubEnv("JOBS_HISTORY_FLOOR", "2020-01-01T00:00:00.000Z");
   });
 
   afterAll(() => {

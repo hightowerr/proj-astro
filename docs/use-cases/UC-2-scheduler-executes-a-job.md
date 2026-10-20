@@ -41,13 +41,13 @@ performs is out of scope. This use case changes no job's own behaviour.
 | BR-2 | A job answers both request methods with the same behaviour, or answers neither. |
 | BR-3 | A refused request changes no data and sends no message. |
 | BR-4 | A job's own selection and work do not change. |
-| BR-5 | A job whose selection reaches rows older than today stays off the schedule until the owner clears its backlog. |
+| BR-5 | A job whose selection reaches rows older than today stays off the schedule until the owner clears its backlog. **Cleared 2026-10-20 for `resolve-outcomes` and `expire-confirmations`: UC-4 (#128) bounds both behind `JOBS_HISTORY_FLOOR`, so they are now scheduled. `connect-reengagement` remains held.** |
 | BR-6 | A job that releases a slot stays off the schedule while a released past slot can still reach a customer. **Cleared 2026-10-20: UC-3 (#120) makes the offer loop refuse a passed slot, so `expire-offers` and `expire-pending-recoveries` are now scheduled.** |
 
 ## Success Postconditions
 
 - The Scheduler's request performs the job's work.
-- Eight jobs carry a schedule, and the Scheduler reaches each one.
+- Ten jobs carry a schedule, and the Scheduler reaches each one.
 
 ## Failure Postconditions
 
@@ -69,7 +69,7 @@ The exit code of each command is the evidence. Test names start with the AC ID, 
 | AC-21 | System performs no work when it refuses a request. | V1 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-21"` |
 | AC-22 | System answers both request methods on every job endpoint. | V1 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-22"` |
 | AC-23 | System reports a skipped run when another run holds the same job's lock. | V1 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-23"` |
-| AC-24 | System schedules the eight jobs cleared to run, and no other job. | V2 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-24"` |
+| AC-24 | System schedules the ten jobs cleared to run, and no other job. | V2 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-24"` |
 
 ## Human Checks (VERIFY, production)
 
