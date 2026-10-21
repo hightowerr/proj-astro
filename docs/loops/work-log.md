@@ -1435,3 +1435,18 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **RETRO**: invariant 35 (backlog-sensitive jobs bounded by `JOBS_HISTORY_FLOOR`, fail-closed). §4 now Scheduled (10) / Held (1). `env-setup.md` and `background-jobs.md` updated. Reused `guard-by-construction` and `extract-for-testability`.
 - **Could not resolve**: merge and the production env. #128 is stacked on #127 (both touch vercel.json/AC-24), so #127 merges first. `JOBS_HISTORY_FLOOR` must be set in production before these run, or both fail-closed with 500.
 - **Shaping minutes**: ~20. **Ambiguity stops**: 1 (the four-part decision set, answered by the owner).
+
+---
+
+## [2026-10-20] implement + verify | schedule connect-reengagement — last held job (#118)
+
+- **Picked up**: the owner asked what connect-reengagement offers, then decided to schedule it.
+- **What it is**: one reminder email to a merchant who began Stripe Connect onboarding 24–48h ago and has not finished — "finish setting up deposits", with a Complete-setup link. Self-bounded (24–48h window on `stripeAccountCreatedAt`) and deduped (`connectReengagementSentAt`), so no backlog blast radius and no floor needed — unlike the BR-5 jobs.
+- **IMPLEMENT**: `vercel.json` connect-reengagement daily 05:00 UTC. AC-24 ten→eleven (test expected set + UC-2 text + registry). `background-jobs.md` Held section emptied; architecture §4 Scheduled (11) / Held (0).
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings), `pnpm blocklist` pass, AC-24 exit 0.
+- **Independent VERIFY: PASS**. Fresh session: AC-24 exit 0, UC-2 10/10, gates clean, vercel.json holds exactly 11 crons with connect-reengagement at `0 5 * * *`, test↔config↔docs zero drift, route confirmed window-bounded + deduped, no hallucinated symbols.
+- **Verifier caught stale docs**: `architecture-context.md` §7 flow narrative still said `expire-offers` was "held" and `resolve-outcomes` "carries no schedule" — stale from the #127 and #128 RETROs, which updated the §4 tables but missed the §7 prose. Corrected both to match §4 and vercel.json. Logged as DOC drift in this slice's audit.
+- **DRIFT AUDIT**: SPEC 1/0 (AC-24 ten→eleven), DOC 1/0 (stale §7 prose), 0 shortcuts. `docs/signals/drift/connect-reengagement-schedule.md`.
+- **Cron effort complete**: all eleven background jobs are scheduled. No held jobs remain. `resolve-outcomes` and `expire-confirmations` require `JOBS_HISTORY_FLOOR` in production before they run.
+- **Could not resolve**: merges. PRs stack #127 → #129 → #130; merge in order. The production env var and first-cycle checks (#122 TC2–TC4) remain owner-side.
+- **Shaping minutes**: 0 (product decision, not a shaped slice). **Ambiguity stops**: 1 (schedule vs hold, answered by the owner).

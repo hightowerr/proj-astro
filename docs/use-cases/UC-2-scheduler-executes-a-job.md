@@ -47,7 +47,7 @@ performs is out of scope. This use case changes no job's own behaviour.
 ## Success Postconditions
 
 - The Scheduler's request performs the job's work.
-- Ten jobs carry a schedule, and the Scheduler reaches each one.
+- Eleven jobs carry a schedule, and the Scheduler reaches each one.
 
 ## Failure Postconditions
 
@@ -69,7 +69,7 @@ The exit code of each command is the evidence. Test names start with the AC ID, 
 | AC-21 | System performs no work when it refuses a request. | V1 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-21"` |
 | AC-22 | System answers both request methods on every job endpoint. | V1 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-22"` |
 | AC-23 | System reports a skipped run when another run holds the same job's lock. | V1 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-23"` |
-| AC-24 | System schedules the ten jobs cleared to run, and no other job. | V2 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-24"` |
+| AC-24 | System schedules the eleven jobs cleared to run, and no other job. | V2 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-24"` |
 
 ## Human Checks (VERIFY, production)
 

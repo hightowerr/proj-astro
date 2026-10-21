@@ -89,7 +89,7 @@ A multi-tenant appointment booking and no-show risk management system for servic
 `Authorization: Bearer <secret>`. An operator runs the same job with `POST` and `x-cron-secret`. Both
 transports carry equal authority through `defineCronRoute` in `src/lib/cron-route.ts` (UC-2, #118).
 
-**Scheduled (10).** Each reaches no row older than its configured bound.
+**Scheduled (11).** Each reaches no row older than its configured bound.
 
 | Job | Schedule | Lock ID | Purpose |
 |-----|----------|---------|---------|
@@ -103,13 +103,9 @@ transports carry equal authority through `defineCronRoute` in `src/lib/cron-rout
 | `expire-pending-recoveries` | Daily 04:20 UTC | 482176 | Expire recoveries abandoned past the 2 h TTL, reopen the slot, offer the next customer. Same guard; 25 per run. Daily at launch; `*/15` post-launch |
 | `resolve-outcomes` | Daily 04:30 UTC | 482173 | Resolve financial outcomes for ended appointments. Bounded by `JOBS_HISTORY_FLOOR` (#128, invariant 35) |
 | `expire-confirmations` | Daily 04:40 UTC | 482180 | Cancel + refund past-deadline pending confirmations. Bounded by `JOBS_HISTORY_FLOOR` (#128); 25 per run. Daily at launch; hourly post-launch |
+| `connect-reengagement` | Daily 05:00 UTC | 482181 | One reminder email to a merchant who began Stripe onboarding 24–48 h ago. Window-bounded + deduped |
 
-**Held (1).** Works and answers both transports. Carries no schedule. See
-`docs/production/background-jobs.md` for the condition that clears it.
-
-| Job | Lock ID | Held because |
-|-----|---------|--------------|
-| `connect-reengagement` | 482181 | Emails merchants who abandoned Connect onboarding. Awaiting a product decision |
+**Held (0).** Every background job now carries a schedule.
 
 `offer-loop` is not scheduled by design: `slot-recovery.ts` and `sooner-swap.ts` call it in process behind
 `x-internal-secret`. `resend-booking-confirmation` is a verification helper.
@@ -248,13 +244,13 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 5b. Derive `paymentsEnabled` from `shop.stripeOnboardingStatus === "complete"`. If Connect incomplete, booking is created as free (no PaymentIntent).
 5c. Recovery SMS branches on `paymentRequired`: paid bookings get payment link, free bookings get confirmation-only text.
 6. If no response → cron `expire-offers` marks sent→expired → loops to next customer.
-   **`expire-offers` is currently held** (UC-2 BR-6), because the loop never checks whether the slot has
-   passed (#120), so an unanswered offer is not expired automatically today.
+   `expire-offers` is scheduled (every 15 min). The offer loop refuses a slot whose start time has
+   passed (#120, invariant 34), so BR-6 is cleared and an unanswered offer expires automatically.
 
 ### Outcome Resolution
 
-**Currently held.** `resolve-outcomes` carries no schedule, so this flow runs only when an operator
-triggers it. Scheduling it resolves every unresolved past appointment in one run (UC-2 BR-5).
+`resolve-outcomes` is scheduled (daily 04:30 UTC), bounded by `JOBS_HISTORY_FLOOR` (#128, invariant 35):
+it resolves no appointment dated before the floor, so no pre-floor backlog is resolved in one run (UC-2 BR-5).
 
 1. Cron `resolve-outcomes` acquires advisory lock
 2. Query appointments: `financialOutcome=unresolved`, `status=booked`, `endsAt <= now - graceMinutes`
