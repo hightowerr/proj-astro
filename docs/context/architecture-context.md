@@ -89,7 +89,7 @@ A multi-tenant appointment booking and no-show risk management system for servic
 `Authorization: Bearer <secret>`. An operator runs the same job with `POST` and `x-cron-secret`. Both
 transports carry equal authority through `defineCronRoute` in `src/lib/cron-route.ts` (UC-2, #118).
 
-**Scheduled (8).** These reach no row older than today.
+**Scheduled (10).** Each reaches no row older than its configured bound.
 
 | Job | Schedule | Lock ID | Purpose |
 |-----|----------|---------|---------|
@@ -99,16 +99,16 @@ transports carry equal authority through `defineCronRoute` in `src/lib/cron-rout
 | `send-reminders` | Daily 03:00 UTC | 482178 | Send SMS reminders for high-risk appointments |
 | `send-confirmations` | Daily 03:05 UTC | 482179 | Send confirmation request SMS/email |
 | `scan-calendar-conflicts` | Daily 04:00 UTC | 987654321 | Google Calendar overlap detection |
-| `expire-offers` | Daily 04:10 UTC | 482174 | Expire lapsed offers, then offer the next customer. Past-slot guard (#120, invariant 34); 25 per run. Launch cadence is daily (plan limit); `*/15` is the post-launch target |
+| `expire-offers` | Daily 04:10 UTC | 482174 | Expire lapsed offers, then offer the next customer. Past-slot guard (#120, invariant 34); 25 per run. Daily at launch (plan limit); `*/15` post-launch |
 | `expire-pending-recoveries` | Daily 04:20 UTC | 482176 | Expire recoveries abandoned past the 2 h TTL, reopen the slot, offer the next customer. Same guard; 25 per run. Daily at launch; `*/15` post-launch |
+| `resolve-outcomes` | Daily 04:30 UTC | 482173 | Resolve financial outcomes for ended appointments. Bounded by `JOBS_HISTORY_FLOOR` (#128, invariant 35) |
+| `expire-confirmations` | Daily 04:40 UTC | 482180 | Cancel + refund past-deadline pending confirmations. Bounded by `JOBS_HISTORY_FLOOR` (#128); 25 per run. Daily at launch; hourly post-launch |
 
-**Held (3).** Each works and answers both transports. None carries a schedule. See
-`docs/production/background-jobs.md` for the condition that clears each one.
+**Held (1).** Works and answers both transports. Carries no schedule. See
+`docs/production/background-jobs.md` for the condition that clears it.
 
 | Job | Lock ID | Held because |
 |-----|---------|--------------|
-| `resolve-outcomes` | 482173 | Selects every past appointment with no lower bound and writes `financialOutcome` (UC-2 BR-5) |
-| `expire-confirmations` | 482180 | Cancels a booked appointment and refunds its deposit (UC-2 BR-5) |
 | `connect-reengagement` | 482181 | Emails merchants who abandoned Connect onboarding. Awaiting a product decision |
 
 `offer-loop` is not scheduled by design: `slot-recovery.ts` and `sooner-swap.ts` call it in process behind
@@ -393,6 +393,7 @@ triggers it. Scheduling it resolves every unresolved past appointment in one run
 32. **A background job route is defined through `defineCronRoute`, never a bare method export** — Vercel Cron requests a cron path with `GET` and presents `CRON_SECRET` as a bearer token, so a route that exports `POST` alone is never invoked and answers 405. `defineCronRoute` in `src/lib/cron-route.ts` returns `{ GET, POST }` behind one authorization check, which accepts the platform's bearer token and an operator's `x-cron-secret` with equal authority. A job added without it cannot be reached by the scheduler. `tests/anchored/uc-2-cron-execution.test.ts` AC-22 asserts both methods on every job endpoint (UC-2 BR-2, #118).
 33. **A job that reaches rows older than today stays off the schedule** — a job whose selection has no lower bound processes its whole backlog on its first run. Where that writes money or sends a message, the job keeps its route and its manual transport but carries no `vercel.json` entry until an operator clears the backlog. `docs/production/background-jobs.md` records each held job and its clearing condition (UC-2 BR-5 and BR-6).
 34. **The offer loop never offers a slot whose start time has passed** — `slotHasPassed(startsAt, now)` in `src/lib/slot-recovery.ts` is the single predicate (inclusive boundary). The `offer-loop` route checks it after the status and priority-window checks: a passed slot is set to `expired` and the route returns `reason: slot_passed`, so it is never re-selected. `getEligibleCustomers` repeats the check as defence in depth for any direct caller. Every trigger reaches the guard through the one route, so no path can send a stale "your slot is available" offer. `tests/anchored/uc-3-offer-loop-past-slot.test.ts` AC-25 to AC-28 (UC-3 BR-1 to BR-5, #120).
+35. **Backlog-sensitive jobs are bounded by `JOBS_HISTORY_FLOOR`** — `resolve-outcomes` and `expire-confirmations` select appointments with no natural lower bound, so scheduling them unbounded would process the whole historical backlog on the first run (retroactive no-show marks, retroactive refunds). `getJobsHistoryFloor()` in `src/lib/jobs-history-floor.ts` reads env `JOBS_HISTORY_FLOOR` (ISO date); each job floors its selection on its own date field (`endsAt`, `confirmationDeadline`) and **fails closed** — returns 500 and does no work, before acquiring its lock — when the floor is absent or invalid. `tests/anchored/uc-4-jobs-history-floor.test.ts` AC-29 to AC-31 (UC-4 BR-1 to BR-5, #128).
 
 ## 11. Codebase Quality Assessment
 

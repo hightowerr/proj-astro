@@ -32,9 +32,12 @@ describe("POST /api/jobs/expire-confirmations", () => {
       },
     });
 
+  const FLOOR = "2020-01-01T00:00:00.000Z";
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("CRON_SECRET", "test-cron-secret");
+    vi.stubEnv("JOBS_HISTORY_FLOOR", FLOOR);
     executeMock.mockResolvedValue([{ locked: true }]);
     findExpiredConfirmationAppointmentsMock.mockResolvedValue([]);
   });
@@ -107,7 +110,10 @@ describe("POST /api/jobs/expire-confirmations", () => {
     expect(body.errorDetails).toEqual([
       { appointmentId: "appt-3", error: "Refund failed" },
     ]);
-    expect(findExpiredConfirmationAppointmentsMock).toHaveBeenCalledWith(25);
+    expect(findExpiredConfirmationAppointmentsMock).toHaveBeenCalledWith(
+      25,
+      new Date(FLOOR)
+    );
     expect(expirePendingConfirmationMock).toHaveBeenCalledWith("appt-1");
     expect(expirePendingConfirmationMock).toHaveBeenCalledWith("appt-2");
     expect(expirePendingConfirmationMock).toHaveBeenCalledWith("appt-3");

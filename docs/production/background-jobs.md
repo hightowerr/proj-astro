@@ -17,11 +17,16 @@ runs the same job with `POST` and the `x-cron-secret` header. Both transports ca
 | `/api/jobs/scan-calendar-conflicts` | `0 4 * * *` | Writes conflict records. Sends nothing. |
 | `/api/jobs/expire-offers` | `10 4 * * *` | Offer loop refuses a passed slot (#120, invariant 34); 25 per run caps each burst. Only future-slot openings produce an SMS. |
 | `/api/jobs/expire-pending-recoveries` | `20 4 * * *` | Same guard; acts only on recoveries abandoned past the 2 h TTL, 25 per run. |
+| `/api/jobs/resolve-outcomes` | `30 4 * * *` | Bounded by `JOBS_HISTORY_FLOOR` (#128, invariant 35): acts on no appointment dated before the floor, so no pre-floor history is resolved or voided. |
+| `/api/jobs/expire-confirmations` | `40 4 * * *` | Bounded by `JOBS_HISTORY_FLOOR` (#128): cancels/refunds no confirmation whose deadline precedes the floor. 25 per run. |
 
-**Cadence note.** These run daily at launch. The current Vercel plan limits cron frequency to once
-per day. The post-launch target, once on a plan or external scheduler that allows it, is `*/15 * * * *`
-for `expire-offers` and `expire-pending-recoveries` (responsive slot recovery). Changing the cadence is
-a one-line `vercel.json` edit; no code change. Defer until real cancellation volume makes latency a felt problem.
+**`JOBS_HISTORY_FLOOR` must be set in production before `resolve-outcomes` and `expire-confirmations` run, or each fails closed with 500.** Set it to the go-live date.
+
+**Cadence note.** Every job runs daily at launch, because the current Vercel plan limits cron
+frequency to once per day. Post-launch, on a plan or external scheduler that allows it, restore the
+responsive targets: `*/15 * * * *` for `expire-offers` and `expire-pending-recoveries`, hourly for
+`expire-confirmations`. Cadence is a one-line `vercel.json` edit; defer until real volume makes
+latency a felt problem.
 
 ## Held jobs
 
@@ -30,8 +35,6 @@ clearing the stated condition first.
 
 | Path | Held because | Condition to clear |
 |------|--------------|--------------------|
-| `/api/jobs/resolve-outcomes` | Selects every past appointment with no lower bound, and writes `financialOutcome`. | Clear or accept the backlog of unresolved past appointments. |
-| `/api/jobs/expire-confirmations` | Cancels a booked appointment and refunds its deposit. 25 per run. | Clear the backlog of past-deadline pending confirmations. |
 | `/api/jobs/connect-reengagement` | Emails merchants who have not connected Stripe. | Decide whether the campaign should run at all. |
 
 ## Running one job by hand
