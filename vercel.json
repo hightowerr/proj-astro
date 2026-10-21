@@ -23,6 +23,14 @@
     {
       "path": "/api/jobs/scan-calendar-conflicts",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/jobs/expire-offers",
+      "schedule": "10 4 * * *"
+    },
+    {
+      "path": "/api/jobs/expire-pending-recoveries",
+      "schedule": "20 4 * * *"
     }
   ]
 }
