@@ -20,7 +20,7 @@ Test file: `tests/anchored/uc-2-cron-execution.test.ts`
 | AC-21 | System performs no work when it refuses a request. | V1 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-21"` |
 | AC-22 | System answers both request methods on every job endpoint. | V1 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-22"` |
 | AC-23 | System reports a skipped run when another run holds the same job's lock. | V1 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-23"` |
-| AC-24 | System schedules the eight jobs cleared to run, and no other job. | V2 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-24"` |
+| AC-24 | System schedules the eleven jobs cleared to run, and no other job. | V2 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-24"` |
 
 ## UC-3 — Offer Loop Never Offers a Slot That Has Passed (#120)
 
@@ -32,3 +32,13 @@ Test file: `tests/anchored/uc-3-offer-loop-past-slot.test.ts`
 | AC-26 | System treats a slot whose start time is in the future as not passed. | V1 | `pnpm vitest run tests/anchored/uc-3-offer-loop-past-slot.test.ts -t "AC-26"` |
 | AC-27 | System returns no eligible customer for a past-dated slot opening. | V1 | `pnpm vitest run tests/anchored/uc-3-offer-loop-past-slot.test.ts -t "AC-27"` |
 | AC-28 | System expires a past-dated open slot opening and sends no offer, reporting the skip as slot_passed. | V1 | `pnpm vitest run tests/anchored/uc-3-offer-loop-past-slot.test.ts -t "AC-28"` |
+
+## UC-4 — Background Jobs Respect a History Floor (#128)
+
+Test file: `tests/anchored/uc-4-jobs-history-floor.test.ts`
+
+| AC | Criterion | Slice | Command |
+|----|-----------|-------|---------|
+| AC-29 | System resolves no appointment that ended before the history floor. | V1 | `pnpm vitest run tests/anchored/uc-4-jobs-history-floor.test.ts -t "AC-29"` |
+| AC-30 | System selects no confirmation whose deadline precedes the history floor. | V1 | `pnpm vitest run tests/anchored/uc-4-jobs-history-floor.test.ts -t "AC-30"` |
+| AC-31 | System performs no work and returns 500 when no history floor is configured. | V1 | `pnpm vitest run tests/anchored/uc-4-jobs-history-floor.test.ts -t "AC-31"` |

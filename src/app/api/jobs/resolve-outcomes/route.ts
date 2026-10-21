@@ -1,6 +1,10 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, gte, sql } from "drizzle-orm";
 import { defineCronRoute } from "@/lib/cron-route";
 import { db } from "@/lib/db";
+import {
+  getJobsHistoryFloor,
+  JOBS_HISTORY_FLOOR_ERROR,
+} from "@/lib/jobs-history-floor";
 import { processOnboardingDrips } from "@/lib/onboarding-drips";
 import { backfillCancelledOutcome, resolveFinancialOutcome } from "@/lib/outcomes";
 import {
@@ -60,6 +64,14 @@ const parseLockId = (req: Request) => {
  * - errors: array of error messages
  */
 async function run(req: Request) {
+  // History floor (UC-2 BR-5, #128): fail-closed before any work, so an unbounded run
+  // over all history is impossible. Checked before the advisory lock so a misconfigured
+  // environment touches no database state.
+  const floor = getJobsHistoryFloor();
+  if (!floor) {
+    return Response.json(JOBS_HISTORY_FLOOR_ERROR, { status: 500 });
+  }
+
   const limit = parseLimit(req);
   const lockId = parseLockId(req);
 
@@ -93,6 +105,7 @@ async function run(req: Request) {
         and(
           eq(appointments.financialOutcome, "unresolved"),
           eq(appointments.status, "booked"),
+          gte(appointments.endsAt, floor),
           sql`${appointments.endsAt} <= now() - (${shopPolicies.resolutionGraceMinutes} * interval '1 minute')`
         )
       )
@@ -209,7 +222,8 @@ async function run(req: Request) {
       .where(
         and(
           eq(appointments.status, "cancelled"),
-          eq(appointments.financialOutcome, "unresolved")
+          eq(appointments.financialOutcome, "unresolved"),
+          gte(appointments.endsAt, floor)
         )
       )
       .limit(50);

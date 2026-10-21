@@ -1419,3 +1419,34 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **DRIFT AUDIT**: SPEC 1/0 (AC-24 six→eight, re-approved + re-verified), PLAN 1/0 (V2 plan's "not added" superseded), 0 shortcuts. `docs/signals/drift/br6-lift-schedule-offer-jobs.md`.
 - **Could not resolve**: the merge and the production turn-on. The jobs go live only when the owner merges the PR and deploys. Recommended watching the first cron cycle (#122 TC2) and, optionally, running each once by hand first to inspect the response counts.
 - **Shaping minutes**: 0. **Ambiguity stops**: 1 (cadence, answered by the owner).
+
+---
+
+## [2026-10-20] shape + implement + verify | BR-5 history floor — schedule resolve-outcomes + expire-confirmations (UC-4, #128)
+
+- **Picked up**: the owner asked to pick up the held jobs. Investigated all three: `resolve-outcomes` and `expire-confirmations` select across all history with no lower bound (BR-5); `connect-reengagement` is a product go/no-go.
+- **Decisions (owner)**: (1) a date floor for the two BR-5 jobs rather than a manual backlog clear; (2) env `JOBS_HISTORY_FLOOR`, fail-closed; (3) cadence resolve-outcomes daily 04:30, expire-confirmations hourly; (4) floor the resolve-outcomes backfill select too; (5) connect-reengagement stays held. Shape A, shape:approved 2026-10-20.
+- **Duplicate check**: grepped open issues first (per the #125 lesson) — none existed. Filed #128.
+- **IMPLEMENT**: new `src/lib/jobs-history-floor.ts` (`getJobsHistoryFloor`, fail-closed). Both routes check the floor before the advisory lock and return 500 when it is unset. `resolve-outcomes` floors its candidate select and its backfill select on `endsAt >= floor`; `findExpiredConfirmationAppointments` now requires a floor and applies `gte(confirmationDeadline, floor)`. `vercel.json` schedules both; AC-24 eight→ten. UC-4 (BR-1 to BR-5, AC-29 to AC-31).
+- **Test isolation wall**: `resolve-outcomes` selects globally, so a first naive DB-backed anchored test contaminated the `resolve-outcomes` route suite (a seeded no-show-eligible row inflated its `noShowsDetected` from 0 to 27). Reworked the seeding to be isolation-safe: pre-floor row dated 2019 (below every suite's floor), post-floor rows paid (resolve to settled, never a no-show), confirmation rows end in the future so resolve-outcomes ignores them. Logged as the one friction signal.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings), `pnpm blocklist` pass, `pnpm test:anchored` 32/32, two route suites 11/11.
+- **Independent VERIFY: PASS**. Fresh session: AC-29 to AC-31 and AC-24 exit 0, DB-backed AC-29/30 confirmed running on Neon (not skipped), 11/11 route regression, fail-closed-before-lock confirmed in both routes, both resolve-outcomes selects floored, vercel.json ↔ AC-24 ↔ docs zero drift, no hallucinated symbols. One non-blocking isolation flag, judged well-mitigated.
+- **DRIFT AUDIT**: SPEC 1/0 (AC-24 eight→ten, re-approved + re-verified), PLAN 1/0 (isolation-safe seeding), 0 shortcuts. `docs/signals/drift/br5-history-floor.md`.
+- **RETRO**: invariant 35 (backlog-sensitive jobs bounded by `JOBS_HISTORY_FLOOR`, fail-closed). §4 now Scheduled (10) / Held (1). `env-setup.md` and `background-jobs.md` updated. Reused `guard-by-construction` and `extract-for-testability`.
+- **Could not resolve**: merge and the production env. #128 is stacked on #127 (both touch vercel.json/AC-24), so #127 merges first. `JOBS_HISTORY_FLOOR` must be set in production before these run, or both fail-closed with 500.
+- **Shaping minutes**: ~20. **Ambiguity stops**: 1 (the four-part decision set, answered by the owner).
+
+---
+
+## [2026-10-20] implement + verify | schedule connect-reengagement — last held job (#118)
+
+- **Picked up**: the owner asked what connect-reengagement offers, then decided to schedule it.
+- **What it is**: one reminder email to a merchant who began Stripe Connect onboarding 24–48h ago and has not finished — "finish setting up deposits", with a Complete-setup link. Self-bounded (24–48h window on `stripeAccountCreatedAt`) and deduped (`connectReengagementSentAt`), so no backlog blast radius and no floor needed — unlike the BR-5 jobs.
+- **IMPLEMENT**: `vercel.json` connect-reengagement daily 05:00 UTC. AC-24 ten→eleven (test expected set + UC-2 text + registry). `background-jobs.md` Held section emptied; architecture §4 Scheduled (11) / Held (0).
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings), `pnpm blocklist` pass, AC-24 exit 0.
+- **Independent VERIFY: PASS**. Fresh session: AC-24 exit 0, UC-2 10/10, gates clean, vercel.json holds exactly 11 crons with connect-reengagement at `0 5 * * *`, test↔config↔docs zero drift, route confirmed window-bounded + deduped, no hallucinated symbols.
+- **Verifier caught stale docs**: `architecture-context.md` §7 flow narrative still said `expire-offers` was "held" and `resolve-outcomes` "carries no schedule" — stale from the #127 and #128 RETROs, which updated the §4 tables but missed the §7 prose. Corrected both to match §4 and vercel.json. Logged as DOC drift in this slice's audit.
+- **DRIFT AUDIT**: SPEC 1/0 (AC-24 ten→eleven), DOC 1/0 (stale §7 prose), 0 shortcuts. `docs/signals/drift/connect-reengagement-schedule.md`.
+- **Cron effort complete**: all eleven background jobs are scheduled. No held jobs remain. `resolve-outcomes` and `expire-confirmations` require `JOBS_HISTORY_FLOOR` in production before they run.
+- **Could not resolve**: merges. PRs stack #127 → #129 → #130; merge in order. The production env var and first-cycle checks (#122 TC2–TC4) remain owner-side.
+- **Shaping minutes**: 0 (product decision, not a shaped slice). **Ambiguity stops**: 1 (schedule vs hold, answered by the owner).

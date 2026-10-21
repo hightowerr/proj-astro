@@ -31,6 +31,18 @@
     {
       "path": "/api/jobs/expire-pending-recoveries",
       "schedule": "20 4 * * *"
+    },
+    {
+      "path": "/api/jobs/resolve-outcomes",
+      "schedule": "30 4 * * *"
+    },
+    {
+      "path": "/api/jobs/expire-confirmations",
+      "schedule": "40 4 * * *"
+    },
+    {
+      "path": "/api/jobs/connect-reengagement",
+      "schedule": "0 5 * * *"
     }
   ]
 }
