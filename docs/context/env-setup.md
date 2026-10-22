@@ -20,6 +20,35 @@ Copy `env.example` to `.env` and populate the following values.
 * **Storage:** `BLOB_READ_WRITE_TOKEN` (Falls back to local storage if unset).
 * **Google Calendar:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `CALENDAR_ENCRYPTION_KEY`.
 
+## Test database (required for DB-backed tests)
+
+* `TEST_POSTGRES_URL`: connection string for a **disposable** database. DB-backed suites require it and **never** fall back to `POSTGRES_URL`.
+
+**Why it is separate.** `.env.local` holds the production `POSTGRES_URL` so `next dev` works, and vitest loads `.env.local` too. Until 2026-10-22 the test guard read `POSTGRES_URL`, so every DB-backed suite silently read and wrote **production** — including suites that run the real `resolve-outcomes` job and insert `messageDedup` rows. `src/test/db-test-guard.ts` now demands `TEST_POSTGRES_URL`, and `src/test/setup-db-env.ts` copies it over `POSTGRES_URL` before any module imports `src/lib/db.ts`.
+
+### Set it up with a Neon branch
+
+1. Neon Console → your project → **Branches** → **Create branch**. Name it `test`, parent = production, current point in time. Leave any expiry or auto-delete option **off**: this branch is long-lived and `.env.test.local` points at it.
+2. Copy the branch connection string. Use the **plain connection string**, not the `psql` snippet — the `psql '…'` form breaks `postgres()` with `TypeError: Invalid URL`.
+3. Use the **direct** endpoint, not the pooled one. Remove `-pooler` from the host. Advisory locks (`pg_try_advisory_lock`) are session-scoped, and transaction pooling breaks them, which fails every job route's "skipped when the lock is held" test.
+4. Write it to `.env.test.local`, which vitest loads before `.env.local`:
+
+```bash
+printf 'TEST_POSTGRES_URL=%s\n' 'postgresql://...' > .env.test.local
+```
+
+5. Verify: `pnpm test:anchored` passes, and the host differs from production.
+
+### Keeping the branch usable
+
+A long-lived branch drifts from production's schema. After adding a Drizzle migration, run it against the branch:
+
+```bash
+POSTGRES_URL="$(grep ^TEST_POSTGRES_URL= .env.test.local | cut -d= -f2-)" pnpm db:migrate
+```
+
+Alternatively use Neon's **Reset from parent** to re-snapshot production, which also clears accumulated test rows. A branch starts as a copy of production data, so treat its contents as real customer data.
+
 ## Boot validation
 
 `src/instrumentation.ts` calls `checkEnv()` (`src/lib/env.ts`) once per server start on the Node runtime. A missing hard-required key throws before any request is served, so a misconfigured Vercel environment fails the deploy with the variable name in the function log (`An error occurred while loading instrumentation hook: RESEND_API_KEY is required`) instead of surfacing as a 500 on the first request that needs the key (#97, #109). Optional keys log `[env]`-prefixed warnings in every `NODE_ENV` except `test`.
