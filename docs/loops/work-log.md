@@ -1450,3 +1450,15 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Cron effort complete**: all eleven background jobs are scheduled. No held jobs remain. `resolve-outcomes` and `expire-confirmations` require `JOBS_HISTORY_FLOOR` in production before they run.
 - **Could not resolve**: merges. PRs stack #127 → #129 → #130; merge in order. The production env var and first-cycle checks (#122 TC2–TC4) remain owner-side.
 - **Shaping minutes**: 0 (product decision, not a shaped slice). **Ambiguity stops**: 1 (schedule vs hold, answered by the owner).
+
+---
+
+## [2026-10-21] production rollout | cron jobs live on master, manual waves verified (#118 #122 #128)
+
+- **Picked up**: the owner merged the stacked PRs, then asked to set `JOBS_HISTORY_FLOOR` and run the rollout.
+- **Stacked-merge recovery**: #127 reached master, but #129 and #130 merged into their intermediate base branches (GitHub did not auto-retarget — merged seconds apart), so master had only 8 crons and no floor code. Recovered with PR #132 (`feat/128-jobs-history-floor` → master), which carried both #129 and #130. Trial-merged locally first (clean: 11 crons, floor code present, runbook preserved). Merged. Master now has all 11 crons.
+- **Cadence correction (pre-merge)**: the `*/15`/hourly schedules failed the Vercel deploy — the plan caps cron frequency at daily (link: cron usage/pricing). Per the owner, flipped all sub-daily jobs to staggered daily (04:10–05:00 UTC) and recorded `*/15`/hourly as the post-launch target. Deploy then passed. Rationale in the mental-models counsel: premature optimisation for scale, reversible decision, optionality. Memory saved: [[vercel-cron-daily-only]].
+- **Env + redeploy**: `JOBS_HISTORY_FLOOR` set in Production. The owner set it after #132 deployed, so the running build lacked it — redeployed production (`vercel redeploy`) to pick it up. www.showup.dev live, all routes reachable (401 unauth).
+- **Manual wave verification (authorised POST, production)**: all five previously-held/new jobs returned **HTTP 200** with zero candidates and no errors — `resolve-outcomes` (resolved 0), `expire-offers` (0), `expire-pending-recoveries` (0), `expire-confirmations` (refunded 0 — floor armed, no 500), `connect-reengagement` (sent 0). The 200s confirm the fail-closed floor guard sees the env; the zeros are expected pre-launch (no data). The operator transport works on production.
+- **Could not resolve**: #122 TC2–TC4. These need a real nightly cron cycle with live bookings — jobs log 200s on schedule, a reminder row appears, no stale refund/cancel. Post-launch. Re-check `expire-confirmations` counts once real data exists.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0 (all decisions already made).
