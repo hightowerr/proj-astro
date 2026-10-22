@@ -35,6 +35,12 @@ export interface RenderAuthEmailInput {
   paragraphs: string[]
   ctaLabel: string
   ctaUrl: string
+  /**
+   * A second, lower-priority action rendered under the primary CTA. The welcome
+   * email uses it for the verification link, which is optional because there is
+   * no verification gate (`docs/shaping/resend-emails/09-no-verification-gate.md`).
+   */
+  secondaryLink?: { label: string; url: string }
   expiryNote: string
   footer: string
   footnote: string
@@ -57,6 +63,10 @@ export function renderAuthEmail(input: RenderAuthEmailInput): string {
   const paragraphsHtml = input.paragraphs
     .map((p) => `<p class="em-text" style="${TEXT_STYLE}">${escapeHtml(p)}</p>`)
     .join("\n    ")
+  const secondaryHtml = input.secondaryLink
+    ? `<p class="em-muted" style="${MUTED_STYLE};margin:0 0 6px">${escapeHtml(input.secondaryLink.label)}</p>
+    <p style="margin:0 0 24px"><a href="${escapeHtml(input.secondaryLink.url)}" class="em-muted" style="font-size:12px;line-height:1.6;color:#737780;text-decoration:underline;word-break:break-all">${escapeHtml(input.secondaryLink.url)}</a></p>`
+    : ""
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -100,6 +110,7 @@ export function renderAuthEmail(input: RenderAuthEmailInput): string {
     </div>
     <p class="em-muted" style="${MUTED_STYLE};margin:0 0 6px">Or copy this link into your browser:</p>
     <p style="margin:0 0 24px"><a href="${ctaUrlHtml}" class="em-muted" style="font-size:12px;line-height:1.6;color:#737780;text-decoration:underline;word-break:break-all">${ctaUrlHtml}</a></p>
+    ${secondaryHtml}
     <p class="em-muted" style="${MUTED_STYLE}">${escapeHtml(input.expiryNote)}</p>
     <p class="em-text" style="${TEXT_STYLE}">${escapeHtml(input.footer)}</p>
     <p class="em-text" style="${TEXT_STYLE}">&mdash; ShowUp</p>
@@ -189,23 +200,31 @@ export async function sendVerificationEmail(input: AuthEmailInput): Promise<void
   }
 
   const firstName = firstNameOf(input.user)
+  const dashboardUrl = `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/app/dashboard`
   const html = renderAuthEmail({
-    heading: "Verify your email address",
+    heading: "Welcome to ShowUp",
     firstName,
     paragraphs: [
-      "Thanks for signing up for ShowUp. Click the button below to confirm this is your email address.",
+      "Your account is ready. ShowUp helps you stop losing money to no-shows by collecting deposits and holding customers to their bookings.",
+      "To start taking bookings: connect Stripe so you can collect deposits, add your services, then share your booking link.",
     ],
-    ctaLabel: "Verify email",
-    ctaUrl: input.url,
+    ctaLabel: "Open your dashboard",
+    ctaUrl: dashboardUrl,
+    secondaryLink: {
+      label: "Please also confirm your email address:",
+      url: input.url,
+    },
     expiryNote: VERIFICATION_EXPIRY_NOTE,
     footer: "If you didn't create a ShowUp account, you can ignore this email.",
     footnote: FOOTNOTE,
   })
   const text = [
-    "Verify your email address",
+    "Welcome to ShowUp",
     `Hi ${firstName},`,
-    "Thanks for signing up for ShowUp. Confirm this is your email address:",
-    input.url,
+    "Your account is ready. ShowUp helps you stop losing money to no-shows by collecting deposits and holding customers to their bookings.",
+    "To start taking bookings: connect Stripe so you can collect deposits, add your services, then share your booking link.",
+    `Open your dashboard: ${dashboardUrl}`,
+    `Please also confirm your email address: ${input.url}`,
     VERIFICATION_EXPIRY_NOTE,
     "If you didn't create a ShowUp account, you can ignore this email.",
     "— ShowUp",
@@ -214,7 +233,7 @@ export async function sendVerificationEmail(input: AuthEmailInput): Promise<void
 
   const result = await sendEmail({
     to: input.user.email,
-    subject: "Verify your ShowUp email",
+    subject: "Welcome to ShowUp — your account is ready",
     html,
     text,
   })
