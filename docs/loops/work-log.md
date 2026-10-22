@@ -1499,3 +1499,39 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: `shape:approved`. Rule 4 — a spec-anchored slice without it is not implemented, and
   the presence of a plan is not approval. IMPLEMENT is blocked on the owner.
 - **Shaping minutes**: ~35. **Ambiguity stops**: 3 (D1, D2 and D3, all answered by the owner).
+
+---
+
+## [2026-10-22] implement | booking error banner V1 (UC-6, #84) — VERIFY owed
+
+- **Picked up**: the owner gave `shape:approved` for UC-6 and said to implement V1. Branch
+  `fix/84-booking-error-banner` cut from `origin/master` at 6e02f26.
+- **IMPLEMENT**, all in `src/components/booking/booking-form.tsx`, eight changes from the V1 plan:
+  `BookingErrorState` gained an optional `hint`; a module constant `SLOT_REQUIRED` now holds the
+  slot-required message; new `submitAttempted` state; the no-slot branch of `handleSubmit` sets that flag
+  instead of storing a message; `bannerError = error ?? (submitAttempted && !selectedSlot ? SLOT_REQUIRED
+  : null)`; the banner renders the derived value and renders a hint only when one is present; the 409
+  conflict site sets the pick-another hint; the slot button and the date input clear a stored error.
+- **The string moved, it did not multiply**: "Please select a time slot before confirming." now appears once
+  (the constant) and "Please select a different time slot and try again." once (the conflict site). Before
+  the change the second string sat in the markup, where all twelve `setError` sites inherited it.
+- **Test**: new `tests/anchored/uc-6-booking-error-banner.test.tsx`, jsdom, mocks `next/navigation` and
+  `global.fetch` only. Six cases, AC-39 to AC-44.
+- **Criteria have teeth, and I checked rather than assumed**: stashed the component change and ran the suite
+  against the original. AC-39, AC-41 and AC-43 fail there, so each captures one of the three defects.
+  AC-40, AC-42 and AC-44 pass against both the old and the new component — they are deliberate BR-6
+  regression guards, not vacuous passes. Recording which is which so the verifier does not read three
+  always-green criteria as weak coverage.
+- **A planned risk did not materialise**: the V1 plan allowed for mocking `@stripe/react-stripe-js` and
+  `@stripe/stripe-js` if the module-scope import broke jsdom. It did not. `loadStripe` runs inside
+  `getStripePromise` and `Elements` mounts only on the payment step, so `paymentsEnabled={false}` touches
+  neither. No mock, no friction signal.
+- **Gates**: `pnpm check` 0 errors (the 2 known pre-existing import-order warnings in
+  `services/actions.ts` and `messages.ts`), `pnpm test:anchored` 45/45 across 7 files, `pnpm blocklist`
+  pass (1 commit against `origin/master`). No other test file references `BookingForm`, and no Bruno
+  collection, Playwright spec or manual script asserts either banner string, so nothing external moved.
+- **Could not resolve**: VERIFY. Rule 1 — the implementing agent does not verify its own work, so AC-39 to
+  AC-44 need a fresh session. The six passing tests above are the implementer's gate, not a verdict.
+- **Also outstanding**: no PR pushed; the branch is local. A browser pass on a real booking page would be
+  worth adding to #122-style manual checks, since every criterion here is jsdom.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
