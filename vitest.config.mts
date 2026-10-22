@@ -9,6 +9,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     test: {
+      // Redirects POSTGRES_URL to TEST_POSTGRES_URL before any module imports
+      // src/lib/db.ts. See src/test/setup-db-env.ts.
+      setupFiles: ["./src/test/setup-db-env.ts"],
       fileParallelism: false,
       globals: true,
       environment: "node",
