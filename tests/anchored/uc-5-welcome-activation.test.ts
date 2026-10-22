@@ -4,7 +4,7 @@
 // need no database. AC-35 to AC-38 drive processOnboardingDrips against seeded users
 // and shops. @/lib/email is mocked throughout, so no test here can send real mail.
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, like } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requirePostgresUrl } from "@/test/db-test-guard";
 
@@ -32,7 +32,7 @@ const [{ db }, { createShop }, schema, drips, authEmails] = await Promise.all([
   import("@/lib/auth-emails"),
 ]);
 
-const { shops, user } = schema;
+const { messageDedup, shops, user } = schema;
 const { processOnboardingDrips } = drips;
 const { sendVerificationEmail } = authEmails;
 
@@ -65,6 +65,19 @@ const seedUser = async (daysAgo: number) => {
 };
 
 const cleanup = async (userId: string) => {
+  const owned = await db
+    .select({ id: shops.id })
+    .from(shops)
+    .where(eq(shops.ownerUserId, userId));
+  // Leave no dedup rows behind: they outlive the seeded rows otherwise.
+  for (const s of owned) {
+    await db
+      .delete(messageDedup)
+      .where(like(messageDedup.dedupKey, `onboarding-drip:%:${s.id}`));
+  }
+  await db
+    .delete(messageDedup)
+    .where(like(messageDedup.dedupKey, `activation-drip:%:${userId}`));
   await db.delete(shops).where(eq(shops.ownerUserId, userId));
   await db.delete(user).where(eq(user.id, userId));
 };
@@ -104,10 +117,10 @@ describeIf("UC-5 welcome and activation", () => {
     const call = sendEmailMock.mock.calls[0]?.[0];
     const html = call?.html ?? "";
 
-    // Primary CTA is the dashboard, not the verify link.
-    expect(html).toContain(`${APP_URL}/app/dashboard`);
+    // The primary CTA anchor's href is the dashboard — and is not the verify URL.
+    expect(html).toContain(`href="${APP_URL}/app/dashboard" class="em-cta"`);
+    expect(html).not.toContain(`href="${VERIFY_URL}" class="em-cta"`);
     expect(html).toContain("Open your dashboard");
-    expect(html).not.toContain("Verify email &rarr;");
 
     // The verify URL is still delivered, as the secondary action.
     expect(html).toContain("Please also confirm your email address");

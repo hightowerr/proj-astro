@@ -195,6 +195,9 @@ function renderDripEmail(input: {
 }): { html: string; text: string } {
   const { bodyText, ctaLabel, ctaUrl } = input;
   const text = `${bodyText}\n\n${ctaLabel}: ${ctaUrl}`;
+  // Attribute-escape the href like renderAuthEmail does. The value is
+  // app-constructed today, but the two renderers should not differ.
+  const ctaUrlHtml = escapeHtml(ctaUrl);
   const html = `<!DOCTYPE html>
 <html lang="en">
 <body style="margin:0;padding:16px 0;background-color:#ffffff;font-family:system-ui,sans-serif">
@@ -207,7 +210,7 @@ function renderDripEmail(input: {
       .map((p) => `<p style="font-size:15.5px;line-height:1.65;color:#111827">${p.replace(/\n/g, "<br>")}</p>`)
       .join("\n    ")}
     <div style="text-align:center;margin:32px 0">
-      <a href="${ctaUrl}" style="display:inline-block;padding:14px 36px;background:#001e40;color:#fff;text-decoration:none;border-radius:12px;font-size:15.5px;font-weight:700">${ctaLabel} &rarr;</a>
+      <a href="${ctaUrlHtml}" style="display:inline-block;padding:14px 36px;background:#001e40;color:#fff;text-decoration:none;border-radius:12px;font-size:15.5px;font-weight:700">${ctaLabel} &rarr;</a>
     </div>
     <hr style="border:none;border-top:1px solid #e5e7eb;margin:32px 0">
     <p style="font-size:11.5px;color:#737780;line-height:1.6">You're receiving this because you signed up for ShowUp. This is a transactional onboarding message.</p>
