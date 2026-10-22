@@ -42,3 +42,4 @@ Test file: `tests/anchored/uc-4-jobs-history-floor.test.ts`
 | AC-29 | System resolves no appointment that ended before the history floor. | V1 | `pnpm vitest run tests/anchored/uc-4-jobs-history-floor.test.ts -t "AC-29"` |
 | AC-30 | System selects no confirmation whose deadline precedes the history floor. | V1 | `pnpm vitest run tests/anchored/uc-4-jobs-history-floor.test.ts -t "AC-30"` |
 | AC-31 | System performs no work and returns 500 when no history floor is configured. | V1 | `pnpm vitest run tests/anchored/uc-4-jobs-history-floor.test.ts -t "AC-31"` |
+| AC-32 | System emails no onboarding drip to a shop created before the history floor. | V2 | `pnpm vitest run tests/anchored/uc-4-jobs-history-floor.test.ts -t "AC-32"` |

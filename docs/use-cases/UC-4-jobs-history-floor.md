@@ -1,7 +1,7 @@
 # UC-4 — Background Jobs Respect a History Floor
 
 **Rigor:** spec-anchored. **Issue:** #128. **Shaping:** [br5-history-floor-shape.md](../shaping/br5-history-floor/br5-history-floor-shape.md).
-**Status:** shape approved 2026-10-20 (owner). V1 implemented 2026-10-20. VERIFY owed in a fresh session.
+**Status:** shape approved 2026-10-20 (owner). V1 implemented 2026-10-20. V2 (drip floor, BR-6/AC-32) implemented 2026-10-22. VERIFY owed in a fresh session.
 
 ## Actors
 
@@ -38,6 +38,7 @@ appointment on or after the floor.
 | BR-3 | A job performs no work and returns 500 when no valid floor is configured. |
 | BR-4 | The floor check runs before a job acquires its lock or reads any row. |
 | BR-5 | An appointment on or after the floor is processed exactly as before. |
+| BR-6 | The onboarding drips email no shop created before the floor, and send nothing when no floor is configured. |
 
 ## Success Postconditions
 
@@ -58,6 +59,7 @@ The exit code of each command is the evidence. Test names start with the AC ID, 
 | AC-29 | System resolves no appointment that ended before the history floor. | V1 | `pnpm vitest run tests/anchored/uc-4-jobs-history-floor.test.ts -t "AC-29"` |
 | AC-30 | System selects no confirmation whose deadline precedes the history floor. | V1 | `pnpm vitest run tests/anchored/uc-4-jobs-history-floor.test.ts -t "AC-30"` |
 | AC-31 | System performs no work and returns 500 when no history floor is configured. | V1 | `pnpm vitest run tests/anchored/uc-4-jobs-history-floor.test.ts -t "AC-31"` |
+| AC-32 | System emails no onboarding drip to a shop created before the history floor. | V2 | `pnpm vitest run tests/anchored/uc-4-jobs-history-floor.test.ts -t "AC-32"` |
 
 AC-24 (UC-2) is updated to assert the ten scheduled jobs, which now include these two.
 

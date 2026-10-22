@@ -1,7 +1,8 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { escapeHtml } from "@/lib/html";
+import { getJobsHistoryFloor } from "@/lib/jobs-history-floor";
 import { messageDedup, shops, user, eventTypes, shopPolicies, appointments } from "@/lib/schema";
 
 /**
@@ -156,7 +157,18 @@ export async function processOnboardingDrips(): Promise<{
 }> {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
-  // Fetch all trialing shops with their owner email
+  // History floor (UC-4 BR-6, #101): the drip selection has no natural lower bound, so a
+  // first run would email every trialing shop created in the last 14 days — including
+  // pre-launch and test shops. Fail closed: with no floor configured, send nothing.
+  const floor = getJobsHistoryFloor();
+  if (!floor) {
+    console.warn(
+      "[onboarding-drips] JOBS_HISTORY_FLOOR not configured; sending nothing"
+    );
+    return { processed: 0, sent: 0, skipped: 0, errors: [] };
+  }
+
+  // Fetch trialing shops created on or after the floor, with their owner email
   const trialingShops = await db
     .select({
       shopId: shops.id,
@@ -169,7 +181,9 @@ export async function processOnboardingDrips(): Promise<{
     })
     .from(shops)
     .innerJoin(user, eq(shops.ownerUserId, user.id))
-    .where(eq(shops.subscriptionStatus, "trialing"));
+    .where(
+      and(eq(shops.subscriptionStatus, "trialing"), gte(shops.createdAt, floor))
+    );
 
   let sent = 0;
   let skipped = 0;
