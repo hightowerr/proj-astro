@@ -198,6 +198,13 @@ export function SignUpForm() {
         {isPending ? "Creating account..." : "Create account"}
       </button>
 
+      {/* UC-5 BR-8: set the expectation before submit. Sign-up takes the merchant
+          straight to the dashboard (no verification gate), so this is the only
+          place to tell them an email is coming. */}
+      <p className="text-center text-sm text-muted-foreground">
+        We will email you a welcome message with a link to confirm your address.
+      </p>
+
       <p className="text-center text-sm text-muted-foreground">
         Already have an account?{" "}
         <Link href="/login" className="font-bold text-primary hover:underline">

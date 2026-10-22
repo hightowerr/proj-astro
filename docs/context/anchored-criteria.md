@@ -42,3 +42,17 @@ Test file: `tests/anchored/uc-4-jobs-history-floor.test.ts`
 | AC-29 | System resolves no appointment that ended before the history floor. | V1 | `pnpm vitest run tests/anchored/uc-4-jobs-history-floor.test.ts -t "AC-29"` |
 | AC-30 | System selects no confirmation whose deadline precedes the history floor. | V1 | `pnpm vitest run tests/anchored/uc-4-jobs-history-floor.test.ts -t "AC-30"` |
 | AC-31 | System performs no work and returns 500 when no history floor is configured. | V1 | `pnpm vitest run tests/anchored/uc-4-jobs-history-floor.test.ts -t "AC-31"` |
+| AC-32 | System emails no onboarding drip to a shop created before the history floor. | V2 | `pnpm vitest run tests/anchored/uc-4-jobs-history-floor.test.ts -t "AC-32"` |
+
+## UC-5 — Merchant Welcome and Activation (#101)
+
+Test file: `tests/anchored/uc-5-welcome-activation.test.ts`
+
+| AC | Criterion | Slice | Command |
+|----|-----------|-------|---------|
+| AC-33 | System sends a sign-up email whose subject and body state the account is ready. | V1 | `pnpm vitest run tests/anchored/uc-5-welcome-activation.test.ts -t "AC-33"` |
+| AC-34 | System renders email verification as a secondary link, with the dashboard as the primary action. | V1 | `pnpm vitest run tests/anchored/uc-5-welcome-activation.test.ts -t "AC-34"` |
+| AC-35 | System emails an activation nudge to a merchant who has no shop. | V1 | `pnpm vitest run tests/anchored/uc-5-welcome-activation.test.ts -t "AC-35"` |
+| AC-36 | System emails no activation nudge to a merchant who has a shop. | V1 | `pnpm vitest run tests/anchored/uc-5-welcome-activation.test.ts -t "AC-36"` |
+| AC-37 | System emails each activation nudge once. | V1 | `pnpm vitest run tests/anchored/uc-5-welcome-activation.test.ts -t "AC-37"` |
+| AC-38 | System sends no second welcome in the day-1 trial drip. | V1 | `pnpm vitest run tests/anchored/uc-5-welcome-activation.test.ts -t "AC-38"` |

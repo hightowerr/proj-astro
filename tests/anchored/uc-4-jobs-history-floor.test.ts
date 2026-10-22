@@ -18,6 +18,15 @@ import {
 } from "vitest";
 import { requirePostgresUrl } from "@/test/db-test-guard";
 
+// Nothing in this file may send real mail: resolve-outcomes reaches the onboarding
+// drips through its finally block, and AC-32 drives the drips directly.
+const { sendEmailMock } = vi.hoisted(() => ({
+  sendEmailMock: vi.fn(async (_params: { to?: string }) => ({
+    success: true as const,
+  })),
+}));
+vi.mock("@/lib/email", () => ({ sendEmail: sendEmailMock }));
+
 const hasPostgresUrl = Boolean(
   requirePostgresUrl("tests/anchored/uc-4-jobs-history-floor.test.ts")
 );
@@ -31,6 +40,8 @@ const [{ db }, { createShop }, schema, resolveRoute, expireRoute, confirmationLi
     import("@/app/api/jobs/expire-confirmations/route"),
     import("@/lib/confirmation"),
   ]);
+
+const { processOnboardingDrips } = await import("@/lib/onboarding-drips");
 
 const { appointments, customers, payments, shopPolicies, shops, user } = schema;
 const { findExpiredConfirmationAppointments } = confirmationLib;
@@ -231,5 +242,49 @@ describeIf("UC-4 jobs history floor", () => {
     await expect(expireResponse.json()).resolves.toEqual({
       error: "JOBS_HISTORY_FLOOR not configured",
     });
+  });
+  it("AC-32 emails no onboarding drip to a shop created before the history floor", async () => {
+    const DAY = 24 * 60 * 60 * 1000;
+    const now = new Date();
+    const todayUTC = Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate()
+    );
+    // Floor two days back: the 3-day-old shop is pre-floor, the 1-day-old shop is not.
+    vi.stubEnv("JOBS_HISTORY_FLOOR", new Date(todayUTC - 2 * DAY).toISOString());
+
+    const seedTrialingShop = async (daysAgo: number) => {
+      const uid = randomUUID();
+      await insertUser(uid);
+      const shop = await createShop({
+        ownerUserId: uid,
+        name: `Drip Shop ${daysAgo}`,
+        slug: `drip-${uid.slice(0, 8)}`,
+      });
+      // createShop stamps createdAt = now; move it back so trialDay matches a drip.
+      await db
+        .update(schema.shops)
+        .set({ createdAt: new Date(todayUTC - daysAgo * DAY) })
+        .where(eq(schema.shops.id, shop.id));
+      return { shopId: shop.id, userId: uid, email: `user_${uid}@example.com` };
+    };
+
+    const pre = await seedTrialingShop(3); // would receive the day-3 drip
+    const post = await seedTrialingShop(1); // receives the day-1 welcome drip
+
+    try {
+      sendEmailMock.mockClear();
+      await processOnboardingDrips();
+
+      const recipients = sendEmailMock.mock.calls.map((c) => c[0]?.to);
+      expect(recipients).toContain(post.email);
+      expect(recipients).not.toContain(pre.email);
+    } finally {
+      for (const s of [pre, post]) {
+        await db.delete(schema.shops).where(eq(schema.shops.id, s.shopId));
+        await db.delete(user).where(eq(user.id, s.userId));
+      }
+    }
   });
 });

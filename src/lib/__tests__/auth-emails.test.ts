@@ -110,7 +110,7 @@ describe("auth-emails", () => {
   })
 
   describe("sendVerificationEmail", () => {
-    it("sends one email with the verification subject", async () => {
+    it("sends one welcome email that still carries the verification URL", async () => {
       const { sendVerificationEmail } = await loadModule()
 
       await sendVerificationEmail({ user, url })
@@ -118,7 +118,7 @@ describe("auth-emails", () => {
       expect(sendEmailMock).toHaveBeenCalledTimes(1)
       const call = sentParams()
       expect(call.to).toBe(user.email)
-      expect(call.subject).toBe("Verify your ShowUp email")
+      expect(call.subject).toBe("Welcome to ShowUp — your account is ready")
       expect(call.html).toContain(url)
       expect(call.text).toContain(url)
     })
