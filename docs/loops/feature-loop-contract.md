@@ -1,35 +1,46 @@
 # Feature Loop Contract
 
 ## Goal
-Make Vercel's scheduler execute every cron job (#118) as one spec-anchored use case, UC-2.
-Switch the jobs on without refunding or cancelling a stale booking. Verify independently. Audit drift. Log the retrospective.
+Make the booking form's error banner tell the truth (#84) as one spec-anchored use case, UC-6.
+A customer with a slot selected must never be told to select a slot. Verify independently. Audit drift. Log the retrospective.
 
 ## Current state
-- Feature: cron-execution (#118 no scheduled job has ever executed in production).
-- Rigor: spec-anchored. Reason: the slice rewrites route authorization, and it switches on jobs that write payment state and reopen availability.
-- Surface: backend
+- Feature: booking-error-banner (#84 slot selection state not updating after date change).
+- Rigor: spec-anchored. Reason: the slice sits on the customer booking path, and UC-1 set the precedent by
+  anchoring the same class of defect (missing save feedback) on the availability form.
+- Surface: frontend
 - Loop copy: v2.3 re-copied from the second-brain vault 2026-09-24 (jumps from v2). Check with `python3 scripts/loop-copies.py` in the vault.
 - Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
 - Wave: 1 of 1
-- Phase: SHAPE complete 2026-10-18. Spike complete (two passes). Shape C selected. D1 and D2 answered by the owner. The owner accepted the correction to D2 on 2026-10-18, so `expire-offers` and `expire-pending-recoveries` stay off the schedule. **shape:approved 2026-10-18 (owner).** V1 and V2 IMPLEMENTED 2026-10-18. VERIFIED PASS WITH FLAGS 2026-10-18 (fresh session; 12/12 criteria, 2 trajectory flags, preview GET returns 401 not 405 on three job paths). DRIFT AUDITED (3/0, 0% shortcuts). RETRO applied 2026-10-18. **Loop is code-complete. Remaining for the owner: merge PR #119 then PR #121, deploy, and run TC2 to TC4 after one nightly cycle.**
-- Shaping: docs/shaping/cron-execution/shape/cron-execution-shape.md (shapes A, B, C; C selected)
-- Verify report: docs/shaping/cron-execution/shape/wave-1/wave-1-verify.md
-- Drift: docs/signals/drift/cron-execution-wave-1.md
-- Spike: docs/shaping/cron-execution/shape/spike-first-run-blast-radius.md
-- Use case: docs/use-cases/UC-2-scheduler-executes-a-job.md (AC-16 to AC-24)
-- Plans: docs/shaping/cron-execution/V1-plan.md, V2-plan.md
-- Criteria registry: docs/context/anchored-criteria.md (created by UC-2; UC-1 backfill owed)
-- Branch: shape/118-cron-execution (stacked on docs/context-hygiene, PR #119)
-- Previous loop: availability-save-feedback (#57, #58), code-complete 2026-10-07, merged as PR #117. A3 TC1–TC6 on staging remain for the owner. History in the timeline below.
+- Phase: **shape:approved 2026-10-22 (owner).** SHAPE complete. Shape C selected. D1, D2 and D3 answered. V1 IMPLEMENTED 2026-10-22. VERIFY owed in a fresh session (AC-39 to AC-44).
+- Spike: no separate file. The investigation is recorded as findings S1 to S6 in the shaping doc, because it
+  read one component and disproved the issue's stated cause rather than opening a new question.
+- Shaping: docs/shaping/booking-error-banner/booking-error-banner-shape.md (CURRENT, shapes A, B, C; C selected)
+- Use case: docs/use-cases/UC-6-booking-error-banner.md (AC-39 to AC-44)
+- Plans: docs/shaping/booking-error-banner/V1-plan.md
+- Criteria registry: docs/context/anchored-criteria.md (UC-6 rows added; UC-1 backfill still owed)
+- Branch: fix/84-booking-error-banner (cut from origin/master at 6e02f26)
+- Previous loop: cron-execution (#118) and its four follow-on slices, LIVE on master and production 2026-10-21. History in the timeline below.
+
+### Key SHAPE finding
+
+The issue's stated cause is wrong. `booking-form.tsx:1241` derives the slot highlight from the same state the
+submit guard reads (`selectedSlot === slot.startsAt`), so the visual and the form state cannot disagree. The
+reported screen is a stale banner: the slot button (`:1244`) and the date input (`:1196`) clear no error, and
+the banner hard-codes "Please select a different time slot and try again." outside `{error.message}` (`:1449`),
+so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the error before checking the slot
+(`:777`), so a second confirmation always succeeds — which is why four Playwright variants could not reproduce it.
 
 ## Wave plan
 | Wave | Slices | Status |
 |------|--------|--------|
-| 1 | cron-execution V1 transport (AC-16 to AC-23), then V2 schedule (AC-24). Sequential: V2 is pointless until V1 lands. | VERIFIED PASS WITH FLAGS + DRIFT AUDITED + RETRO applied. Merge and production checks remain. |
+| 1 | booking-error-banner V1 (AC-39 to AC-44). One slice: every part touches the same component and the same banner, and no part demos alone. | IMPLEMENTED 2026-10-22. VERIFY owed. |
+| 1 | cron-execution V1 transport (AC-16 to AC-23), then V2 schedule (AC-24). Sequential: V2 is pointless until V1 lands. | VERIFIED PASS WITH FLAGS + DRIFT AUDITED + RETRO applied. LIVE on production 2026-10-21. |
 | 1 | V1 save outcome (AC-1 to AC-11), then V2 live row check (AC-12 to AC-15). Sequential: same files. | VERIFIED PASS + DRIFT AUDITED + RETRO applied. Merged as PR #117. Staging TC1–TC6 remain. |
 
 ## Backlog
-- Waves remaining: 0. **Cron effort LIVE on master and production as of 2026-10-21.**
+- Waves remaining: 0. booking-error-banner V1 implemented 2026-10-22; VERIFY owed in a fresh session.
+- **Cron effort LIVE on master and production as of 2026-10-21.**
 - **LIVE** — all eleven background jobs scheduled (daily, 02:00–05:00 UTC) and deployed. Four slices, each independently VERIFIED, DRIFT AUDITED and RETRO'd (drift docs under `docs/signals/drift/`):
   - #120 offer-loop past-slot guard (UC-3, invariant 34) — PR #126.
   - #118/#120 BR-6 lift: `expire-offers`, `expire-pending-recoveries` — PR #127.
@@ -44,6 +55,7 @@ Switch the jobs on without refunding or cancelling a stale booking. Verify indep
 ## Timeline
 | Date | Wave | Phase | Duration | Notes |
 |------|------|-------|----------|-------|
+| 2026-10-22 | 1 | SHAPE | one session | booking-error-banner (#84). `/shaping` run. Investigation disproved the issue's stated cause: the highlight is derived from the state the submit guard reads, so the two cannot disagree. Findings S1 to S6. The real defect is a stale banner plus a hard-coded second line that gives slot advice for every error. R0 to R7, CURRENT, shapes A/B/C, binary fit check; A fails R3 (message stays stored state), B fails R4 (date change leaves the previous attempt's error). Owner answered D1 spec-anchored, D2 yes (R4 must-have, so C selected), D3 keep all diagnostics. UC-6 (BR-1 to BR-6, AC-39 to AC-44), V1 plan, registry rows. No approval yet. |
 | 2026-07-06 | — | SHAPE | — | 9 specs + BUILD-ORDER written. Not implemented, not logged. |
 | 2026-09-13 | — | SHAPE | — | Specs refreshed (ShowUp rebrand, billing-email template, line refs, 1 h expiry). 2 design prototypes added and checked. Shape doc, slices doc, 2 slice plans. Shape B: handlers move to `src/lib/auth-emails.ts` for testability. No spikes. |
 | 2026-09-13 | 1 | IMPLEMENT | ~6 min agent time | 2 slices in parallel worktrees. auth-emails: `auth-emails.ts` + 9 tests, `auth.ts` +3/−10, 3 deviations, 3 friction signals. stale-copy: 2 files, 0 deviations. Merged to `feat/auth-emails`; typecheck + src lint clean. |
@@ -64,16 +76,23 @@ Switch the jobs on without refunding or cancelling a stale booking. Verify indep
 
 ## Dependency graph
 ```
-C1 shared day rule ─→ V1 (server result + save outcome) ─→ V2 (live row check)
+C1 submitAttempted ─┐
+C2 typed hint       ─┼─→ C3 derived bannerError ─→ V1
+C4 SLOT_REQUIRED    ─┘
+C5 clear on date change / slot click ─→ V1
 ```
 
 ## Critical path
-`shape:approved` → V1 → V2 → VERIFY (new session, AC-16 to AC-24) → production TC1–TC4 after one nightly cycle.
+✅ `shape:approved` → ✅ V1 (AC-39 to AC-44) → VERIFY (fresh session) → DRIFT AUDIT → RETRO.
 
 ## Architecture context updates needed (apply in RETRO)
-Both applied 2026-10-07 (RETRO):
-1. ✅ `code-standards.md` §API Routes: Server Actions return expected errors as `ActionResult` values, and throw only for unexpected failures.
-2. ✅ `architecture-context.md` §10 invariant 31: shared client-safe validation rules live in `src/lib/`.
+Queued by UC-6, not yet applied:
+1. ⏳ `architecture-context.md` §10: a new invariant — a message shown to a user is derived from the condition it describes, never stored independently of that condition.
+2. ⏳ `code-standards.md`: per-message guidance travels with the message, never hard-coded into the component that renders it.
+
+Applied 2026-10-07 (RETRO):
+3. ✅ `code-standards.md` §API Routes: Server Actions return expected errors as `ActionResult` values, and throw only for unexpected failures.
+4. ✅ `architecture-context.md` §10 invariant 31: shared client-safe validation rules live in `src/lib/`.
 
 ## References
 - Architecture: docs/context/architecture-context.md

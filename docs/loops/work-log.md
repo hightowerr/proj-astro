@@ -1462,3 +1462,40 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Manual wave verification (authorised POST, production)**: all five previously-held/new jobs returned **HTTP 200** with zero candidates and no errors — `resolve-outcomes` (resolved 0), `expire-offers` (0), `expire-pending-recoveries` (0), `expire-confirmations` (refunded 0 — floor armed, no 500), `connect-reengagement` (sent 0). The 200s confirm the fail-closed floor guard sees the env; the zeros are expected pre-launch (no data). The operator transport works on production.
 - **Could not resolve**: #122 TC2–TC4. These need a real nightly cron cycle with live bookings — jobs log 200s on schedule, a reminder row appears, no stale refund/cancel. Post-launch. Re-check `expire-confirmations` counts once real data exists.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0 (all decisions already made).
+
+---
+
+## [2026-10-22] shape | booking error banner (UC-6, #84) — awaiting approval
+
+- **Picked up**: the owner asked for SHAPE on #84, open since 2026-09-09 and marked "could not reproduce".
+- **Grepped open issues first** (per the #125 lesson): #84 is the only entry for this symptom. Nothing filed.
+- **The issue's stated cause is wrong**, and the code proves it. `booking-form.tsx:1241` derives the slot
+  highlight from the same state the submit guard reads — `selectedSlot === slot.startsAt` — so "highlighted
+  but not registered" is not a state the component can reach. The owner's own comment had reached the same
+  doubt ("one of those must change *after* the click, which none of the above paths trigger") without
+  finding the alternative.
+- **The real defect is a stale banner.** Findings S1 to S6 in the shaping doc. The slot button (`:1244`) and
+  the date input (`:1196`) clear no error, so an error stored by a failed confirmation survives the very
+  action it asks for. Confirm with no slot → banner on; change date → banner stays; click 12:00 PM → slot
+  highlights, banner stays. That is the screenshot, reproducible every time.
+- **Second, independent defect**: `:1449` hard-codes "Please select a different time slot and try again."
+  outside `{error.message}`, so all twelve `setError` sites inherit slot advice — including payment
+  initialisation, resume and booking-creation failures, where it is simply wrong.
+- **Why four reproduction attempts passed**: `handleSubmit` calls `setError(null)` at `:777` before it checks
+  the slot, so any run that actually clicks Confirm after selecting books successfully. The bug is visible
+  but never blocking, which is why every Playwright variant ended in "Your booking is confirmed."
+- **SHAPE artifacts**: `docs/shaping/booking-error-banner/booking-error-banner-shape.md` (frame with verbatim
+  source, spike findings S1–S6, R0–R7, CURRENT, shapes A/B/C, binary fit check, Detail C breadboard, one
+  slice), UC-6 (BR-1 to BR-6, AC-39 to AC-44), V1 plan, six registry rows.
+- **Fit check outcome**: A fails R3 — it leaves the slot message as stored state, correct only while every
+  invalidating site remembers to clear it, which is this defect's exact shape. B fails R4 — after a date
+  change a stored server error from the previous attempt stays on screen. C passes all seven.
+- **Decisions (owner)**: D1 spec-anchored; D2 yes, so R4 became a must-have and C is the only passing shape;
+  D3 keep all `logBookingDiagnostic` calls, including the per-render event.
+- **Shape C**: derive the banner from `error ?? (submitAttempted && !selectedSlot ? SLOT_REQUIRED : null)`,
+  give `BookingErrorState` an optional `hint` that only the 409 conflict site sets, and clear the stored
+  error on slot click and date change. The stored error takes precedence in the derived value, so a conflict
+  shows the conflict message rather than the slot-required one. Reuses `guard-by-construction`.
+- **Could not resolve**: `shape:approved`. Rule 4 — a spec-anchored slice without it is not implemented, and
+  the presence of a plan is not approval. IMPLEMENT is blocked on the owner.
+- **Shaping minutes**: ~35. **Ambiguity stops**: 3 (D1, D2 and D3, all answered by the owner).

@@ -56,3 +56,16 @@ Test file: `tests/anchored/uc-5-welcome-activation.test.ts`
 | AC-36 | System emails no activation nudge to a merchant who has a shop. | V1 | `pnpm vitest run tests/anchored/uc-5-welcome-activation.test.ts -t "AC-36"` |
 | AC-37 | System emails each activation nudge once. | V1 | `pnpm vitest run tests/anchored/uc-5-welcome-activation.test.ts -t "AC-37"` |
 | AC-38 | System sends no second welcome in the day-1 trial drip. | V1 | `pnpm vitest run tests/anchored/uc-5-welcome-activation.test.ts -t "AC-38"` |
+
+## UC-6 — Booking Error Banner Tells the Truth (#84)
+
+Test file: `tests/anchored/uc-6-booking-error-banner.test.tsx`
+
+| AC | Criterion | Slice | Command |
+|----|-----------|-------|---------|
+| AC-39 | System hides the slot-selection error when the Customer selects a slot. | V1 | `pnpm vitest run tests/anchored/uc-6-booking-error-banner.test.tsx -t "AC-39"` |
+| AC-40 | System shows the slot-selection error when the Customer confirms with no slot selected. | V1 | `pnpm vitest run tests/anchored/uc-6-booking-error-banner.test.tsx -t "AC-40"` |
+| AC-41 | System shows no slot guidance beneath an error that is not about slots. | V1 | `pnpm vitest run tests/anchored/uc-6-booking-error-banner.test.tsx -t "AC-41"` |
+| AC-42 | System shows the pick-another guidance when a slot is already taken. | V1 | `pnpm vitest run tests/anchored/uc-6-booking-error-banner.test.tsx -t "AC-42"` |
+| AC-43 | System clears a stored error when the Customer changes the date. | V1 | `pnpm vitest run tests/anchored/uc-6-booking-error-banner.test.tsx -t "AC-43"` |
+| AC-44 | System submits the booking when the Customer confirms with a slot selected. | V1 | `pnpm vitest run tests/anchored/uc-6-booking-error-banner.test.tsx -t "AC-44"` |

@@ -63,6 +63,13 @@ type BookingResponse = {
 
 type BookingErrorState = {
   message: string;
+  // Guidance rendered beneath the message. Set only where the guidance fits the
+  // message, so no error inherits advice written for another one (GH #84).
+  hint?: string;
+};
+
+const SLOT_REQUIRED: BookingErrorState = {
+  message: "Please select a time slot before confirming.",
 };
 
 const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
@@ -443,6 +450,7 @@ export function BookingForm({
   const [loading, setLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<BookingErrorState | null>(null);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [availabilityError, setAvailabilityError] = useState<string | null>(
     null
   );
@@ -485,6 +493,12 @@ export function BookingForm({
 
   const shouldResume =
     Boolean(resumeAppointmentId) && !resumeFailed && !success && !clientSecret;
+
+  // The slot-required message is derived, never stored, so it cannot outlive the
+  // condition it describes. A stored error wins, so a conflict that clears the
+  // selection shows the conflict rather than the slot-required message (GH #84).
+  const bannerError =
+    error ?? (submitAttempted && !selectedSlot ? SLOT_REQUIRED : null);
 
   logBookingDiagnostic("render", {
     shouldResume,
@@ -785,7 +799,7 @@ export function BookingForm({
         slotCount: slots.length,
         loading,
       });
-      setError({ message: "Please select a time slot before confirming." });
+      setSubmitAttempted(true);
       return;
     }
 
@@ -827,6 +841,7 @@ export function BookingForm({
         });
         setError({
           message: data?.error ?? "That slot was just taken. Please pick another.",
+          hint: "Please select a different time slot and try again.",
         });
         logBookingDiagnostic("slot-cleared", {
           reason: "submit-conflict",
@@ -1193,7 +1208,10 @@ export function BookingForm({
             id="booking-date"
             type="date"
             value={date}
-            onChange={(event) => setDate(event.target.value)}
+            onChange={(event) => {
+              setDate(event.target.value);
+              setError(null);
+            }}
             required
             style={{
               fontFamily: 'var(--font-manrope-raw), sans-serif',
@@ -1251,6 +1269,7 @@ export function BookingForm({
                       previousSlot: selectedSlot,
                     });
                     setSelectedSlot(slot.startsAt);
+                    setError(null);
                   }}
                   data-slot={slot.startsAt}
                   data-booking-slot={slot.startsAt}
@@ -1442,12 +1461,12 @@ export function BookingForm({
         </label>
       </div>
 
-      {error ? (
+      {bannerError ? (
         <div className="p-3.5" style={{ borderRadius: "var(--radius-lg)", border: "1px solid var(--al-status-negative-border)", background: "var(--al-status-negative-bg)" }}>
-          <p className="text-sm font-semibold" style={{ color: "var(--al-status-negative)" }}>{error.message}</p>
-          <p className="mt-1.5 text-sm opacity-85">
-            Please select a different time slot and try again.
-          </p>
+          <p className="text-sm font-semibold" style={{ color: "var(--al-status-negative)" }}>{bannerError.message}</p>
+          {bannerError.hint ? (
+            <p className="mt-1.5 text-sm opacity-85">{bannerError.hint}</p>
+          ) : null}
         </div>
       ) : null}
 
