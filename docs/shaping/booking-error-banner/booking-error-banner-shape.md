@@ -243,6 +243,7 @@ Plan: [V1-plan.md](./V1-plan.md). Criteria AC-39 to AC-44.
 | D1 | Rigor | spec-anchored (UC-6, AC- IDs, anchored test, approval gate) / light | 🟡 **Answered: spec-anchored.** UC-6 written, AC-39 to AC-44 registered |
 | D2 | R4 — does a date change clear a stored error from the previous attempt? | yes (shape C) / no (shape B) | 🟡 **Answered: yes.** R4 is a must-have, shape C selected |
 | D3 | R7 — keep the #84 diagnostics? | keep all / keep slot events, drop the per-render `render` event / drop all | 🟡 **Answered: keep all.** No diagnostic call is added, moved or removed |
+| D4 | Flow 3a / R4 — must a date change also clear the **derived** slot-required message, not only a stored error? | yes (reset `submitAttempted` in the date `onChange` and in `handleBookAgain`, and add a criterion for the empty-confirm-then-date-change path) / no (amend flow 3a to say "stored", and record why rejected shape B's first clause no longer counts against it) | 🟡 **Answered 2026-10-23: yes, flow 3a governs.** Shape C must reset `submitAttempted` in the date `onChange` and in `handleBookAgain`. UC-6 BR-4 amended to cover a derived error, BR-7 and flow 6a added, AC-45 and AC-46 registered. V1 raised it as a VERIFY failure; V2 closes it. See `verify.md` |
 
 ## Not in scope
 

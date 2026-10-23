@@ -96,7 +96,7 @@ const waitForSlots = () => screen.findByRole("button", { name: "12:00 PM" });
 
 const submit = (form: Element) => fireEvent.submit(form);
 
-describe("UC-6 booking error banner (AC-39 to AC-44)", () => {
+describe("UC-6 booking error banner", () => {
   it("AC-39 hides the slot-selection error when the customer selects a slot", async () => {
     const { form } = renderForm();
     const noon = await waitForSlots();
@@ -203,6 +203,42 @@ describe("UC-6 booking error banner (AC-39 to AC-44)", () => {
       startsAt: string;
     };
     expect(body.startsAt).toBe(SLOT_NOON);
+    expect(screen.queryByText(SLOT_REQUIRED_TEXT)).not.toBeInTheDocument();
+  });
+
+  it("AC-45 hides the slot-selection error when the customer changes the date", async () => {
+    const { form } = renderForm();
+    await waitForSlots();
+
+    // No slot is selected, so the message is derived rather than stored. A date
+    // change must clear it too (BR-4), not only a stored error.
+    submit(form);
+    expect(await screen.findByText(SLOT_REQUIRED_TEXT)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Date"), {
+      target: { value: NEXT_DATE },
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText(SLOT_REQUIRED_TEXT)).not.toBeInTheDocument();
+    });
+  });
+
+  it("AC-46 reports no error on the form the customer reaches by booking again", async () => {
+    const { form } = renderForm();
+    const noon = await waitForSlots();
+
+    // Latch the attempt on an empty confirmation, then book successfully.
+    submit(form);
+    expect(await screen.findByText(SLOT_REQUIRED_TEXT)).toBeInTheDocument();
+
+    fireEvent.click(noon);
+    submit(form);
+    const bookAgain = await screen.findByRole("button", { name: "Book again" });
+
+    fireEvent.click(bookAgain);
+
+    await waitForSlots();
     expect(screen.queryByText(SLOT_REQUIRED_TEXT)).not.toBeInTheDocument();
   });
 });

@@ -4,6 +4,23 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-10-23] verify | booking-error-banner V1 (#84)
+
+- **Picked up**: Phase 3 VERIFY for UC-6 booking-error-banner V1 on `fix/84-booking-error-banner` (at `637ee5d`, component commit `4f8bc09`). Independent verifier, fresh session. Did not implement the slice. Changed no source file.
+- **Result**: **FAIL** — on coverage, not on a criterion. Written up in `docs/shaping/booking-error-banner/verify.md`.
+  - **Criteria**: AC-39 to AC-44 all exit 0.
+  - **Gates**: `pnpm check` 0 errors (2 declared pre-existing import-order warnings), `pnpm blocklist` pass (4 commits vs origin/master, `BASE` unset), `pnpm test:anchored` 45/45 across 7 files.
+  - **Adversarial checks**: all six pass. The prompt's `git stash push src/components/booking/booking-form.tsx` cannot work, because the fix is committed — it returned `No local changes to save` and the suite then passed 6/6 against the fixed code, which would have falsely read as "all criteria vacuous". Reverted with `git checkout 4f8bc09^ -- <path>` instead: AC-39, AC-41 and AC-43 FAIL pre-fix (one per defect, closing S2, S5/S6 and S3), AC-40, AC-42 and AC-44 pass on both versions as BR-6 guards. The implementer's claim is confirmed exactly. Tree restored byte-identical and re-tested 45/45. `grep` confirms one slot-message site (the `SLOT_REQUIRED` constant) and one guidance site (inside the 409 branch); the six other `setError` sites set no hint. The 409 wins in `bannerError` via `??` precedence. The commit holds eight component edits and nothing else — availability effect, dependency list, every `logBookingDiagnostic` call, `handleBookAgain` and `handleCancelBooking` all untouched, so BR-6 holds. `@testing-library/react`, `@testing-library/jest-dom` and `jsdom` are real and installed; the test mocks only `next/navigation` and `global.fetch`; no `@stripe/*` mock needed. **No hallucinated dependency.**
+  - **Behaviour deviation (decision owed, D4)**: `submitAttempted` is set in the submit guard and reset nowhere, so a date change clears the stored error but leaves the derived slot-required banner on screen. UC-6 flow 3a and shape R4 (a must-have the owner created by answering D2 "yes") are unmet, and the implemented shape C matches rejected shape B on this path — the shaping doc rejected B for exactly this. BR-4 ("stored") and BR-1 are both satisfied, so the spec texts disagree with each other. **No criterion covers the path**: AC-43 selects a slot first, so the flag never latches. This is step 2 of the #84 reproduction. Second finding: `handleBookAgain` leaves the flag set, so a Customer who confirms empty, books, then clicks "Book another" reads the banner on a fresh form. Both proven in jsdom with a throwaway probe, deleted after use (preserved outside the repo in the session scratchpad). Logged to `docs/context/current-issues.md` (High, open). **Applied no fix.**
+  - **Browser TC1 to TC3**: BLOCKED, not inferred. `pnpm dev` served the app, but both resolving shops (`trimz`, `kicksnare`) fail `isBookingBlocked` on expired trial or canceled subscription, so `BookingForm` never mounts; ten other candidate slugs 404. `/api/availability?shop=trimz` returns 8 slots/day, so the data exists and the page gate is the blocker. Unblocking needs a production-database write, which a verifier must not make; the sandbox also refused direct production reads. A preview deploy reads the same rows and meets the same gate.
+  - **Trajectory flags (4, all process-level)**: the stash instruction cannot work on a committed fix; `-t "AC-39"` and `-t "AC-44"` also match the describe block name `UC-6 booking error banner (AC-39 to AC-44)` and so run all six tests instead of one; the prompt's `setError` line numbers are stale by ~14 lines; "twelve `setError` sites" in commit `4f8bc09` and shape finding S6 is wrong (seven `setError({...})` sites, and S6 lists eight line numbers).
+- **D4 answered in-session (owner, 2026-10-23): flow 3a governs.** The derived message must clear on a date change, and the book-again finding is fixed with it. The slice returns to IMPLEMENT as V2. UC-6 amended under that approval: BR-4 covers a derived error, BR-7 and flow 6a added, AC-45 and AC-46 registered in UC-6 and `docs/context/anchored-criteria.md`. The verifier wrote the spec and routing changes only, and wrote no component code, so the V2 implementer and its verifier both stay independent. The owner also authorized one scoped database write to make a single shop bookable for TC1 to TC3, conditional on naming the shop and the exact change first and reverting afterwards; that run is held until V2 lands, so one unblock covers all three checks against final behaviour.
+- **Unresolved**: **V2 is owed in IMPLEMENT** and blocks the #84 merge. V2 is two resets plus two criteria: `setSubmitAttempted(false)` in the date `onChange` and in `handleBookAgain`, AC-45 for the empty-confirm-then-date-change path, AC-46 for the book-again path. V2 also renames the describe block so it carries no AC identifier. V1 and V2 merge together after a fresh VERIFY. Browser TC1 to TC3 remain owed once a bookable shop exists. Phase 4 DRIFT AUDIT and Phase 5 RETRO are not started; RETRO still owes the two queued architecture-context updates.
+- **Shaping minutes**: 0 — VERIFY phase, no shaping.
+- **Ambiguity stops**: 1 (D4 — flow 3a versus BR-4 on whether a date change must clear the derived message).
+
+---
+
 ## [2026-08-26] implement | booking-confirmation-email waves 1-2
 
 - **Picked up**: Phase 2 IMPLEMENT for booking-confirmation-email feature (4 specs, 2 waves, backend).
@@ -1535,3 +1552,48 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Also outstanding**: no PR pushed; the branch is local. A browser pass on a real booking page would be
   worth adding to #122-style manual checks, since every criterion here is jsdom.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-23] implement | booking error banner V2 (UC-6, #84) — V1 VERIFY failure closed, VERIFY owed
+
+- **Picked up**: VERIFY returned **FAIL on coverage** for V1 and the owner answered D4. The slice was routed
+  back to IMPLEMENT as V2. The verifier deliberately wrote no component code, so V2's implementer and its
+  verifier both stay independent of them.
+- **The finding was mine, and the V1 plan argued for it in writing**: "`submitAttempted` is deliberately
+  **not** reset here. The derived value already goes false the moment a slot is selected." True only when
+  the customer selects a slot; false for every other way the selection goes away. A date change therefore
+  left the derived message up, so flow 3a and R4 were unmet and the shipped shape C behaved exactly like
+  the shape B the shaping doc rejected for that reason. No criterion caught it because AC-43 selects a slot
+  first, so the flag never latched.
+- **IMPLEMENT V2**: D4 authorised resetting the flag in the date `onChange` and in `handleBookAgain`.
+  Patching those two sites would leave the latch intact — correctness contingent on every future author
+  remembering the other sites, which is the exact failure mode the fit check used to reject shape A on R3.
+  So clearing the selection and forgetting the attempt became one act: `clearSlotSelection`, a `useCallback`
+  with no dependencies, called at all four sites that clear `selectedSlot` (availability-reload effect,
+  `handleBookAgain`, `handleCancelBooking`, submit-conflict). The date `onChange` also resets explicitly per
+  D4's letter, which is not redundant while `shouldResume` is true because the effect returns early.
+- **Beyond D4, and flagged rather than quiet**: `handleCancelBooking` was not named in D4 and produced the
+  screen BR-7 forbids. Including it is a PLAN-layer choice for the drift audit to classify; it contradicts
+  no BR and satisfies BR-7 on one more path.
+- **Filter defect fixed**: the describe block was `UC-6 booking error banner (AC-39 to AC-44)`, so
+  `-t "AC-39"` and `-t "AC-44"` matched the block name and ran all six tests. Renamed. Verified every one of
+  the eight commands now reports `1 passed | 7 skipped`. The registry commands did not change.
+- **Note for whoever owns UC-1**: the same defect is live there —
+  `describe("UC-1 save availability (AC-1 to AC-7)")`, `(AC-8 to AC-11)` and `(AC-12 to AC-15)` mean AC-1,
+  AC-7, AC-8, AC-11, AC-12 and AC-15 do not isolate. Out of this slice's scope, not fixed here.
+- **Discrimination, checked not assumed**: copied the working tree aside, reverted the component to 4f8bc09
+  (V1), and ran the two new criteria. AC-45 and AC-46 both fail against V1 and pass against V2. Restored and
+  confirmed `git diff --stat` byte-identical.
+- **Verify prompt corrected**: my `git stash` instruction could not work, because the fix was committed
+  rather than sitting in the working tree — it returned "No local changes to save" and then passed 6/6
+  against the fixed code, which reads as "all six criteria are vacuous". The verifier caught it and logged
+  `verify-prompt-stash-method-on-committed-fix.md` (root cause LOOP, so RETRO copies it to the vault). The
+  prompt now reverts by ref, covers AC-39 to AC-46, requires the isolation counts to be checked, adds
+  adversarial check 5b on whether the flag can still latch, and carries the verifier's `isBookingBlocked`
+  wall and the owner's held database-write authorisation.
+- **Gates**: `pnpm check` 0 errors (the 2 known pre-existing warnings, and no `exhaustive-deps` warning from
+  the new effect dependency), `pnpm test:anchored` 47/47 across 7 files, `pnpm blocklist` pass.
+- **Could not resolve**: VERIFY for AC-39 to AC-46, in a fresh session. Browser TC1 to TC3 stay BLOCKED on
+  shop subscription state; the owner is holding the database-write authorisation for that pass. No PR pushed.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0 (D4 was answered before this session).

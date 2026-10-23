@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useSearchParams } from "next/navigation";
 import {
   Elements,
@@ -491,6 +498,15 @@ export function BookingForm({
     setAvailabilityDurationMinutes(effectiveDurationMinutes);
   }, [effectiveDurationMinutes]);
 
+  // Clearing the selection and forgetting the confirmation attempt are one act.
+  // Split them and a latched submitAttempted renders the slot-required message on
+  // a form the customer has not confirmed (UC-6 BR-7, GH #84 VERIFY).
+  // useCallback with no dependencies keeps this stable for the availability effect.
+  const clearSlotSelection = useCallback(() => {
+    setSelectedSlot(null);
+    setSubmitAttempted(false);
+  }, []);
+
   const shouldResume =
     Boolean(resumeAppointmentId) && !resumeFailed && !success && !clientSecret;
 
@@ -535,7 +551,7 @@ export function BookingForm({
         refreshToken,
         selectedEventTypeId,
       });
-      setSelectedSlot(null);
+      clearSlotSelection();
       setSlots([]);
 
       try {
@@ -593,6 +609,7 @@ export function BookingForm({
       controller.abort();
     };
   }, [
+    clearSlotSelection,
     date,
     effectiveDurationMinutes,
     refreshToken,
@@ -732,7 +749,7 @@ export function BookingForm({
       reason: "book-again",
       previousSlot: selectedSlot,
     });
-    setSelectedSlot(null);
+    clearSlotSelection();
     setRefreshToken((value) => value + 1);
     clearResumeQueryParam();
   };
@@ -771,7 +788,7 @@ export function BookingForm({
         reason: "cancel-booking",
         previousSlot: selectedSlot,
       });
-      setSelectedSlot(null);
+      clearSlotSelection();
       setResumeFailed(true);
       setError(null);
       setAvailabilityError(null);
@@ -847,7 +864,7 @@ export function BookingForm({
           reason: "submit-conflict",
           previousSlot: selectedSlot,
         });
-        setSelectedSlot(null);
+        clearSlotSelection();
         setRefreshToken((value) => value + 1);
         return;
       }
@@ -1211,6 +1228,7 @@ export function BookingForm({
             onChange={(event) => {
               setDate(event.target.value);
               setError(null);
+              setSubmitAttempted(false);
             }}
             required
             style={{

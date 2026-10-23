@@ -69,3 +69,5 @@ Test file: `tests/anchored/uc-6-booking-error-banner.test.tsx`
 | AC-42 | System shows the pick-another guidance when a slot is already taken. | V1 | `pnpm vitest run tests/anchored/uc-6-booking-error-banner.test.tsx -t "AC-42"` |
 | AC-43 | System clears a stored error when the Customer changes the date. | V1 | `pnpm vitest run tests/anchored/uc-6-booking-error-banner.test.tsx -t "AC-43"` |
 | AC-44 | System submits the booking when the Customer confirms with a slot selected. | V1 | `pnpm vitest run tests/anchored/uc-6-booking-error-banner.test.tsx -t "AC-44"` |
+| AC-45 | System hides the slot-selection error when the Customer changes the date. | V2 | `pnpm vitest run tests/anchored/uc-6-booking-error-banner.test.tsx -t "AC-45"` |
+| AC-46 | System reports no error on the form the Customer reaches by booking again. | V2 | `pnpm vitest run tests/anchored/uc-6-booking-error-banner.test.tsx -t "AC-46"` |
