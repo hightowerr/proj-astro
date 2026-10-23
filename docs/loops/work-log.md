@@ -1597,3 +1597,46 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: VERIFY for AC-39 to AC-46, in a fresh session. Browser TC1 to TC3 stay BLOCKED on
   shop subscription state; the owner is holding the database-write authorisation for that pass. No PR pushed.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0 (D4 was answered before this session).
+
+---
+
+## [2026-10-23] drift-audit + retro | booking error banner (UC-6, #84) — run ahead of VERIFY
+
+- **Picked up**: the owner asked for phases 4 and 5. I noted once that they normally follow a passing VERIFY
+  and that V2 has none, then ran them. The drift audit states that on its face and is amended, not closed,
+  if the fresh-session VERIFY of AC-39 to AC-46 finds more.
+- **DRIFT AUDIT, 5 divergences, 2 shortcuts (40%)**: `docs/signals/drift/booking-error-banner-wave-1.md`.
+  - D1 **SHORTCUT** (PLAN): V1 left `submitAttempted` un-reset, so flow 3a and R4 went unmet. Not a
+    transcription slip — the V1 plan argued for it in writing, so the plan and the code agreed with each
+    other and both disagreed with the spec. Returned to IMPLEMENT, closed by V2.
+  - D2 **SHORTCUT** (PLAN): the V1 plan claimed each `-t` command selected one test. Two of six ran all six.
+    Closed by V2's describe rename.
+  - D3 **EVOLUTION** (SPEC): BR-4 amended, BR-7 and flow 6a added, AC-45 and AC-46 registered, under D4.
+    Re-verification owed — the one open item in the audit.
+  - D4 **EVOLUTION** (PLAN): the chokepoint at four sites rather than D4's two named ones.
+  - D5 **EVOLUTION** (DOC): the verify prompt's stash method, corrected.
+- **40% is the highest shortcut ratio this project has recorded** (prior waves 0%, 0%, 0%, 20%). Under rule
+  8's 50% threshold, so no systemic-drift flag, but both shortcuts came from one cause worth naming: a plan
+  can assert something false and no gate will contradict it. `pnpm check`, the blocklist and 45 green tests
+  all passed over both. What caught them was a verifier who re-derived the behaviour from the spec rather
+  than from the plan. On this slice, self-verification would have shipped the defect.
+- **RETRO, architecture updates applied** (both queued by UC-6, neither deferred):
+  - `architecture-context.md` §10 **invariant 36** — a message shown to a user is derived from the condition
+    it describes, never stored independently of it; where the derivation needs a flag, clearing the condition
+    and resetting the flag are one function; guidance travels with its message.
+  - `code-standards.md` new **§User-Facing Messages** — four rules, placed before §API Routes.
+- **Patterns**: 1 new, `criterion-must-walk-the-defect-path`. It records the uncomfortable part honestly: the
+  V1 mutation check was sound and the conclusion was still wrong, because reverting a fix tests the criteria
+  you wrote and is silent about the one you did not. AC-43 covered flow 3a's *rule* and reached it by a route
+  that never latched the flag. Reuse recorded on `guard-by-construction` — `clearSlotSelection` is the same
+  move as `defineCronRoute`, one component instead of eleven files.
+- **Friction**: 1 signal, root cause **LOOP**, so copied to the vault upstream as
+  `proj-astro--verify-prompt-stash-method-on-committed-fix.md`. Verified it did not already exist before
+  copying.
+- **Hub budget**: `CLAUDE.md` is 70 lines, well under 150. No prune needed.
+- **Queued, not done**: UC-1 carries the same describe-block filter defect, so AC-1, AC-7, AC-8, AC-11, AC-12
+  and AC-15 do not isolate. Out of this slice's scope; recorded in the contract backlog. The registry's UC-1
+  AC-1 to AC-15 backfill is still owed from UC-2.
+- **Could not resolve**: VERIFY. Still owed in a fresh session for AC-39 to AC-46, and the slice does not
+  merge without it. Browser TC1 to TC3 stay BLOCKED on shop subscription state. No PR pushed.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
