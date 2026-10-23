@@ -6,7 +6,7 @@ Do not fix anything. Record exit codes as the evidence, then write the verdict.
 ## Setup
 
 1. Check out the branch under review: `fix/84-booking-error-banner` (cut from `origin/master` at 6e02f26,
-   2 commits, no PR).
+   6 commits, no PR). V1 is `4f8bc09`, V2 is `ef16ee9`; the rest are loop documents.
 2. `pnpm install` if needed.
    **Read `verify.md` first.** V1 failed VERIFY on 2026-10-23 on coverage. V2 closes that finding, so you
    are verifying both slices together: AC-39 to AC-46.
@@ -55,8 +55,7 @@ that defect; V2 renamed the block to fix it, so check the counts rather than tru
 
 ## Adversarial checks
 
-**1. Do the criteria discriminate?** Six green tests prove nothing if they would pass without the fix.
-Stash the component change and re-run the suite:
+**1. Do the criteria discriminate?** Eight green tests prove nothing if they would pass without the fix.
 
 The fix is **committed**, not sitting in the working tree, so `git stash` finds nothing to save and the
 suite then runs against the fixed code and passes — which reads as "every criterion is vacuous". Revert by
@@ -94,10 +93,15 @@ exactly one hit, inside the 409 branch. Confirm the six remaining `setError` sit
 674, 850, 900, 918 — set no `hint`, so payment, resume and creation failures render no slot advice.
 
 **5. Was BR-6 actually held?** Read both diffs:
-`git show 4f8bc09 -- src/components/booking/booking-form.tsx` (V1) and the V2 commit. V1 should be eight
+`git show 4f8bc09 -- src/components/booking/booking-form.tsx` (V1) and
+`git show ef16ee9 -- src/components/booking/booking-form.tsx` (V2). V1 should be eight
 edits and nothing else: no change to the availability effect or its dependency
 list, no `logBookingDiagnostic` call added, moved or removed (D3 was "keep all"), and no change to
-`handleBookAgain` or `handleCancelBooking`, which already cleared the error.
+`handleBookAgain` or `handleCancelBooking`, which already cleared the error. V2 should add `useCallback` to
+the `react` import, add `clearSlotSelection` and its effect dependency, route four clearing sites through it,
+and add one line to the date `onChange` — nothing else. Note that V2 touches `handleCancelBooking`, which D4
+did not name; the drift audit flags it as a PLAN evolution, and you should judge whether a criterion is owed
+for the cancel path.
 
 **5b. Can the attempt flag still latch? (V2)** This is where V1 failed, so press on it. `grep -n
 "setSubmitAttempted\|setSelectedSlot(null)" src/components/booking/booking-form.tsx`. Every site that
@@ -136,7 +140,7 @@ September could not reproduce the bug.
 ## Verdict
 
 Write `docs/shaping/booking-error-banner/verify-v2.md` (leave V1's `verify.md` in place as the record of the failure): PASS / PASS WITH FLAGS / FAIL, each AC's exit code,
-the four gate results, the seven adversarial findings, the browser outcomes (or BLOCKED with the reason),
+the four gate results, the seven adversarial findings (1, 2, 3, 4, 5, 5b, 6), the browser outcomes (or BLOCKED with the reason),
 and any trajectory flags. Then update the loop contract and append a work-log entry.
 
 A behaviour deviation on a spec-anchored slice is a decision owed: stop, log it to
