@@ -18,6 +18,7 @@ A customer with a slot selected must never be told to select a slot. Verify inde
 - Shaping: docs/shaping/booking-error-banner/booking-error-banner-shape.md (CURRENT, shapes A, B, C; C selected)
 - Use case: docs/use-cases/UC-6-booking-error-banner.md (AC-39 to AC-44)
 - Plans: docs/shaping/booking-error-banner/V1-plan.md
+- Verify prompt: docs/shaping/booking-error-banner/verify-prompt.md (fresh session; AC-39 to AC-44, six adversarial checks, TC1 to TC3 in a browser)
 - Criteria registry: docs/context/anchored-criteria.md (UC-6 rows added; UC-1 backfill still owed)
 - Branch: fix/84-booking-error-banner (cut from origin/master at 6e02f26)
 - Previous loop: cron-execution (#118) and its four follow-on slices, LIVE on master and production 2026-10-21. History in the timeline below.

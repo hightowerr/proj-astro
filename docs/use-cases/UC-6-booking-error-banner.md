@@ -2,7 +2,7 @@
 
 **Rigor:** spec-anchored. **Issue:** #84. **Shaping:** [booking-error-banner-shape.md](../shaping/booking-error-banner/booking-error-banner-shape.md).
 **Status:** **shape:approved 2026-10-22 (owner).** Shape C selected. D1, D2 and D3 answered. V1 implemented
-2026-10-22. VERIFY owed in a fresh session.
+2026-10-22. VERIFY owed in a fresh session — see [verify-prompt.md](../shaping/booking-error-banner/verify-prompt.md).
 
 ## Actors
 
