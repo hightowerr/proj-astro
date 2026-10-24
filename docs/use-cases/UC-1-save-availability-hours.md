@@ -62,6 +62,13 @@ The availability settings page: timezone, slot length, default buffer, and weekl
 
 The exit code of each command is the evidence. Test names start with the AC ID, so `-t` selects each one.
 
+> **Corrected 2026-10-24.** The three suite names carried AC ranges — `(AC-1 to AC-7)`, `(AC-8 to AC-11)`,
+> `(AC-12 to AC-15)` — and `-t` matches suite names too, so the commands for AC-1, AC-7, AC-8, AC-11, AC-12
+> and AC-15 each ran their whole block rather than one test. Six of these fifteen rows were not evidence for
+> the criterion they name. The ranges were removed and all fifteen commands verified to report
+> `1 passed | N skipped`. The invariant is now held by `tests/anchored/criteria-isolation.test.ts`. Found
+> while fixing the same defect in UC-6 (#84).
+
 | ID | Criterion | Slice | Verification command |
 |----|-----------|-------|----------------------|
 | AC-1 | System rejects a save when any open day closes at or before it opens. | V1 | `pnpm vitest run tests/anchored/uc-1-save-availability.test.ts -t "AC-1"` |

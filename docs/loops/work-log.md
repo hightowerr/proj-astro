@@ -1697,3 +1697,41 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Queued, still owed**: UC-1's describe blocks carry the same filter defect (AC-1, AC-7, AC-8, AC-11, AC-12,
   AC-15 do not isolate), and the criteria registry's UC-1 AC-1 to AC-15 backfill is outstanding from UC-2.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-24] chore | anchored criteria isolation — six UC-1 commands were not evidence
+
+- **Picked up**: after PR #137 merged, the queued UC-1 filter defect. UC-6's VERIFY had found two commands
+  that ran six tests each; the same shape was visible in UC-1 and had never been measured.
+- **Measured before changing anything.** Swept all seven `uc-*` criteria files and computed, from the suite
+  and test names, how many tests each AC identifier matches. UC-1 was the only affected file:
+  `AC-1` and `AC-7` matched 7 tests each; `AC-8`, `AC-11`, `AC-12` and `AC-15` matched 4 each. UC-2 to UC-6
+  all isolate cleanly. Confirmed two of the six empirically before touching the code — `-t "AC-1"` really
+  did report `Tests 7 passed (7)`.
+- **So six of UC-1's fifteen rows were never evidence for the criterion they name.** Their exit code meant
+  "every test in the block passed". That is a weaker claim than the registry promises, and it is the same
+  defect that let UC-6's V1 ship a real bug behind green criteria.
+- **Fix**: removed the AC ranges from the three UC-1 suite names. Verified all 15 commands empirically, one
+  run each — every one now reports `1 passed | N skipped`.
+- **Guard**: new `tests/anchored/criteria-isolation.test.ts`. It computes the substring match vitest itself
+  performs and fails when an AC identifier resolves to more than one test, for every `uc-*` criteria file. A
+  rename alone would have left the convention unguarded, and the next file with a range in its suite name
+  would have reintroduced it silently. `guard-by-construction` again.
+- **Proved the guard guards**: reintroduced `(AC-1 to AC-7)`, ran it, and it failed with
+  `expected [ 'AC-1 matches 7', 'AC-7 matches 7' ] to deeply equal []`. Restored and re-ran clean. A guard
+  nobody has seen fail is a guess.
+- **The guard's first draft was wrong, and the guard caught it.** It also asserted that every test in a
+  criteria file is named after a criterion. UC-2 failed: it holds one legitimate supporting unit test,
+  `authorizeCronRequest returns null for an authorized caller`, which is not a criterion and should not be
+  renamed. I had encoded a convention the project does not hold. Dropped that assertion rather than force a
+  rename; isolation is the real invariant, and it already catches a supporting test whose name contains an AC
+  identifier, because that would make the criterion's command select two tests.
+- **Gates**: `pnpm check` 0 errors (the 2 known pre-existing import-order warnings), `pnpm test:anchored`
+  **55/55 across 8 files** (47 criteria + 8 guard assertions), `pnpm blocklist` pass.
+- **No criterion's behaviour changed.** Only suite names, so every UC-1 test still asserts exactly what it
+  did. The six commands now mean what the registry says they mean.
+- **Could not resolve**: nothing. **Still owed**: the registry's UC-1 AC-1 to AC-15 backfill, outstanding
+  since UC-2 created the registry — all fifteen rows are now verified, so it is transcription. And #122
+  TC2 to TC4 for the cron work, which need a real nightly cycle.
+- **Shaping minutes**: 0 (chore, not a shaped slice). **Ambiguity stops**: 0.
