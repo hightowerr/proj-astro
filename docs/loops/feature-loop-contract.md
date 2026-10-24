@@ -28,7 +28,7 @@ A customer with a slot selected must never be told to select a slot. Verify inde
 - V1 verify report: docs/shaping/booking-error-banner/verify.md (FAIL on coverage)
 - Drift: docs/signals/drift/booking-error-banner-wave-1.md (40% shortcuts — the highest this project has recorded)
 - Criteria registry: docs/context/anchored-criteria.md (UC-6 rows added; UC-1 backfill still owed)
-- Branch: fix/84-booking-error-banner (cut from origin/master at 6e02f26)
+- Branch: fix/84-booking-error-banner (cut from origin/master at 6e02f26). **Pushed 2026-10-24, PR #137 open against master.**
 - Previous loop: cron-execution (#118) and its four follow-on slices, LIVE on master and production 2026-10-21. History in the timeline below.
 
 ### Key SHAPE finding
