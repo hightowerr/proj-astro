@@ -33,6 +33,17 @@
 - Reference tokens through their Tailwind utility names: `bg-base`, `text-copy-primary`, `border-surface-border`, `text-brand`, etc.
 - Maintain the border radius scale: `rounded-xl` for small elements/controls, `rounded-3xl` for cards/sheets, `rounded-full` for pills.
 
+## User-Facing Messages
+
+- Derive a message from the condition it describes. Do not store it in state that a later action must
+  remember to clear. A stored message outlives its condition the first time a code path forgets it (#84).
+- Where a derivation needs a flag, make clearing the condition and resetting the flag **one function**. Two
+  separate calls become one call the next author forgets.
+- Guidance beneath a message travels with the message, as an optional field on the error value. Do not
+  hard-code a second line into the component that renders the banner, or every error inherits advice written
+  for one of them (#84: a payment failure told the customer to pick a different time slot).
+- A message that names a corrective action must disappear when the user performs that action.
+
 ## API Routes
 
 - Validate and parse request input before any logic runs.
