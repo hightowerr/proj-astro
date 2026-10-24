@@ -89,8 +89,10 @@ conflict error and the derived slot-required condition are true at once. Confirm
 tell a customer to select a slot when the real problem is that someone took theirs.
 
 **4. Is the guidance confined to the conflict?** `grep -n "select a different time slot" src/` must return
-exactly one hit, inside the 409 branch. Confirm the six remaining `setError` sites — around lines 620, 658,
-674, 850, 900, 918 — set no `hint`, so payment, resume and creation failures render no slot advice.
+exactly one hit, inside the 409 branch (line 860 after V2). Confirm the six remaining `setError` sites — 651,
+689, 705, 882, 932 and 950 after V2 — set no `hint`, so payment, resume and creation failures render no slot
+advice. Find them with `grep -n "setError({" src/components/booking/booking-form.tsx` rather than trusting
+these numbers; they moved once already between V1 and V2.
 
 **5. Was BR-6 actually held?** Read both diffs:
 `git show 4f8bc09 -- src/components/booking/booking-form.tsx` (V1) and

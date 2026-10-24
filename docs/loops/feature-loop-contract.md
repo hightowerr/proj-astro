@@ -12,7 +12,7 @@ A customer with a slot selected must never be told to select a slot. Verify inde
 - Loop copy: v2.3 re-copied from the second-brain vault 2026-09-24 (jumps from v2). Check with `python3 scripts/loop-copies.py` in the vault.
 - Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
 - Wave: 1 of 1
-- Phase: **V2 IMPLEMENTED 2026-10-23. DRIFT AUDITED (3 evolution / 2 shortcut, 40%) and RETRO applied 2026-10-23, both ahead of VERIFY at the owner's instruction. VERIFY of AC-39 to AC-46 is the one open item; the slice does not merge without it.** D4 answered 2026-10-23 (owner): flow 3a governs. V1 VERIFY complete 2026-10-23 — verdict FAIL. shape:approved 2026-10-22 (owner). Shape C selected. D1, D2 and D3 answered. V1 IMPLEMENTED 2026-10-22. VERIFY ran in a fresh session: AC-39 to AC-44 all exit 0, all three gates pass, all six adversarial checks pass, and the discrimination test confirms three discriminating criteria plus three regression guards. The slice fails on coverage: UC-6 flow 3a and R4 are unmet, because the derived slot-required banner survives a date change. See `docs/shaping/booking-error-banner/verify.md`. **D4 is answered**, so the slice returns to IMPLEMENT as V2:
+- Phase: **VERIFY COMPLETE 2026-10-24 (fresh session) — verdict PASS WITH FLAGS. The slice is clear to merge (V1 + V2 together).** AC-39 to AC-46 all exit 0, each isolated to one test; all four gates pass (47/47 anchored, no `exhaustive-deps` warning); all seven adversarial checks hold, discrimination confirmed by reverting to pre-V1 and V1 by ref; browser TC1, TC2, TC2b and TC3 all PASS on one scoped, owner-authorised and reverted production write. Four non-blocking trajectory flags, no deviation, no decision owed. See `docs/shaping/booking-error-banner/verify-v2.md`. V2 IMPLEMENTED 2026-10-23. DRIFT AUDITED (3 evolution / 2 shortcut, 40%) and RETRO applied 2026-10-23, both ahead of VERIFY at the owner's instruction. D4 answered 2026-10-23 (owner): flow 3a governs. V1 VERIFY complete 2026-10-23 — verdict FAIL. shape:approved 2026-10-22 (owner). Shape C selected. D1, D2 and D3 answered. V1 IMPLEMENTED 2026-10-22. VERIFY ran in a fresh session: AC-39 to AC-44 all exit 0, all three gates pass, all six adversarial checks pass, and the discrimination test confirms three discriminating criteria plus three regression guards. The slice fails on coverage: UC-6 flow 3a and R4 are unmet, because the derived slot-required banner survives a date change. See `docs/shaping/booking-error-banner/verify.md`. **D4 is answered**, so the slice returns to IMPLEMENT as V2:
   reset `submitAttempted` in the date `onChange` and in `handleBookAgain`, and anchor AC-45 and AC-46. UC-6 is
   amended under that approval — BR-4 now covers a derived error, BR-7 and flow 6a are added. **V2 landed as
   one `clearSlotSelection` chokepoint called at all four sites that clear the selection**, not the two sites
@@ -24,7 +24,7 @@ A customer with a slot selected must never be told to select a slot. Verify inde
 - Shaping: docs/shaping/booking-error-banner/booking-error-banner-shape.md (CURRENT, shapes A, B, C; C selected)
 - Use case: docs/use-cases/UC-6-booking-error-banner.md (AC-39 to AC-46)
 - Plans: docs/shaping/booking-error-banner/V1-plan.md, V2-plan.md
-- Verify prompt: docs/shaping/booking-error-banner/verify-prompt.md (fresh session; AC-39 to AC-46, six adversarial checks, TC1 to TC3 in a browser). **Its stash instruction is wrong — see the friction signal; use `git checkout <ref> -- <path>` instead.**
+- Verify prompt: docs/shaping/booking-error-banner/verify-prompt.md (fresh session; AC-39 to AC-46, six adversarial checks, TC1 to TC3 in a browser). Its discrimination method reverts by ref (`git checkout <ref> -- <path>`); the original `git stash` instruction was wrong on a committed fix and was corrected in b98930b.
 - V1 verify report: docs/shaping/booking-error-banner/verify.md (FAIL on coverage)
 - Drift: docs/signals/drift/booking-error-banner-wave-1.md (40% shortcuts — the highest this project has recorded)
 - Criteria registry: docs/context/anchored-criteria.md (UC-6 rows added; UC-1 backfill still owed)
@@ -44,17 +44,16 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 | Wave | Slices | Status |
 |------|--------|--------|
 | 1 | booking-error-banner V1 (AC-39 to AC-44). One slice: every part touches the same component and the same banner, and no part demos alone. | IMPLEMENTED 2026-10-22. VERIFIED FAIL 2026-10-23 — all six criteria and all three gates pass, flow 3a and R4 unmet. D4 answered. |
-| 1 | booking-error-banner V2 (AC-45, AC-46). One `clearSlotSelection` chokepoint, so no site clears the selection without forgetting the attempt. | IMPLEMENTED + DRIFT AUDITED + RETRO applied 2026-10-23. VERIFY owed for AC-39 to AC-46. |
+| 1 | booking-error-banner V2 (AC-45, AC-46). One `clearSlotSelection` chokepoint, so no site clears the selection without forgetting the attempt. | VERIFIED PASS WITH FLAGS 2026-10-24 (fresh session) across AC-39 to AC-46 + DRIFT AUDITED + RETRO applied 2026-10-23. Clear to merge (V1 + V2 together). |
 | 1 | cron-execution V1 transport (AC-16 to AC-23), then V2 schedule (AC-24). Sequential: V2 is pointless until V1 lands. | VERIFIED PASS WITH FLAGS + DRIFT AUDITED + RETRO applied. LIVE on production 2026-10-21. |
 | 1 | V1 save outcome (AC-1 to AC-11), then V2 live row check (AC-12 to AC-15). Sequential: same files. | VERIFIED PASS + DRIFT AUDITED + RETRO applied. Merged as PR #117. Staging TC1–TC6 remain. |
 
 ## Backlog
-- Waves remaining: 0. booking-error-banner V1 implemented 2026-10-22 (VERIFIED FAIL 2026-10-23); V2 implemented, drift audited and RETRO'd 2026-10-23.
-- **Next action: a fresh session verifies AC-39 to AC-46.** V2 is implemented: `clearSlotSelection` at all
-  four sites that clear the selection, plus an explicit reset in the date `onChange` per D4. AC-45 and AC-46
-  each fail against V1 (4f8bc09) and pass against V2, checked by reverting the component rather than assumed.
-  V1 does not merge on its own; V1 and V2 merge together once independently verified. The
-  `current-issues.md` entry stays open until then — it reads "fix implemented, VERIFY owed", not resolved.
+- Waves remaining: 0. booking-error-banner V1 implemented 2026-10-22 (VERIFIED FAIL 2026-10-23); V2 implemented, drift audited and RETRO'd 2026-10-23; VERIFIED PASS WITH FLAGS 2026-10-24 across AC-39 to AC-46.
+- **Next action: merge V1 and V2 together.** VERIFY is complete (fresh session, `verify-v2.md`): eight criteria
+  at exit 0, four gates green, seven adversarial checks held, and all four browser checks PASS. The
+  `current-issues.md` entry is resolved. No decision is owed. V1 does not merge on its own; V1 and V2 merge
+  together.
 - **The test-filter defect is fixed**: the describe block carries no AC identifier, and all eight commands
   were checked to report `1 passed | 7 skipped`. **The same defect is live in UC-1** —
   `(AC-1 to AC-7)`, `(AC-8 to AC-11)` and `(AC-12 to AC-15)` mean AC-1, AC-7, AC-8, AC-11, AC-12 and AC-15 do
@@ -109,9 +108,9 @@ C5 clear on date change / slot click ─→ V1
 ```
 
 ## Critical path
-✅ `shape:approved` → ✅ V1 → ❌ VERIFY FAIL (coverage) → ✅ D4 → ✅ V2 → ✅ DRIFT AUDIT → ✅ RETRO → **VERIFY (fresh session, AC-39 to AC-46)** → merge.
+✅ `shape:approved` → ✅ V1 → ❌ VERIFY FAIL (coverage) → ✅ D4 → ✅ V2 → ✅ DRIFT AUDIT → ✅ RETRO → ✅ VERIFY PASS WITH FLAGS (fresh session, AC-39 to AC-46, 2026-10-24) → **merge**.
 
-Phases 4 and 5 ran before phase 3 at the owner's instruction. The drift audit says so on its face and is amended, not closed, if VERIFY finds more.
+Phases 4 and 5 ran before phase 3 at the owner's instruction. VERIFY found no further divergence, so the drift audit stands unamended.
 
 ## Architecture context updates needed (apply in RETRO)
 Queued by UC-6, applied 2026-10-23 (RETRO):

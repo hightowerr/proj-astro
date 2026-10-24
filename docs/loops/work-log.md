@@ -4,6 +4,23 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-10-24] verify | booking-error-banner V1 + V2 (#84)
+
+- **Picked up**: Phase 3 VERIFY for UC-6 booking-error-banner, V1 and V2 together (AC-39 to AC-46), on `fix/84-booking-error-banner` (at `b98930b`; component commits V1 `4f8bc09`, V2 `ef16ee9`). Independent verifier, fresh session. Did not implement the slice.
+- **Result**: **PASS WITH FLAGS** — written up in `docs/shaping/booking-error-banner/verify-v2.md` (V1's `verify.md` left in place as the record of the failure). The V1 coverage failure is closed; the slice is clear to merge V1 + V2 together.
+  - **Criteria**: AC-39 to AC-46 all exit 0, each isolated to one test (`1 passed | 7 skipped`). The V1 describe-block filter defect is fixed — the block is renamed `UC-6 booking error banner`, so `-t "AC-39"` and `-t "AC-44"` now select one test each, confirmed.
+  - **Gates**: `pnpm check` 0 errors (2 declared pre-existing import-order warnings, no `react-hooks/exhaustive-deps` warning), `pnpm blocklist` pass (7 commits vs origin/master, `BASE` unset), `pnpm test:anchored` 47/47 across 7 files (V1's 45 plus AC-45, AC-46).
+  - **Adversarial checks (7, all hold)**: discrimination done by reverting with `git checkout <ref> -- <path>` (the committed fix makes `git stash` a no-op). Against pre-V1 (`4f8bc09^`): AC-39, AC-41, AC-43 FAIL and AC-45 FAIL, while AC-40, AC-42, AC-44, AC-46 pass as BR-6 guards. Against V1-only (`4f8bc09`): AC-45 and AC-46 both FAIL — the exact latch defect V1 shipped, now indicted. Tree restored byte-identical (`git hash-object` = `f4999e9e…` for worktree, HEAD and backup), index reset, 47/47 re-run. `grep` confirms one slot-message site (the `SLOT_REQUIRED` constant) and one guidance site (inside the 409 branch); the six other `setError({…})` sites set no hint. The 409 wins in `bannerError` via `??` precedence. V1 is eight edits, V2 is the six-part change (`useCallback` import, `clearSlotSelection`, its effect dep, four clearing sites routed through it, one date-`onChange` reset) and nothing else — BR-6 holds. The attempt flag cannot latch: `setSubmitAttempted(true)` only in the submit guard, the sole `setSelectedSlot(null)` inside `clearSlotSelection`, every clear path routed through it — BR-7 holds, no finding. Deps `@testing-library/react`, `@testing-library/jest-dom`, `jsdom` all real and installed; the test mocks only `next/navigation` and `global.fetch`; no `@stripe/*` mock. **No hallucinated dependency.**
+  - **Cancel-path judgment**: V2 routes `handleCancelBooking` through `clearSlotSelection` (a PLAN evolution D4 did not name, already flagged by the drift audit). **No criterion is owed** — the cancel path is reachable only from the payment step, where a prior slot-bearing submit means `submitAttempted` is already false, so it changes no observable banner behaviour.
+  - **Browser TC1, TC2, TC2b, TC3**: all **PASS** on the real form at `/book/trimz`. TC1 — banner appears on the first empty Confirm, clears the instant a slot is selected (the exact #84 screen). TC2 — the derived banner clears on a date change (the V1 bug, AC-45). TC2b — the fresh form after Book again carries no banner (BR-7, AC-46). TC3 — a slot-selected booking confirms.
+  - **Trajectory flags (4, non-blocking)**: the jsdom tests bypass native `required` validation (`fireEvent.submit` skips the gate a real browser enforces), so they would not catch a regression that moved the slot check behind native validation — observation, not a defect; the `handleCancelBooking` PLAN evolution (judged no criterion owed); stale `setError` line numbers in the verify prompt (~30 lines off after V2); the prompt's `git stash` method still cannot work on a committed fix.
+- **Owner-authorised production write (used this pass)**: the owner confirmed using the held authorisation now that V2 has landed. Named before writing: `UPDATE shops SET subscription_status='active' WHERE slug='trimz'` (read first as `trialing`/`trial_ends_at 2026-09-23`, expired; `trial_ends_at` untouched). Reverted after the run to `trialing`; both shop rows confirmed matching the pre-run read. TC3's test appointment (`b5cde3c0…`, slot 2026-10-25 12:00 UTC) and its manage token and two `message_log` rows were deleted in one scoped transaction; both log rows had failed before any delivery (SMS `consent_missing`, email rejected for `example.com`). The customer row was preserved — it holds two other appointments. Production left as found, slot freed.
+- **Unresolved**: nothing blocking. The slice is clear to merge (V1 + V2 together). `current-issues.md` #84 entry resolved by this VERIFY.
+- **Shaping minutes**: 0 — VERIFY phase, no shaping.
+- **Ambiguity stops**: 1 (whether to use the held production-write authorisation for the browser checks — asked the owner, who chose to use it).
+
+---
+
 ## [2026-10-23] verify | booking-error-banner V1 (#84)
 
 - **Picked up**: Phase 3 VERIFY for UC-6 booking-error-banner V1 on `fix/84-booking-error-banner` (at `637ee5d`, component commit `4f8bc09`). Independent verifier, fresh session. Did not implement the slice. Changed no source file.
@@ -1639,4 +1656,44 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   AC-1 to AC-15 backfill is still owed from UC-2.
 - **Could not resolve**: VERIFY. Still owed in a fresh session for AC-39 to AC-46, and the slice does not
   merge without it. Browser TC1 to TC3 stay BLOCKED on shop subscription state. No PR pushed.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-24] retro addendum | booking error banner (UC-6, #84) — VERIFY PASS WITH FLAGS, audit amended
+
+- **Picked up**: the independent VERIFY of V1 + V2 returned **PASS WITH FLAGS** and cleared the slice to
+  merge. The drift audit had been written ahead of VERIFY at the owner's instruction, and had promised in
+  writing to be amended rather than closed if VERIFY found more. Honoured that.
+- **VERIFY result**: 8 of 8 criteria at exit 0, each isolated to one test (`1 passed | 7 skipped`, so the V2
+  describe rename holds); 4 of 4 gates; 7 of 7 adversarial checks; **4 of 4 browser checks** including TC1
+  against the real form, on one scoped and reverted production write; 0 behaviour deviations; 0 decisions
+  owed; 4 non-blocking trajectory flags.
+- **The V1 coverage gap is closed and proven closed**: the verifier reverted the component by ref and
+  confirmed AC-45 and AC-46 each exit non-zero against V1 and exit 0 against V2. No criterion the implementer
+  called discriminating turned out vacuous.
+- **Drift audit amended**: no sixth divergence. D3's open item (re-verification of the SPEC evolution) is
+  closed. Classifications and the 40% shortcut ratio are unchanged.
+- **The audit's own wrong claim, kept rather than quietly dropped**: I had written that
+  `handleCancelBooking` "did produce the screen BR-7 forbids". The verifier showed it cannot — cancel is
+  reachable only from the payment step, which requires a prior slot-bearing successful submit, so
+  `submitAttempted` is already false by then. The change stays as defensive consistency with no observable
+  behaviour, and no criterion is owed. My justification for including it was overstated; the audit now says
+  so under D4, because an audit that deletes its own errors is worth less than one that records them.
+- **Flags handled in RETRO, not returned to IMPLEMENT** (rule 6):
+  - Flag 1 → new friction `anchored-component-tests-bypass-native-validation.md` (CODEBASE). The suite drives
+    `fireEvent.submit(form)`, which skips the browser's constraint check, so it exercises a submission the
+    customer cannot make — in a browser the `required` details must be filled before the handler runs. Correct
+    behaviour either way, but the suite would miss a regression that moved the slot check behind validation.
+    The pattern came from UC-1, where the form has no `required` inputs and the two are equivalent; it was
+    reused without re-checking what made it safe.
+  - Flag 3 → corrected the prompt's stale `setError` line numbers and told future verifiers to grep instead.
+  - Flag 4 → already fixed in b98930b before this run; the verifier read the earlier text. Contract note
+    corrected, since it still described the prompt as broken.
+- **Loop status**: SHAPE → IMPLEMENT → VERIFY (FAIL) → IMPLEMENT → VERIFY (PASS WITH FLAGS) → DRIFT AUDIT →
+  RETRO, all complete. 2 friction signals, 1 new pattern, 2 architecture updates applied.
+- **Could not resolve**: the merge. Branch `fix/84-booking-error-banner` is 6 commits local with no PR, and
+  pushing is the owner's call. #84 closes with it.
+- **Queued, still owed**: UC-1's describe blocks carry the same filter defect (AC-1, AC-7, AC-8, AC-11, AC-12,
+  AC-15 do not isolate), and the criteria registry's UC-1 AC-1 to AC-15 backfill is outstanding from UC-2.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.

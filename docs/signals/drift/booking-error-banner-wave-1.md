@@ -2,13 +2,15 @@
 
 **Date**: 2026-10-23
 **Feature**: the booking form's error banner tells the truth (V1 + V2)
-**Verdict under audit**: V1 **VERIFY FAIL on coverage**, 2026-10-23 (independent fresh session). V2 implemented
-the same day; **V2 has no independent VERIFY yet.**
+**Verdict under audit**: V1 **VERIFY FAIL on coverage**, 2026-10-23. V2 **VERIFY PASS WITH FLAGS**,
+2026-10-24 (independent fresh session, AC-39 to AC-46).
 **Evolution/shortcut ratio**: PLAN 1/2, SPEC 1/0, DOC 1/0. **Shortcuts 40% (2 of 5).**
 
-> **This audit runs ahead of a passing VERIFY**, at the owner's instruction. Phase 4 normally follows a PASS.
-> The divergences below are stable facts about plan-versus-code and need no verdict, but if the fresh-session
-> VERIFY of AC-39 to AC-46 finds anything further, this document is amended rather than treated as closed.
+> **Amended 2026-10-24.** This audit was first written ahead of VERIFY, at the owner's instruction, and said
+> it would be amended rather than closed if the fresh-session VERIFY found more. It did not find a sixth
+> divergence: 8 of 8 criteria at exit 0, 4 of 4 gates, 7 of 7 adversarial checks, 4 of 4 browser checks, 0
+> behaviour deviations, 0 decisions owed, 4 non-blocking trajectory flags. The amendments below close D3's
+> open item and record the verifier's ruling on D4. The classifications and the ratio are unchanged.
 
 ---
 
@@ -53,8 +55,10 @@ the same day; **V2 has no independent VERIFY yet.**
 - Classification: **EVOLUTION**
 - Re-approval: D4, answered by the owner 2026-10-23 — "yes, flow 3a governs". Recorded in the shaping doc's
   decision table and in `verify.md`.
-- Re-verification: **owed.** AC-45 and AC-46 pass locally and each fails against V1 (4f8bc09), but the
-  implementing agent's run is not verification. This is the one open item in this audit.
+- Re-verification: **done, 2026-10-24.** The independent verifier reverted the component by ref and
+  confirmed AC-45 and AC-46 each exit non-zero against V1 (`1 failed | 7 skipped`) and exit 0 here, so both
+  criteria indict the code they were written for. Browser TC2 and TC2b passed against the real form. No
+  criterion the implementer called discriminating turned out vacuous. This audit has no open items.
 
 ### D4 — The reset became one chokepoint at four sites, not two named ones (PLAN)
 
@@ -69,9 +73,16 @@ the same day; **V2 has no independent VERIFY yet.**
   "correct only while every site that invalidates it remembers to clear it" — reappearing one level up, in
   the mechanism chosen to fix it. The chokepoint contradicts no business rule and satisfies BR-7 on one more
   path.
-- `handleCancelBooking` was **not** named in D4 and did produce the screen BR-7 forbids. Flagged at
-  implementation time rather than absorbed quietly. No criterion covers the cancel path; the verifier should
-  decide whether one is owed.
+- `handleCancelBooking` was **not** named in D4. Flagged at implementation time rather than absorbed quietly,
+  and referred to the verifier to rule on whether a criterion was owed.
+- **Verifier's ruling, 2026-10-24: no criterion is owed, and my framing of this site was wrong.** I recorded
+  that `handleCancelBooking` "did produce the screen BR-7 forbids". It cannot. The cancel path is reachable
+  only from the payment step, which requires a prior slot-bearing successful submit, so `submitAttempted` is
+  already false by the time cancel runs. Routing it through `clearSlotSelection` changes no banner any
+  customer can see — it is a defensive consistency change with no observable behaviour, and there is no
+  reachable behaviour to anchor a criterion to. The change stays; the justification I gave for it was
+  overstated. Recorded here because an audit that quietly drops its own wrong claim is worth less than one
+  that keeps it.
 
 ### D5 — The verifier prompt's discrimination method could not work (DOC)
 
@@ -107,8 +118,22 @@ self-verification would have shipped the defect.
   `setError` sites, correct `??` precedence, eight edits and nothing else, no hallucinated dependency.
 - The derived-banner mechanism itself was never in question. The failure was in the latch feeding it.
 
+## Trajectory flags from VERIFY (2026-10-24)
+
+Four, all non-blocking, none a divergence. Handled in RETRO rather than returned to IMPLEMENT (rule 6):
+
+1. **The anchored tests bypass native form validation.** `fireEvent.submit(form)` skips the browser's
+   constraint check, so the suite exercises a submission the customer cannot make — in a browser the
+   `required` details must be filled before the handler runs at all. Behaviour under test is correct either
+   way. Logged as friction `anchored-component-tests-bypass-native-validation.md` (CODEBASE).
+2. **`handleCancelBooking`** — ruled on above under D4.
+3. **Stale line numbers in the verify prompt** (the hint-free `setError` sites moved between V1 and V2).
+   Corrected, and the prompt now tells the verifier to grep rather than trust the numbers.
+4. **The prompt's `git stash` method** — already corrected in b98930b, before this run; the verifier read the
+   earlier text. Covered by the existing LOOP friction signal.
+
 ## Context files
 
-Both of UC-6's queued architecture updates are applied in RETRO (see the work log): invariant 36 in
-`architecture-context.md` §10, and a `code-standards.md` rule that per-message guidance travels with the
-message. No further architecture update owed by this slice.
+Both of UC-6's queued architecture updates were applied in RETRO on 2026-10-23: invariant 36 in
+`architecture-context.md` §10, and the `code-standards.md` §User-Facing Messages section. VERIFY added no
+further architecture update. No update owed by this slice.
