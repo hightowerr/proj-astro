@@ -44,7 +44,7 @@ const renderForm = (
   return { ...utils, form };
 };
 
-describe("UC-1 availability form outcome (AC-8 to AC-11)", () => {
+describe("UC-1 availability form outcome", () => {
   it("AC-8 shows 'Saved' beside the Save button after a successful save", async () => {
     const action = vi.fn().mockResolvedValue({ ok: true });
     const { form } = renderForm(action);
@@ -113,7 +113,7 @@ describe("UC-1 availability form outcome (AC-8 to AC-11)", () => {
   });
 });
 
-describe("UC-1 availability form live check (AC-12 to AC-15)", () => {
+describe("UC-1 availability form live check", () => {
   const neverCalled = () => vi.fn().mockResolvedValue({ ok: true });
 
   it("AC-12 shows an error as soon as a day's close is at or before its open", async () => {

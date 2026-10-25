@@ -3,6 +3,12 @@
 Every spec-anchored criterion, its verification command and its test. A verifier runs the command and
 reads the exit code as the evidence.
 
+**A command must select one test.** `vitest -t <pattern>` matches a substring of a test's full name, which
+includes its suite names, so an AC identifier in a `describe` name makes that criterion's command run the
+whole block and its exit code mean "all of them passed". `tests/anchored/criteria-isolation.test.ts` holds
+that invariant for every `uc-*` criteria file and fails if an AC identifier resolves to more than one test.
+Expect `1 passed | N skipped` from any command here.
+
 Backfill owed: UC-1 holds AC-1 to AC-15 in its own file. Those rows belong here. This registry starts at
 UC-2 because UC-2 created it.
 

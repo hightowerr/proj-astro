@@ -68,7 +68,7 @@ const buildFormData = (days: Record<number, DaySpec> = {}) => {
   return formData;
 };
 
-describe("UC-1 save availability (AC-1 to AC-7)", () => {
+describe("UC-1 save availability", () => {
   beforeEach(() => {
     vi.clearAllMocks();
 

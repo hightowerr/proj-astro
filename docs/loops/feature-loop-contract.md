@@ -55,9 +55,12 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
   `current-issues.md` entry is resolved. No decision is owed. V1 does not merge on its own; V1 and V2 merge
   together.
 - **The test-filter defect is fixed**: the describe block carries no AC identifier, and all eight commands
-  were checked to report `1 passed | 7 skipped`. **The same defect is live in UC-1** —
-  `(AC-1 to AC-7)`, `(AC-8 to AC-11)` and `(AC-12 to AC-15)` mean AC-1, AC-7, AC-8, AC-11, AC-12 and AC-15 do
-  not isolate. Out of this slice's scope, not fixed, and queued here.
+  were checked to report `1 passed | 7 skipped`. **The same defect was live in UC-1 and is now fixed** —
+  `(AC-1 to AC-7)`, `(AC-8 to AC-11)` and `(AC-12 to AC-15)` meant AC-1, AC-7, AC-8, AC-11, AC-12 and AC-15
+  did not isolate. Fixed 2026-10-24 on `chore/anchored-criteria-isolation`: suite names stripped, all 15
+  commands verified empirically, and the invariant is now held by
+  `tests/anchored/criteria-isolation.test.ts`, which was shown to fail when the defect is reintroduced.
+  A sweep confirmed UC-2 to UC-6 were never affected.
 - **Browser checks TC1 to TC3 are BLOCKED**, not failed. Both local shops (`trimz`, `kicksnare`) refuse
   bookings on subscription state, so `BookingForm` never mounts. Unblocking needs a shop set to `active`, or
   a `trial_ends_at` beyond today, in a database the owner designates for testing.
