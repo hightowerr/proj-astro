@@ -1,8 +1,14 @@
 # Feature Loop Contract
 
 ## Goal
-Make the booking form's error banner tell the truth (#84) as one spec-anchored use case, UC-6.
-A customer with a slot selected must never be told to select a slot. Verify independently. Audit drift. Log the retrospective.
+Between loops. The last loop — booking error banner (#84, UC-6) — closed VERIFY PASS WITH FLAGS and merged
+(PR #137); the UC-1 criteria-isolation follow-on merged (PR #138). No wave is shaped. The next wave is the
+owner's pick from the candidates in `docs/context/progress-tracker.md` (Next Up).
+
+UC-5 (merchant welcome and activation, #101, PR #135) — the VERIFY owed in a fresh session ran 2026-10-25:
+**PASS WITH FLAGS** (AC-33 to AC-38 exit 0, three gates green, six adversarial checks pass, welcome move
+discriminated against pre-slice source). Production TC1/TC2 BLOCKED, so **#101 stays OPEN** until the owner
+confirms them on production. Report: `docs/shaping/signup-confirmation-email/verify.md`.
 
 ## Current state
 - Feature: booking-error-banner (#84 slot selection state not updating after date change).
@@ -12,13 +18,7 @@ A customer with a slot selected must never be told to select a slot. Verify inde
 - Loop copy: v2.3 re-copied from the second-brain vault 2026-09-24 (jumps from v2). Check with `python3 scripts/loop-copies.py` in the vault.
 - Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
 - Wave: 1 of 1
-- Phase: **VERIFY COMPLETE 2026-10-24 (fresh session) — verdict PASS WITH FLAGS. The slice is clear to merge (V1 + V2 together).** AC-39 to AC-46 all exit 0, each isolated to one test; all four gates pass (47/47 anchored, no `exhaustive-deps` warning); all seven adversarial checks hold, discrimination confirmed by reverting to pre-V1 and V1 by ref; browser TC1, TC2, TC2b and TC3 all PASS on one scoped, owner-authorised and reverted production write. Four non-blocking trajectory flags, no deviation, no decision owed. See `docs/shaping/booking-error-banner/verify-v2.md`. V2 IMPLEMENTED 2026-10-23. DRIFT AUDITED (3 evolution / 2 shortcut, 40%) and RETRO applied 2026-10-23, both ahead of VERIFY at the owner's instruction. D4 answered 2026-10-23 (owner): flow 3a governs. V1 VERIFY complete 2026-10-23 — verdict FAIL. shape:approved 2026-10-22 (owner). Shape C selected. D1, D2 and D3 answered. V1 IMPLEMENTED 2026-10-22. VERIFY ran in a fresh session: AC-39 to AC-44 all exit 0, all three gates pass, all six adversarial checks pass, and the discrimination test confirms three discriminating criteria plus three regression guards. The slice fails on coverage: UC-6 flow 3a and R4 are unmet, because the derived slot-required banner survives a date change. See `docs/shaping/booking-error-banner/verify.md`. **D4 is answered**, so the slice returns to IMPLEMENT as V2:
-  reset `submitAttempted` in the date `onChange` and in `handleBookAgain`, and anchor AC-45 and AC-46. UC-6 is
-  amended under that approval — BR-4 now covers a derived error, BR-7 and flow 6a are added. **V2 landed as
-  one `clearSlotSelection` chokepoint called at all four sites that clear the selection**, not the two sites
-  D4 named, because patching two leaves the latch — the failure mode the fit check used to reject shape A on
-  R3. `handleCancelBooking` was outside D4's wording and produced the screen BR-7 forbids; it is included and
-  flagged in the drift audit. A fresh session still verifies AC-39 to AC-46.
+- Phase: **Between loops, next wave unshaped.** Last loop: booking error banner (UC-6, #84) — VERIFY PASS WITH FLAGS 2026-10-24, merged PR #137; the UC-1 criteria-isolation follow-on merged PR #138. No active SHAPE. The next session runs TRIGGER then SHAPE on the owner's chosen candidate (progress-tracker Next Up), including the decisions-owed check and the v2.5 heuristic re-check (loop rules 14 and 15 adopted 2026-10-25).
 - Spike: no separate file. The investigation is recorded as findings S1 to S6 in the shaping doc, because it
   read one component and disproved the issue's stated cause rather than opening a new question.
 - Shaping: docs/shaping/booking-error-banner/booking-error-banner-shape.md (CURRENT, shapes A, B, C; C selected)
@@ -28,7 +28,7 @@ A customer with a slot selected must never be told to select a slot. Verify inde
 - V1 verify report: docs/shaping/booking-error-banner/verify.md (FAIL on coverage)
 - Drift: docs/signals/drift/booking-error-banner-wave-1.md (40% shortcuts — the highest this project has recorded)
 - Criteria registry: docs/context/anchored-criteria.md (UC-6 rows added; UC-1 backfill still owed)
-- Branch: fix/84-booking-error-banner (cut from origin/master at 6e02f26). **Pushed 2026-10-24, PR #137 open against master.**
+- Branch: fix/84-booking-error-banner merged as **PR #137**; criteria-isolation merged as **PR #138**. Loop records on `chore/loop-records-oct-2026`.
 - Previous loop: cron-execution (#118) and its four follow-on slices, LIVE on master and production 2026-10-21. History in the timeline below.
 
 ### Key SHAPE finding
@@ -50,10 +50,9 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 
 ## Backlog
 - Waves remaining: 0. booking-error-banner V1 implemented 2026-10-22 (VERIFIED FAIL 2026-10-23); V2 implemented, drift audited and RETRO'd 2026-10-23; VERIFIED PASS WITH FLAGS 2026-10-24 across AC-39 to AC-46.
-- **Next action: merge V1 and V2 together.** VERIFY is complete (fresh session, `verify-v2.md`): eight criteria
-  at exit 0, four gates green, seven adversarial checks held, and all four browser checks PASS. The
-  `current-issues.md` entry is resolved. No decision is owed. V1 does not merge on its own; V1 and V2 merge
-  together.
+- **Next action: shape the next wave (owner's pick).** The UC-6 slice merged as PR #137 and #84 is closed;
+  the criteria-isolation follow-on merged as PR #138. No wave is shaped. The candidates and the recommendation
+  (rate limit on public write routes, JSM audit B6, first) are in `docs/context/progress-tracker.md` (Next Up).
 - **The test-filter defect is fixed**: the describe block carries no AC identifier, and all eight commands
   were checked to report `1 passed | 7 skipped`. **The same defect was live in UC-1 and is now fixed** —
   `(AC-1 to AC-7)`, `(AC-8 to AC-11)` and `(AC-12 to AC-15)` meant AC-1, AC-7, AC-8, AC-11, AC-12 and AC-15
@@ -61,9 +60,6 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
   commands verified empirically, and the invariant is now held by
   `tests/anchored/criteria-isolation.test.ts`, which was shown to fail when the defect is reintroduced.
   A sweep confirmed UC-2 to UC-6 were never affected.
-- **Browser checks TC1 to TC3 are BLOCKED**, not failed. Both local shops (`trimz`, `kicksnare`) refuse
-  bookings on subscription state, so `BookingForm` never mounts. Unblocking needs a shop set to `active`, or
-  a `trial_ends_at` beyond today, in a database the owner designates for testing.
 - **Cron effort LIVE on master and production as of 2026-10-21.**
 - **LIVE** — all eleven background jobs scheduled (daily, 02:00–05:00 UTC) and deployed. Four slices, each independently VERIFIED, DRIFT AUDITED and RETRO'd (drift docs under `docs/signals/drift/`):
   - #120 offer-loop past-slot guard (UC-3, invariant 34) — PR #126.
@@ -76,9 +72,19 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 - Deferred: overnight hours (BR-4, out of scope)
 - Blocked specs: none
 
+## Decisions owed
+
+- **Criteria files contain only criterion tests: yes / no?** PR #138 added
+  `tests/anchored/criteria-isolation.test.ts`, which requires every AC command to isolate but deliberately
+  does **not** require every test in a `uc-*` file to be a criterion — `uc-2-cron-execution.test.ts` holds a
+  supporting `authorizeCronRequest` unit test, and the guard's first draft that forbade this was dropped. The
+  PR #138 body left the convention to the owner. Resolve before another criteria file gains non-criterion
+  tests. See the PR #138 description.
+
 ## Timeline
 | Date | Wave | Phase | Duration | Notes |
 |------|------|-------|----------|-------|
+| 2026-10-25 | — | VERIFY | fresh session | UC-5 merchant welcome and activation (#101, PR #135). Independent verifier, no source file changed. AC-33 to AC-38 each exit 0 and select one test (`1 passed \| 5 skipped`); DB-backed AC-35 to AC-38 ran against the real test DB (AC-35 logged a real drip send), not skipped. `pnpm check` 0 errors (two pre-existing warnings), `pnpm blocklist` pass, `pnpm test:anchored` 55/55 across 8 files. Six adversarial checks pass. Discrimination: reverting `auth-emails.ts` + `onboarding-drips.ts` to `7764806e^` fails AC-33 and AC-38, current source passes — the welcome move walks the real change. No hallucinated dependency. **Verdict PASS WITH FLAGS**: production TC1/TC2 BLOCKED (a fresh-session code verify must not create a real production account or send real mail). #101 left OPEN. Report: `docs/shaping/signup-confirmation-email/verify.md`. |
 | 2026-10-23 | 1 | DRIFT AUDIT + RETRO | — | 5 divergences: 2 SHORTCUT at the PLAN layer (V1's un-reset flag; two `-t` commands that ran six tests), 1 SPEC EVOLUTION with owner re-approval (D4), 1 PLAN EVOLUTION (the chokepoint at four sites rather than D4's two), 1 DOC (the verify prompt's broken stash method). **Shortcuts 40%, the highest recorded here** — under rule 8's 50% threshold, and both from one cause: the V1 plan asserted two false things, and no gate can contradict a plan. RETRO applied invariant 36 and a `code-standards.md` §User-Facing Messages section, added pattern `criterion-must-walk-the-defect-path`, recorded reuse on `guard-by-construction`, and copied the LOOP friction signal to the vault as `proj-astro--verify-prompt-stash-method-on-committed-fix.md`. Ran before VERIFY at the owner's instruction. |
 | 2026-10-23 | 1 | IMPLEMENT | one session | booking-error-banner V2 (#84). V1's VERIFY failed on coverage: `submitAttempted` was set and reset nowhere, so the derived message survived a date change (flow 3a / R4) and opened a fresh book-again form (BR-7). D4 authorised resetting it in the date `onChange` and `handleBookAgain`; implemented as one `clearSlotSelection` useCallback used at all four sites that clear the selection, because patching two named sites leaves the latch that caused the defect — the same failure mode the fit check used to reject shape A on R3. Also renamed the describe block, which contained "AC-39 to AC-44" and made `-t "AC-39"` and `-t "AC-44"` run all six tests. AC-45 and AC-46 added; both fail against 4f8bc09 and pass against V2. Gates green, 47/47 anchored. |
 | 2026-10-23 | 1 | VERIFY | fresh session | **FAIL on coverage, not on a criterion.** AC-39 to AC-44 each exit 0, all gates green, adversarial checks 2 to 6 pass, and the discrimination claim was confirmed after the verifier replaced the prompt's broken `git stash` method with `git checkout 4f8bc09^ -- <path>`. The failure: `submitAttempted` never reset, so UC-6 flow 3a and R4 were unmet and no criterion covered the path (AC-43 selects a slot first, so the flag never latches). Also found the describe-block filter defect. Browser TC1 to TC3 BLOCKED — both resolving shops fail `isBookingBlocked`, and the verifier declined to write to live Neon. Report: `verify.md`. |

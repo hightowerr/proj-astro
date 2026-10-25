@@ -9,8 +9,31 @@ whole block and its exit code mean "all of them passed". `tests/anchored/criteri
 that invariant for every `uc-*` criteria file and fails if an AC identifier resolves to more than one test.
 Expect `1 passed | N skipped` from any command here.
 
-Backfill owed: UC-1 holds AC-1 to AC-15 in its own file. Those rows belong here. This registry starts at
-UC-2 because UC-2 created it.
+Backfill done 2026-10-25: UC-1 AC-1 to AC-15 are recorded below, copied from the UC-1 use case and verified
+against the post-#138 isolated commands. The registry was created by UC-2; UC-1 predates it.
+
+## UC-1 — Save Availability Hours (#57, #58)
+
+Test files: `tests/anchored/uc-1-save-availability.test.ts` (AC-1 to AC-7),
+`tests/anchored/uc-1-availability-form.test.tsx` (AC-8 to AC-15).
+
+| AC | Criterion | Slice | Command |
+|----|-----------|-------|---------|
+| AC-1 | System rejects a save when any open day closes at or before it opens. | V1 | `pnpm vitest run tests/anchored/uc-1-save-availability.test.ts -t "AC-1"` |
+| AC-2 | System changes no stored settings or hours when it rejects a save. | V1 | `pnpm vitest run tests/anchored/uc-1-save-availability.test.ts -t "AC-2"` |
+| AC-3 | System names every invalid day in a rejection, not only the first. | V1 | `pnpm vitest run tests/anchored/uc-1-save-availability.test.ts -t "AC-3"` |
+| AC-4 | System returns a rejection as a result the page can show, and does not raise an error. | V1 | `pnpm vitest run tests/anchored/uc-1-save-availability.test.ts -t "AC-4"` |
+| AC-5 | System accepts a closed day whose hidden close time is before its open time. | V1 | `pnpm vitest run tests/anchored/uc-1-save-availability.test.ts -t "AC-5"` |
+| AC-6 | System stores settings and hours together and reports success when every open day is valid. | V1 | `pnpm vitest run tests/anchored/uc-1-save-availability.test.ts -t "AC-6"` |
+| AC-7 | System refuses a save from a user who does not own the shop. | V1 | `pnpm vitest run tests/anchored/uc-1-save-availability.test.ts -t "AC-7"` |
+| AC-8 | User sees "Saved" beside the Save button after a successful save. | V1 | `pnpm vitest run tests/anchored/uc-1-availability-form.test.tsx -t "AC-8"` |
+| AC-9 | User sees "Saved" disappear after editing any value. | V1 | `pnpm vitest run tests/anchored/uc-1-availability-form.test.tsx -t "AC-9"` |
+| AC-10 | User sees the server's error on each named day after a rejected save, with input kept. | V1 | `pnpm vitest run tests/anchored/uc-1-availability-form.test.tsx -t "AC-10"` |
+| AC-11 | User sees "Could not save. Try again." after an unexpected failure, with input kept. | V1 | `pnpm vitest run tests/anchored/uc-1-availability-form.test.tsx -t "AC-11"` |
+| AC-12 | User sees an error on a day as soon as its close time is at or before its open time. | V2 | `pnpm vitest run tests/anchored/uc-1-availability-form.test.tsx -t "AC-12"` |
+| AC-13 | User sees no error on a closed day, whatever its hidden hours. | V2 | `pnpm vitest run tests/anchored/uc-1-availability-form.test.tsx -t "AC-13"` |
+| AC-14 | User sees each day's summary change as they type its hours. | V2 | `pnpm vitest run tests/anchored/uc-1-availability-form.test.tsx -t "AC-14"` |
+| AC-15 | System sends nothing and focuses the first invalid day when the user saves invalid hours. | V2 | `pnpm vitest run tests/anchored/uc-1-availability-form.test.tsx -t "AC-15"` |
 
 ## UC-2 — Scheduler Executes a Background Job (#118)
 

@@ -10,7 +10,8 @@ Booking error banner (#84, UC-6) — **LOOP COMPLETE, clear to merge 2026-10-24.
 
 ## Current Goal
 
-Merge `fix/84-booking-error-banner` (V1 + V2) and close #84.
+Between loops. UC-6 (#84) merged (PR #137) and #138 merged; the next wave is unshaped and is the owner's pick
+from Next Up. On that pick, the next session runs TRIGGER then SHAPE.
 
 ---
 
@@ -225,9 +226,20 @@ Merge `fix/84-booking-error-banner` (V1 + V2) and close #84.
 
 ## Next Up
 
-- Stripe Connect pre-ship fixes (15 issues from design review — see current-issues.md)
-- Stripe Connect transfer safety net (refund fallback, detection guard, suspension sweep — see current-issues.md "In-flight payments during Connect suspension")
-- Remaining booking page specs: confirm-booking-CTA (08), footer (09)
+Production is live. The next wave is the owner's pick; recommended first:
+
+1. **Rate limit on public write routes (JSM audit B6)** — *recommended.* The only repo item marked "needs its
+   own shaped slice". Pre-launch cost exposure on `bookings/create` (SMS/email per call); Upstash already
+   present. Small, spec-anchored, one use case.
+2. **Code health** — the 0048 migration snapshot (blocks the next schema change) plus the three failing unit
+   tests (messages, connect-webhook, twilio inbound). Chore-sized.
+3. **Launch-readiness pass** (#39, #40 to #47) against production — diagnostic; finds what blocks the first
+   paying merchant and feeds the following SHAPE.
+4. **Customer-facing bugs** — #90 (pay-again error context), #56 (slug auto-generate), #88/#89 (calendar
+   invite / confirmation email landing in spam).
+
+Carried, independent of the next wave: #122 TC2 to TC4 (cron production verification over a nightly cycle);
+UC-5 (#101) VERIFY in a fresh session (prompt written to `docs/shaping/signup-confirmation-email/`).
 
 ---
 

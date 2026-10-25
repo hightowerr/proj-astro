@@ -1735,3 +1735,68 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   since UC-2 created the registry — all fifteen rows are now verified, so it is transcription. And #122
   TC2 to TC4 for the cron work, which need a real nightly cycle.
 - **Shaping minutes**: 0 (chore, not a shaped slice). **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-25] loop records | close the open loop records after #137/#138 merged
+
+- **Picked up**: after the owner merged PR #137 (UC-6) and PR #138 (criteria isolation), ran the proj-astro
+  loop-records close-out on `chore/loop-records-oct-2026`, cut off master with both merges present.
+- **UC-5 (#101) settled without verifying it** (feedback: verifier runs in a fresh session). No VERIFY report
+  exists, so I wrote `docs/shaping/signup-confirmation-email/verify-prompt.md` (AC-33 to AC-38, DB-backed
+  cases need `TEST_POSTGRES_URL` or they error not skip, production TC1/TC2), pointed the UC-5 status line at
+  it, and left #101 open. I did not run the verify inline.
+- **Registry backfill**: added UC-1 AC-1 to AC-15 to `docs/context/anchored-criteria.md`, copied from the
+  UC-1 use case and written in the post-#138 isolated command form (two test files, one `-t` per criterion).
+  The "backfill owed" note is flipped to done. Gates confirm the 15 commands isolate.
+- **Contract + tracker truth**: Phase set to "between loops, next wave unshaped"; the UC-6 goal replaced; the
+  branch line marks #137 and #138 merged; the TC1–TC3 BLOCKED bullet removed; #122 TC2–TC4 and the
+  overnight-hours deferral kept. A **Decisions owed** section records the open owner call from PR #138
+  ("criteria files contain only criterion tests: yes/no"). The tracker's Current Goal and Next Up were
+  rewritten from the next-wave candidates (rate limit B6 recommended first).
+- **Loop rules 14 and 15 adopted** (own commit, names the loop): re-copied the v2.5 loop document (amended
+  2026-10-11) from the vault source into proj-astro — the only body delta was rules 14 and 15 — and added
+  both to `CLAUDE.md`, raising the hub from 13 to 15 rules (72 lines, under the 150 budget). The copy was
+  re-stamped by hand (`f2086d99679c`, checked 2026-10-25), **not** with the global `loop-copies.py --stamp`:
+  all four project repos are co-located here, so a global stamp would re-date starter-kit and Kicksnare and
+  reach into other repos. `loop-copies.py` (check) reports proj-astro MATCH. The vault adoption record
+  (table row + History row, with the hand-stamp reasoning) is on vault branch
+  `claude/loop-adoption-proj-astro`, its own PR.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing import-order warnings), `pnpm test:anchored` 55/55 across
+  8 files (including the isolation guard), `pnpm blocklist` pass.
+- **Could not resolve**: nothing blocked. **Owed, carried**: UC-5 (#101) VERIFY in a fresh session; #122
+  TC2–TC4 cron verification over a nightly cycle; the next wave is unshaped and is the owner's pick. The
+  Neo4j sync of the two vault pipeline pages is owed once vault PR #64 merges (graph tracks main).
+- **Shaping minutes**: 0 (records + adoption, not a shaped slice). **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-25] UC-5 (#101) | VERIFY merchant welcome and activation in a fresh session
+
+- **Picked up**: the VERIFY owed on UC-5 (merchant welcome and activation, #101, PR #135 merged to master).
+  Ran the prompt at `docs/shaping/signup-confirmation-email/verify-prompt.md` in a fresh session. I did not
+  implement this slice. No source file was changed.
+- **Did**: ran AC-33 to AC-38, each exit 0, each selecting one test (`1 passed | 5 skipped`). Confirmed the
+  DB-backed cases (AC-35 to AC-38) RAN against the real test DB via `.env.test.local` `TEST_POSTGRES_URL` —
+  AC-35 logged a real `activation-finish-setup` send to a seeded user, so none skipped silently. Gates:
+  `pnpm check` 0 errors (two pre-existing import-order warnings only), `pnpm blocklist` pass (`BASE` unset),
+  `pnpm test:anchored` 55/55 across 8 files including the isolation guard — no drop from the current count.
+- **Adversarial**: all six pass. Welcome moved from the day-1 drip to the sign-up email (`auth-emails.ts`
+  subject "Welcome to ShowUp — your account is ready", wired at `auth.ts:267`); day-1 drip no longer
+  welcomes. Shop gate reads real shop existence (`leftJoin` + `isNull(shops.id)`), not a proxy. Each nudge
+  deduped by `activation-drip:<key>:<userId>`. Verification demoted to the secondary link, dashboard
+  ungated (no `emailVerified` gate on `/app`). Floor fails closed. Test mocks only `@/lib/email` and uses
+  the real DB layer — no hallucinated dependency.
+- **Discrimination**: reverted `auth-emails.ts` + `onboarding-drips.ts` to `7764806e^` (pre-slice), kept the
+  test, and AC-33 and AC-38 failed (exit 1 each); current source passes both. Pre-slice the day-1 drip
+  subject was "Welcome to ShowUp -- here's how to get started" and the sign-up email was "Verify your ShowUp
+  email". Working tree restored clean after.
+- **Verdict: PASS WITH FLAGS.** Wrote `docs/shaping/signup-confirmation-email/verify.md`, updated the UC-5
+  status line and the loop contract (Goal + timeline row).
+- **Could not resolve / BLOCKED**: production TC1 (register a merchant, expect one welcome email with the
+  dashboard primary) and TC2 (verify link works) are BLOCKED — a fresh-session code verify must not create a
+  real production account or trigger a real Resend send, and no authorised production sign-up was available.
+  Recorded as BLOCKED, not inferred from the unit tests.
+- **#101 left OPEN.** The prompt closes #101 only on a PASS, and UC-5's value is the real production email,
+  which TC1 covers and which is BLOCKED. The owner closes #101 after running TC1 and TC2 on production.
+- **Shaping minutes**: 0 (VERIFY, not a shaped slice). **Ambiguity stops**: 0.
