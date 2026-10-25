@@ -1768,3 +1768,35 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   TC2–TC4 cron verification over a nightly cycle; the next wave is unshaped and is the owner's pick. The
   Neo4j sync of the two vault pipeline pages is owed once vault PR #64 merges (graph tracks main).
 - **Shaping minutes**: 0 (records + adoption, not a shaped slice). **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-25] UC-5 (#101) | VERIFY merchant welcome and activation in a fresh session
+
+- **Picked up**: the VERIFY owed on UC-5 (merchant welcome and activation, #101, PR #135 merged to master).
+  Ran the prompt at `docs/shaping/signup-confirmation-email/verify-prompt.md` in a fresh session. I did not
+  implement this slice. No source file was changed.
+- **Did**: ran AC-33 to AC-38, each exit 0, each selecting one test (`1 passed | 5 skipped`). Confirmed the
+  DB-backed cases (AC-35 to AC-38) RAN against the real test DB via `.env.test.local` `TEST_POSTGRES_URL` —
+  AC-35 logged a real `activation-finish-setup` send to a seeded user, so none skipped silently. Gates:
+  `pnpm check` 0 errors (two pre-existing import-order warnings only), `pnpm blocklist` pass (`BASE` unset),
+  `pnpm test:anchored` 55/55 across 8 files including the isolation guard — no drop from the current count.
+- **Adversarial**: all six pass. Welcome moved from the day-1 drip to the sign-up email (`auth-emails.ts`
+  subject "Welcome to ShowUp — your account is ready", wired at `auth.ts:267`); day-1 drip no longer
+  welcomes. Shop gate reads real shop existence (`leftJoin` + `isNull(shops.id)`), not a proxy. Each nudge
+  deduped by `activation-drip:<key>:<userId>`. Verification demoted to the secondary link, dashboard
+  ungated (no `emailVerified` gate on `/app`). Floor fails closed. Test mocks only `@/lib/email` and uses
+  the real DB layer — no hallucinated dependency.
+- **Discrimination**: reverted `auth-emails.ts` + `onboarding-drips.ts` to `7764806e^` (pre-slice), kept the
+  test, and AC-33 and AC-38 failed (exit 1 each); current source passes both. Pre-slice the day-1 drip
+  subject was "Welcome to ShowUp -- here's how to get started" and the sign-up email was "Verify your ShowUp
+  email". Working tree restored clean after.
+- **Verdict: PASS WITH FLAGS.** Wrote `docs/shaping/signup-confirmation-email/verify.md`, updated the UC-5
+  status line and the loop contract (Goal + timeline row).
+- **Could not resolve / BLOCKED**: production TC1 (register a merchant, expect one welcome email with the
+  dashboard primary) and TC2 (verify link works) are BLOCKED — a fresh-session code verify must not create a
+  real production account or trigger a real Resend send, and no authorised production sign-up was available.
+  Recorded as BLOCKED, not inferred from the unit tests.
+- **#101 left OPEN.** The prompt closes #101 only on a PASS, and UC-5's value is the real production email,
+  which TC1 covers and which is BLOCKED. The owner closes #101 after running TC1 and TC2 on production.
+- **Shaping minutes**: 0 (VERIFY, not a shaped slice). **Ambiguity stops**: 0.

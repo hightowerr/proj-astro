@@ -1,7 +1,7 @@
 # UC-5 — Merchant Welcome and Activation
 
 **Rigor:** spec-anchored. **Issue:** #101. **Shaping:** [signup-confirmation-email-shape.md](../shaping/signup-confirmation-email/signup-confirmation-email-shape.md).
-**Status:** shape approved 2026-10-22 (owner, shape C). V1 implemented and merged 2026-10-22 (PR #135). **VERIFY owed in a fresh session** — prompt at [verify-prompt.md](../shaping/signup-confirmation-email/verify-prompt.md). #101 stays open until an independent PASS.
+**Status:** shape approved 2026-10-22 (owner, shape C). V1 implemented and merged 2026-10-22 (PR #135). **VERIFIED PASS WITH FLAGS 2026-10-25** (fresh session) — report at [verify.md](../shaping/signup-confirmation-email/verify.md): AC-33 to AC-38 exit 0, three gates green, six adversarial checks pass, welcome move discriminated against pre-slice source. Production TC1/TC2 BLOCKED. #101 stays open until the owner confirms TC1/TC2 on production.
 
 ## Actors
 
