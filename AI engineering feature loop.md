@@ -208,6 +208,8 @@ where they are executed. If the two disagree, the starter kit is wrong and gets 
 11. **Phase 5 (RETRO) MUST apply queued architecture updates.** Do not defer — the loop is not complete until the context files reflect the implementation.
 12. **Append a work-log entry when your session ends**, including shaping minutes and ambiguity stops.
 13. **STE for all documentation output.** Acceptance criteria and flow steps are the one exception (rule 3).
+14. **Every base commit a Verify line names is the wave base.** TRIGGER asserts it against the contract. A guard anchored on an older commit reports other sessions' work. A guard that diffs a base against `HEAD` widens with every later commit, so scope it to the wave's own commits.
+15. **A wave commit stages only the paths its plans name.** List the staged paths against the union of the slice plans' Files-to-modify and stop on anything outside it. On a shared working tree a path-scoped `git add` still takes another session's edits to the same file.
 
 ---
 
@@ -930,5 +932,5 @@ Each bullet value is one sentence, max 25 words, active voice. Use terms from th
 
 *Vendored copy. Source: `AI engineering feature loop.md` in the second-brain vault, copied into proj-astro on 2026-09-24 (v2.5). Do not edit this copy — change the source, re-copy, then run `python3 scripts/loop-copies.py --stamp` in the vault. Record this project's Project Profile in `docs/loops/feature-loop-contract.md`, not here.*
 
-sha256: 09583d3003c1cab58727f6c216ec0b0897bb10a527cd810d232fedeefb73a896 · checked: 2026-10-03
+sha256: f2086d99679c16d18e0052266c9680c7ca89c911d3a5eaae93452d0226f6e783 · checked: 2026-10-25
 <!-- /provenance -->

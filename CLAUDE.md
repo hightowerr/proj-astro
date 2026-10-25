@@ -50,6 +50,8 @@ criterion, a persisted test under `tests/anchored/`, and a human gate before IMP
 11. **Phase 5 (RETRO) MUST apply queued architecture updates.** Check the build order / specs for "Architecture Context Updates Needed" sections (new invariants, flow changes, env vars, routes) and apply them to the relevant context files. Do not defer — the loop is not complete until context files reflect the implementation.
 12. **Append a structured entry to `docs/loops/work-log.md`** when your session ends: what you picked up, what you did, what you could not resolve, shaping minutes, and ambiguity stops.
 13. **STE for all documentation output** — max 20 words per instruction, 25 per explanation, active voice, no contractions, controlled vocabulary. Acceptance criteria and flow steps are the one exception (rule 3).
+14. **Every base commit a Verify line names is the wave base.** TRIGGER asserts it against the contract. A guard anchored on an older commit reports other sessions' work. A guard that diffs a base against `HEAD` widens with every later commit, so scope it to the wave's own commits.
+15. **A wave commit stages only the paths its plans name.** List the staged paths against the union of the slice plans' Files-to-modify and stop on anything outside it. On a shared working tree a path-scoped `git add` still takes another session's edits to the same file.
 
 **Hub budget**: this file stays under 150 lines. RETRO prunes it — would removing this line cause
 the agent to make mistakes?
