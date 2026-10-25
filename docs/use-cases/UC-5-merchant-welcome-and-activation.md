@@ -1,7 +1,7 @@
 # UC-5 — Merchant Welcome and Activation
 
 **Rigor:** spec-anchored. **Issue:** #101. **Shaping:** [signup-confirmation-email-shape.md](../shaping/signup-confirmation-email/signup-confirmation-email-shape.md).
-**Status:** shape approved 2026-10-22 (owner, shape C). V1 implemented 2026-10-22. VERIFY owed in a fresh session.
+**Status:** shape approved 2026-10-22 (owner, shape C). V1 implemented and merged 2026-10-22 (PR #135). **VERIFY owed in a fresh session** — prompt at [verify-prompt.md](../shaping/signup-confirmation-email/verify-prompt.md). #101 stays open until an independent PASS.
 
 ## Actors
 

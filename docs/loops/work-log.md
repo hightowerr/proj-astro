@@ -1735,3 +1735,36 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   since UC-2 created the registry — all fifteen rows are now verified, so it is transcription. And #122
   TC2 to TC4 for the cron work, which need a real nightly cycle.
 - **Shaping minutes**: 0 (chore, not a shaped slice). **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-25] loop records | close the open loop records after #137/#138 merged
+
+- **Picked up**: after the owner merged PR #137 (UC-6) and PR #138 (criteria isolation), ran the proj-astro
+  loop-records close-out on `chore/loop-records-oct-2026`, cut off master with both merges present.
+- **UC-5 (#101) settled without verifying it** (feedback: verifier runs in a fresh session). No VERIFY report
+  exists, so I wrote `docs/shaping/signup-confirmation-email/verify-prompt.md` (AC-33 to AC-38, DB-backed
+  cases need `TEST_POSTGRES_URL` or they error not skip, production TC1/TC2), pointed the UC-5 status line at
+  it, and left #101 open. I did not run the verify inline.
+- **Registry backfill**: added UC-1 AC-1 to AC-15 to `docs/context/anchored-criteria.md`, copied from the
+  UC-1 use case and written in the post-#138 isolated command form (two test files, one `-t` per criterion).
+  The "backfill owed" note is flipped to done. Gates confirm the 15 commands isolate.
+- **Contract + tracker truth**: Phase set to "between loops, next wave unshaped"; the UC-6 goal replaced; the
+  branch line marks #137 and #138 merged; the TC1–TC3 BLOCKED bullet removed; #122 TC2–TC4 and the
+  overnight-hours deferral kept. A **Decisions owed** section records the open owner call from PR #138
+  ("criteria files contain only criterion tests: yes/no"). The tracker's Current Goal and Next Up were
+  rewritten from the next-wave candidates (rate limit B6 recommended first).
+- **Loop rules 14 and 15 adopted** (own commit, names the loop): re-copied the v2.5 loop document (amended
+  2026-10-11) from the vault source into proj-astro — the only body delta was rules 14 and 15 — and added
+  both to `CLAUDE.md`, raising the hub from 13 to 15 rules (72 lines, under the 150 budget). The copy was
+  re-stamped by hand (`f2086d99679c`, checked 2026-10-25), **not** with the global `loop-copies.py --stamp`:
+  all four project repos are co-located here, so a global stamp would re-date starter-kit and Kicksnare and
+  reach into other repos. `loop-copies.py` (check) reports proj-astro MATCH. The vault adoption record
+  (table row + History row, with the hand-stamp reasoning) is on vault branch
+  `claude/loop-adoption-proj-astro`, its own PR.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing import-order warnings), `pnpm test:anchored` 55/55 across
+  8 files (including the isolation guard), `pnpm blocklist` pass.
+- **Could not resolve**: nothing blocked. **Owed, carried**: UC-5 (#101) VERIFY in a fresh session; #122
+  TC2–TC4 cron verification over a nightly cycle; the next wave is unshaped and is the owner's pick. The
+  Neo4j sync of the two vault pipeline pages is owed once vault PR #64 merges (graph tracks main).
+- **Shaping minutes**: 0 (records + adoption, not a shaped slice). **Ambiguity stops**: 0.
