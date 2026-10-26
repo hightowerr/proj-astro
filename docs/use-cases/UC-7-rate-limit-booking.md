@@ -1,7 +1,7 @@
 # UC-7 — Rate Limit on Public Booking Writes
 
 **Rigor:** spec-anchored. **Issue:** #140. **Shaping:** [rate-limit-booking-shape.md](../shaping/rate-limit-booking/rate-limit-booking-shape.md).
-**Status:** **shape:approved 2026-10-25 (owner).** Shape A. V1 implemented 2026-10-26. **VERIFY owed in a fresh session** — prompt at [verify-prompt.md](../shaping/rate-limit-booking/verify-prompt.md).
+**Status:** **shape:approved 2026-10-25 (owner).** Shape A. V1 implemented 2026-10-26. **VERIFY 2026-10-26 (fresh session): PASS WITH FLAGS** — AC-47 to AC-53 all exit 0, three gates green, six adversarial checks hold; five flags, all coverage/drift, no business rule unmet. TC1/TC2 BLOCKED, so #140 stays OPEN. Report at [verify.md](../shaping/rate-limit-booking/verify.md).
 
 ## Actors
 

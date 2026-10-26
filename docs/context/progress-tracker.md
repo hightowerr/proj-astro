@@ -11,7 +11,16 @@ Booking error banner (#84, UC-6) — **LOOP COMPLETE, clear to merge 2026-10-24.
 ## Current Goal
 
 Rate-limit the public booking-create routes (#140, UC-7). SHAPE complete 2026-10-25, Shape A selected,
-awaiting `shape:approved` before IMPLEMENT.
+`shape:approved` by the owner, V1 implemented 2026-10-26 (PR #141). **VERIFY 2026-10-26 (independent fresh
+session): PASS WITH FLAGS** — AC-47 to AC-53 all exit 0 each isolated to one test, three gates green, six
+adversarial checks hold, and the discrimination check behaved exactly as predicted (reverting both routes
+while keeping `rate-limit.ts` fails AC-52 and AC-53, passes AC-47 to AC-51). Five flags, all coverage or
+drift, no business rule unmet: BR-4's would-block-log half and BR-7 on `bookings/create` have no criterion,
+and the unset-env default of `log` is unpinned — each gap proved by a mutation that leaves all seven ACs
+green, and each behaviour proved correct by probe rather than inferred. TC1 and TC2 are BLOCKED (Upstash is
+REST-only, no UC-7 Bruno case exists, and the production log-only week has not started), so **#140 stays
+OPEN**. DRIFT AUDIT next, then RETRO to rule on the three gaps and apply the two queued architecture-context
+updates. Report: `docs/shaping/rate-limit-booking/verify.md`.
 
 ---
 
