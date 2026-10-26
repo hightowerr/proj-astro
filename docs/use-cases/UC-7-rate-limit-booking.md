@@ -1,7 +1,7 @@
 # UC-7 — Rate Limit on Public Booking Writes
 
 **Rigor:** spec-anchored. **Issue:** #140. **Shaping:** [rate-limit-booking-shape.md](../shaping/rate-limit-booking/rate-limit-booking-shape.md).
-**Status:** SHAPE complete 2026-10-25. Shape A selected. D1–D7 answered by the owner. Awaiting `shape:approved`.
+**Status:** **shape:approved 2026-10-25 (owner).** Shape A. V1 implemented 2026-10-26. **VERIFY owed in a fresh session** — prompt at [verify-prompt.md](../shaping/rate-limit-booking/verify-prompt.md).
 
 ## Actors
 

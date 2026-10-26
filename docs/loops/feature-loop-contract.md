@@ -18,12 +18,14 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 - Loop copy: v2.3 re-copied from the second-brain vault 2026-09-24 (jumps from v2). Check with `python3 scripts/loop-copies.py` in the vault.
 - Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
 - Wave: 1 of 1
-- Phase: **SHAPE complete 2026-10-25. Shape A selected. D1–D7 answered by the owner. AWAITING `shape:approved` — not implemented.**
+- Phase: **shape:approved 2026-10-25 (owner). V1 IMPLEMENTED 2026-10-26. VERIFY owed in a fresh session (AC-47 to AC-53).**
 - Feature: rate-limit-booking (#140, JSM audit B6). Rigor: spec-anchored (public money-spending route). Surface: backend.
 - Spike: no separate file — findings S1 to S6 recorded in the shaping doc (two booking-create routes, the house fail-open limiter precedent, `@upstash/ratelimit` not installed).
 - Shaping: docs/shaping/rate-limit-booking/rate-limit-booking-shape.md (CURRENT, shapes A/B/C; A selected)
 - Use case: docs/use-cases/UC-7-rate-limit-booking.md (AC-47 to AC-53)
 - Plan: docs/shaping/rate-limit-booking/V1-plan.md
+- Verify prompt: docs/shaping/rate-limit-booking/verify-prompt.md (fresh session; AC-47 to AC-53, discrimination by reverting the routes — NOT git stash)
+- Branch: feat/140-rate-limit-booking (cut from master)
 - Previous loop: booking error banner (UC-6, #84) — merged PR #137; criteria-isolation PR #138; loop records PR #139. All on master.
 - Spike: no separate file. The investigation is recorded as findings S1 to S6 in the shaping doc, because it
   read one component and disproved the issue's stated cause rather than opening a new question.

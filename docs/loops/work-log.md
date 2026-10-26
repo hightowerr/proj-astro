@@ -1828,3 +1828,31 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   tune during the log-only week.
 - **Shaping minutes**: ~30. **Ambiguity stops**: 4 (D2, D3, D5, D6 — all answered by the owner; D1/D4/D7
   taken as recommended defaults and confirmed).
+
+---
+
+## [2026-10-26] implement | rate-limit public booking writes V1 (UC-7, #140) — VERIFY owed
+
+- **Picked up**: the owner gave `shape:approved` for UC-7. Branch `feat/140-rate-limit-booking` off master.
+- **IMPLEMENT**: new `src/lib/rate-limit.ts` — `rateLimit(key, max, windowSeconds)` (INCR+EXPIRE, fail-open)
+  and `checkBookingRateLimit(req, phone)` (per-IP + per-phone windows, loose policy, log vs enforce via
+  `RATE_LIMIT_MODE`, default log). Both reuse the `connect-prompt-event` house pattern. Wired the guard into
+  `bookings/create` and `appointments` after phone normalization, before `createAppointment`; a refusal
+  returns 429 + `Retry-After`. `tests/anchored/uc-7-rate-limit-booking.test.ts`, AC-47 to AC-53, mocks
+  `getRedisClient` (no live Redis).
+- **A discrimination check that first lied, then told the truth.** My initial `git stash push <paths>` came
+  back 7/7 — because `rate-limit.ts` is untracked, so stash with it in the pathspec is a no-op and reverts
+  nothing. This is the exact `verify-prompt-stash-method-on-committed-fix` lesson, hit from the other side. I
+  redid it by backing up the two route files and `git checkout master -- <routes>` (guard removed,
+  limiter kept): AC-52 and AC-53 then FAIL, AC-47 to AC-51 still pass. So AC-52/53 walk the wiring and
+  AC-47–51 test the limiter logic. The verify prompt tells the next session to use the revert method, not
+  stash, and why.
+- **Caught and fixed my own regression before the gate enshrined it**: the first import placement added two
+  new `import/order` warnings; reordered `@/lib/rate-limit` after `@/lib/queries/shops` in both routes, back
+  to only the two pre-existing warnings.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings), `pnpm test:anchored` 63/63 across 9 files,
+  `pnpm blocklist` pass.
+- **Could not resolve**: VERIFY (rule 1 — a fresh session, not me). Prompt written. Human TC1 (Bruno
+  six-POST) and TC2 (log-only week on production) need a local Redis or a deploy; likely BLOCKED until then.
+- **Note for the owner**: ship with `RATE_LIMIT_MODE` unset (log). Flip to `enforce` after the log-only week.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
