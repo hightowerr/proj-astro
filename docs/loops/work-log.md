@@ -1900,3 +1900,22 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   is cheap, the behaviour is proven, and F2 leaves the Stripe path's 429 unprotected on a money route), but
   the alternative — merge as-is and track — is the owner's call. #140 stays OPEN for TC1/TC2 regardless.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0 (the V2 decision is surfaced to the owner, not yet answered).
+
+---
+
+## [2026-10-26] implement (V2) | UC-7 (#140) close coverage flags F1–F3 — re-VERIFY owed
+
+- **Picked up**: the owner chose the test-only V2 over merging #141 with the gaps tracked. F1/F2 were PLAN
+  SHORTCUTs in the drift audit, so this is the loop's send-back-to-IMPLEMENT path (rule 8).
+- **Did** (additive criteria, no source change): AC-54 asserts that with `RATE_LIMIT_MODE` unset an over-cap
+  caller is allowed AND a `[rate-limit] booking would-block` line with mode `log` is emitted — closing F1
+  (BR-4's log half) and F3 (the unset `log` default). AC-55 drives the real `bookings/create` POST to a 429 +
+  `Retry-After` — closing F2, the Stripe path the source-text AC-52 could not protect.
+- **Proved the new criteria discriminate**: re-ran the verifier's two mutations. Flipping `getRateLimitMode`'s
+  default to `enforce` fails AC-54; changing `bookings/create`'s refusal to a 400 fails AC-55 while AC-53
+  stays green. Restored, `git diff --stat` clean. `src/lib/rate-limit.ts` and both routes are untouched.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings), `pnpm test:anchored` 65/65, `pnpm blocklist`
+  pass.
+- **Could not resolve**: re-VERIFY of AC-54/AC-55 in a fresh session (rule 1). The verify prompt now covers
+  AC-47 to AC-55 with a check-7 that re-runs both mutations. #140 stays OPEN for TC1/TC2 regardless.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

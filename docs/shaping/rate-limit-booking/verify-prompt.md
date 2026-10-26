@@ -8,7 +8,9 @@ Do not fix anything. Record exit codes as the evidence, then write the verdict.
 1. Check out the branch under review: `feat/140-rate-limit-booking` (cut from master; one commit, no PR yet
    when this was written — check for a PR number).
 2. `pnpm install` if needed.
-3. **No database and no live Redis are needed.** The anchored test mocks `@/lib/redis` `getRedisClient` with
+3. **V2 added AC-54 and AC-55** (2026-10-26) to close V1's coverage flags F1–F3. Verify all of AC-47 to
+   AC-55. The two new criteria have their own discrimination below (check 7).
+4. **No database and no live Redis are needed.** The anchored test mocks `@/lib/redis` `getRedisClient` with
    an in-memory store and mocks the appointments route's data deps. Nothing here sends SMS or email.
 
 ## Spec
@@ -22,7 +24,7 @@ Read the shaping doc only after forming your own view of `src/lib/rate-limit.ts`
 
 ## Acceptance criteria — the exit code is the evidence
 
-Each command must exit 0 and select one test (expect `1 passed | 6 skipped`; a whole-suite run means the
+Each command must exit 0 and select one test (expect `1 passed | 8 skipped`; a whole-suite run means the
 `-t` filter matched the describe block — a filter defect, not a pass).
 
 | AC | Command |
@@ -34,6 +36,8 @@ Each command must exit 0 and select one test (expect `1 passed | 6 skipped`; a w
 | AC-51 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-51"` |
 | AC-52 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-52"` |
 | AC-53 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-53"` |
+| AC-54 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-54"` |
+| AC-55 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-55"` |
 
 ## Gates
 
@@ -41,7 +45,7 @@ Each command must exit 0 and select one test (expect `1 passed | 6 skipped`; a w
   `messages.ts`) are not from this slice. If `@/lib/rate-limit` raises a new import-order warning, that is a
   slice defect.
 - `pnpm blocklist` — expect pass. Leave `BASE` unset.
-- `pnpm test:anchored` — expect 63/63 across 9 files, including `criteria-isolation.test.ts`.
+- `pnpm test:anchored` — expect 65/65 across 9 files, including `criteria-isolation.test.ts`.
 
 ## Adversarial checks
 
@@ -66,6 +70,16 @@ Each command must exit 0 and select one test (expect `1 passed | 6 skipped`; a w
 6. **Hallucinated dependencies.** `@upstash/ratelimit` must NOT be a dependency (Shape A reuses
    `@upstash/redis`). Confirm the test mocks only `@/lib/redis` and the appointments route's data deps, and
    imports the real `@/lib/rate-limit`.
+
+**7. Do the V2 criteria (AC-54, AC-55) close the gaps the mutations exposed?** Re-run the verifier's own
+mutations and confirm each now turns a test red:
+- **F3 / AC-54**: in `src/lib/rate-limit.ts`, change `getRateLimitMode` so an unset env means `enforce`
+  (e.g. `=== "log" ? "log" : "enforce"`). AC-54 must FAIL (the over-cap caller would be refused, and AC-54
+  asserts it is allowed with the env unset). Restore.
+- **F2 / AC-55**: in `src/app/api/bookings/create/route.ts`, change the refusal to `{ status: 400 }` with no
+  `Retry-After`. AC-55 must FAIL. AC-53 (the `appointments` route) must stay green — the two routes are
+  checked independently now. Restore and confirm `git diff --stat` clean.
+If either mutation leaves all criteria green, the V2 criterion is vacuous — say so.
 
 ## Human checks
 

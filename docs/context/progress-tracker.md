@@ -20,9 +20,9 @@ and the unset-env default of `log` is unpinned — each gap proved by a mutation
 green, and each behaviour proved correct by probe rather than inferred. TC1 and TC2 are BLOCKED (Upstash is
 REST-only, no UC-7 Bruno case exists, and the production log-only week has not started), so **#140 stays
 OPEN**. DRIFT AUDITED (3 evolution / 2 shortcut, 40%) and RETRO applied 2026-10-26: invariant 37, `env-setup.md`
-`RATE_LIMIT_MODE`, pattern `diff-shipped-tests-against-plan-ac-table`, LOOP friction to the vault. **One decision
-owed before #141 merges: a test-only V2 to close coverage flags F1–F3 (recommended), or merge as-is and
-track.** Reports: `docs/shaping/rate-limit-booking/verify.md`, `docs/signals/drift/rate-limit-booking-wave-1.md`.
+`RATE_LIMIT_MODE`, pattern `diff-shipped-tests-against-plan-ac-table`, LOOP friction to the vault. **V2 (test-only) implemented 2026-10-26: AC-54 and AC-55 close F1–F3; both verifier mutations now fail a
+test. Re-VERIFY of the two new criteria owed in a fresh session, then #141 merges. #140 stays OPEN for
+TC1/TC2.** Reports: `docs/shaping/rate-limit-booking/verify.md`, `docs/signals/drift/rate-limit-booking-wave-1.md`.
 
 ---
 
