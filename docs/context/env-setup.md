@@ -16,6 +16,15 @@ Copy `env.example` to `.env` and populate the following values.
 * **Resend (Email):** * `RESEND_API_KEY`, `EMAIL_FROM_ADDRESS`
 * **Upstash Redis:** * `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
 
+## Rate limiting (public booking routes)
+
+* **`RATE_LIMIT_MODE`** — `log` (default when unset) or `enforce`. In `log` the limiter records a would-block
+  event and refuses nobody; in `enforce` it returns HTTP 429 to an over-cap caller. Ship a new deploy with it
+  **unset**, watch the `[rate-limit] booking would-block` logs for a week, then set `enforce` and redeploy.
+* The policy (per-IP and per-phone caps) lives in `RATE_LIMIT_POLICY` in `src/lib/rate-limit.ts`; it reuses
+  the existing Upstash Redis credentials above. The limiter is fail-open, so a missing credential or a Redis
+  outage allows bookings rather than blocking them (invariant 37).
+
 ## Optional Features
 * **Storage:** `BLOB_READ_WRITE_TOKEN` (Falls back to local storage if unset).
 * **Google Calendar:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `CALENDAR_ENCRYPTION_KEY`.

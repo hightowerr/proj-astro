@@ -18,7 +18,7 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 - Loop copy: v2.3 re-copied from the second-brain vault 2026-09-24 (jumps from v2). Check with `python3 scripts/loop-copies.py` in the vault.
 - Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
 - Wave: 1 of 1
-- Phase: **shape:approved 2026-10-25 (owner). V1 IMPLEMENTED 2026-10-26. VERIFY 2026-10-26 (fresh session): PASS WITH FLAGS (AC-47 to AC-53). DRIFT AUDIT owed next.**
+- Phase: **VERIFY PASS WITH FLAGS 2026-10-26. DRIFT AUDITED (3 evolution / 2 shortcut, 40%) and RETRO applied 2026-10-26. One decision owed before merge: does a V2 close coverage flags F1–F3? See below.**
 - Feature: rate-limit-booking (#140, JSM audit B6). Rigor: spec-anchored (public money-spending route). Surface: backend.
 - Spike: no separate file — findings S1 to S6 recorded in the shaping doc (two booking-create routes, the house fail-open limiter precedent, `@upstash/ratelimit` not installed).
 - Shaping: docs/shaping/rate-limit-booking/rate-limit-booking-shape.md (CURRENT, shapes A/B/C; A selected)
@@ -85,13 +85,14 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 
 - **UC-7 (#140) D1–D7 are answered** (owner, 2026-10-25): spec-anchored; Shape A (house fixed-window); both booking-create routes; key by IP + phone; loose policy (IP 5/min + 20/hour, phone 3/hour); log-only then enforce; fail-open. Recorded in the shaping doc.
 
-- **UC-7 (#140): do F1 to F3 earn criteria of their own?** VERIFY (2026-10-26) found three coverage gaps
-  where the shipped behaviour is correct but no AC would catch a regression: BR-4's would-block log line
-  (F1), BR-7 on `bookings/create` (F2), and the unset-env default of `log` (F3). F3 is the one that would
-  fail quietly in production — it would start refusing customers on deploy instead of observing them. One
-  criterion asserting the log line with `RATE_LIMIT_MODE` unset closes F1 and F3 together; extending
-  AC-53's instrument to both routes closes F2. **Not written into UC-7 or the criteria registry** — a
-  shipped spec is not rewritten after the fact. For the RETRO to rule on. See `verify.md` § 4.
+- **UC-7 (#140): does a V2 close coverage flags F1–F3 before #141 merges?** The DRIFT AUDIT classified F1
+  (BR-4's would-block-log half, untested) and F2 (BR-7 on `bookings/create`, a mutation to 400 survives all
+  ACs) as PLAN **SHORTCUTs** — the shipped test asserts less than the V1 plan's AC table promised. F3 (unset
+  default `log`, unpinned) is an EVOLUTION. All three behaviours are verified correct (probes/mutations), so
+  this is a coverage decision, not a behaviour defect. **Recommendation: a test-only V2** — AC-54 (would-block
+  log line with env unset, closing F1 + F3) and a route-level 429 assertion on `bookings/create` (closing
+  F2) — then re-verify; it is cheap because the limiter behaviour is already proven. Alternative: merge #141
+  as-is and track F1–F3. Owner's call. See `docs/signals/drift/rate-limit-booking-wave-1.md`.
 
 - **Criteria files contain only criterion tests: yes / no?** PR #138 added
   `tests/anchored/criteria-isolation.test.ts`, which requires every AC command to isolate but deliberately
@@ -103,6 +104,7 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 ## Timeline
 | Date | Wave | Phase | Duration | Notes |
 |------|------|-------|----------|-------|
+| 2026-10-26 | 1 | DRIFT AUDIT + RETRO | — | rate-limit-booking (#140). 5 divergences: F1/F2 SHORTCUT at the PLAN layer (shipped test asserts less than the V1 plan's AC table — BR-4 log half untested, BR-7 driven on one route only), F3/F4/F5 EVOLUTION (unset default unpinned; `remaining` dropped; guard after validation not "at the top"). Shortcuts 40%, tying UC-6 — same cause, a plan AC table no gate can check against the shipped test. All behaviour verified correct. RETRO applied invariant 37 (booking routes pass through `checkBookingRateLimit`, fail-open) and `env-setup.md` `RATE_LIMIT_MODE`; added pattern `diff-shipped-tests-against-plan-ac-table`, reuse on `criterion-must-walk-the-defect-path`, and a LOOP friction copied to the vault. A test-only V2 to close F1–F3 is recommended, owner to rule. |
 | 2026-10-26 | 1 | VERIFY | fresh session | rate-limit-booking V1 (#140, PR #141). Independent verifier, no source file changed (three files mutated for the checks, each restored and md5-verified; suite re-run green after each). **PASS WITH FLAGS.** AC-47 to AC-53 all exit 0, each selecting one test (`1 passed \| 6 skipped`). `pnpm check` 0 errors (the two declared pre-existing warnings, none from `@/lib/rate-limit`), `pnpm blocklist` pass (2 commits vs origin/master, `BASE` unset), `pnpm test:anchored` 63/63 across 9 files. Six adversarial checks hold. Discrimination by reverting both routes to `380eca6` while keeping `rate-limit.ts`: AC-52 and AC-53 FAIL, AC-47 to AC-51 pass — exactly as the prompt predicted, neither wiring criterion vacuous. No unlimited twin (`slot-recovery`'s `acceptOffer`/`acceptSoonerAlert` create appointments but sit behind a Twilio signature, staff auth or a manage token, and are out of UC-7 scope). Fail-open confirmed, guard before every side effect in both routes, normalized phone as the key. No hallucinated dependency (`@upstash/ratelimit` absent from `package.json` and the lockfile). **Five flags, all coverage/drift, no business rule unmet:** F1 BR-4's would-block-log half has no criterion (the V1 plan promised it); F2 BR-7 executes only on `appointments` — mutating `bookings/create`'s refusal to a 400 with no header leaves all seven ACs green; F3 the unset-env default is unpinned — flipping it to `enforce` leaves all seven green; F4/F5 shape drift (`remaining` dropped, guard after validation rather than "at the top"). F1 and F3 behaviour-verified correct by a throwaway probe, not inferred. TC1/TC2 **BLOCKED** (no local Redis — Upstash is REST-only; TC1 on the preview would need `RATE_LIMIT_MODE=enforce` set on a deployed env plus five real bookings with real SMS/email, and no UC-7 Bruno case exists; TC2 awaits the production log-only week), so **#140 stays OPEN**. Report: `docs/shaping/rate-limit-booking/verify.md`. |
 | 2026-10-26 | 1 | IMPLEMENT | one session | rate-limit-booking V1 (#140), Shape A parts A1 to A4. New `src/lib/rate-limit.ts`: `getRateLimitMode()` (default `log`), `RATE_LIMIT_POLICY` (IP 5/min + 20/hour, phone 3/hour per D5), `rateLimit(key, max, windowSeconds)` on `getRedisClient()` `INCR`+`EXPIRE` with a fail-open `catch`, and `checkBookingRateLimit(req, phone)` keyed by `x-forwarded-for` first hop and the normalized phone. Guard added to both booking-create routes after validation and the shop lookup, before `createAppointment`; refusal is 429 + `Retry-After`. `tests/anchored/uc-7-rate-limit-booking.test.ts` covers AC-47 to AC-53 with `@/lib/redis` mocked. Registry rows added. Gates green. VERIFY owed. |
 | 2026-10-25 | 1 | SHAPE | one session | rate-limit-booking (#140, JSM audit B6). `/shaping` run. Two public booking-create routes (`bookings/create` + `appointments`), `appointments` sends SMS/email synchronously; the house limiter (`connect-prompt-event` INCR+EXPIRE, fail-open) is the precedent; `@upstash/ratelimit` not installed. Shapes A (house pattern), B (`@upstash/ratelimit`), C (middleware). Fit check: C fails R3 (can't key per-phone pre-handler) and R7; A and B both pass, owner chose A. D1–D7 answered: spec-anchored, both routes, IP+phone, loose policy, log-only then enforce, fail-open. UC-7 (BR-1 to BR-7, AC-47 to AC-53), V1 plan, registry rows. Issue #140 filed. No approval yet. |

@@ -86,7 +86,7 @@ Awaiting `shape:approved`. **Use case:** [UC-7](../../use-cases/UC-7-rate-limit-
 
 | Part | Mechanism | Flag |
 |------|-----------|:----:|
-| A1 | New `src/lib/rate-limit.ts`: `rateLimit(key, max, windowSeconds)` → `{ ok, remaining, retryAfter }`, built on `getRedisClient()` `INCR`+`EXPIRE`, **fail-open** on any Redis error (returns `ok` — the connect-prompt-event precedent, extracted and shared). | |
+| A1 | New `src/lib/rate-limit.ts`: `rateLimit(key, max, windowSeconds)` → `{ ok, retryAfter }` (shipped without `remaining` — VERIFY F4, nothing read it), built on `getRedisClient()` `INCR`+`EXPIRE`, **fail-open** on any Redis error (returns `ok` — the connect-prompt-event precedent, extracted and shared). | |
 | A2 | A `RATE_LIMIT_POLICY` constant (per-IP max/window, per-phone max/window) and a `RATE_LIMIT_MODE` env (`log` \| `enforce`), both in one module. | |
 | A3 | A guard called at the top of `bookings/create` and `appointments`: derive IP (`x-forwarded-for` first hop) and phone (from the parsed body), call `rateLimit` for each key; in `log` mode record-and-continue, in `enforce` mode return 429 with `Retry-After` when either key is over. | |
 | A4 | Anchored test mocks `getRedisClient()` (as other suites do) and asserts the guard refuses the N+1th call and allows the Nth; fail-open returns `ok` when the mock throws. | |
@@ -207,3 +207,12 @@ switch is an operator env flip, not a second slice.
 | V1 | A1 to A4 | With `RATE_LIMIT_MODE=enforce`, the 6th booking-create call in a minute from one IP returns 429 with `Retry-After`; the 5th succeeds. With `MODE=log`, all succeed and a would-block line is logged. A redis outage lets every call through. |
 
 Plan: [V1-plan.md](./V1-plan.md). Criteria AC-47 to AC-53.
+
+
+---
+
+## RETRO note (2026-10-26)
+
+- **F4**: `rateLimit` ships `{ ok, retryAfter }`; A1/N2's `remaining` was dropped (dead field). EVOLUTION, PLAN layer.
+- **F5**: the guard runs **after** validation and phone normalization, not "at the top" as A3 said; the V1 plan already corrected this and the code follows it. The per-phone key needs the normalized phone, and a malformed body costs no Redis call. EVOLUTION, improvement.
+- **F1–F3** (coverage gaps): see `docs/signals/drift/rate-limit-booking-wave-1.md` and the contract decision — a V2 to add the criteria is recommended.

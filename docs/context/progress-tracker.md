@@ -19,8 +19,10 @@ drift, no business rule unmet: BR-4's would-block-log half and BR-7 on `bookings
 and the unset-env default of `log` is unpinned — each gap proved by a mutation that leaves all seven ACs
 green, and each behaviour proved correct by probe rather than inferred. TC1 and TC2 are BLOCKED (Upstash is
 REST-only, no UC-7 Bruno case exists, and the production log-only week has not started), so **#140 stays
-OPEN**. DRIFT AUDIT next, then RETRO to rule on the three gaps and apply the two queued architecture-context
-updates. Report: `docs/shaping/rate-limit-booking/verify.md`.
+OPEN**. DRIFT AUDITED (3 evolution / 2 shortcut, 40%) and RETRO applied 2026-10-26: invariant 37, `env-setup.md`
+`RATE_LIMIT_MODE`, pattern `diff-shipped-tests-against-plan-ac-table`, LOOP friction to the vault. **One decision
+owed before #141 merges: a test-only V2 to close coverage flags F1–F3 (recommended), or merge as-is and
+track.** Reports: `docs/shaping/rate-limit-booking/verify.md`, `docs/signals/drift/rate-limit-booking-wave-1.md`.
 
 ---
 

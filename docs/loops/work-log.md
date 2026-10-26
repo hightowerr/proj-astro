@@ -1872,3 +1872,31 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   six-POST) and TC2 (log-only week on production) need a local Redis or a deploy; likely BLOCKED until then.
 - **Note for the owner**: ship with `RATE_LIMIT_MODE` unset (log). Flip to `enforce` after the log-only week.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-26] drift-audit + retro | rate-limit public booking writes (UC-7, #140)
+
+- **Picked up**: the independent VERIFY returned PASS WITH FLAGS with five flags left explicitly for Phase 4
+  and 5 to rule on. Ran the drift audit and retro.
+- **DRIFT AUDIT**: 5 divergences, 2 SHORTCUT / 3 EVOLUTION (40%, tying UC-6). F1 (BR-4's would-block-log half
+  untested) and F2 (BR-7 driven only on `appointments`; a mutation to 400 on `bookings/create` survives all
+  seven ACs) are PLAN SHORTCUTs — the shipped test asserts less than the V1 plan's AC table promised. F3
+  (unset default unpinned), F4 (`remaining` dropped), F5 (guard after validation, an improvement the plan
+  already captured) are EVOLUTION. Every flagged behaviour is verified correct — coverage gaps, not defects.
+  `docs/signals/drift/rate-limit-booking-wave-1.md`.
+- **The recurrence is the real finding.** Two waves running, the V1 plan's AC table promised test assertions
+  the shipped test did not deliver, and no gate compares the two. Extracted pattern
+  `diff-shipped-tests-against-plan-ac-table` (read the plan's AC table beside the shipped test, mutate per
+  row), recorded reuse on `criterion-must-walk-the-defect-path`, and logged friction
+  `plan-ac-table-over-promises-the-shipped-test` (root cause LOOP) — copied to the vault as
+  `proj-astro--plan-ac-table-over-promises-the-shipped-test.md`. Candidate for a one-line IMPLEMENT exit check
+  in the loop document.
+- **RETRO architecture updates applied**: `architecture-context.md` invariant 37 (public booking-create
+  routes pass through `checkBookingRateLimit` before any side effect; fail-open; a new such route without the
+  guard is an unlimited twin); `env-setup.md` `RATE_LIMIT_MODE` (default log, ship unset then flip to enforce)
+  and the policy location. Shape doc annotated for F4/F5.
+- **Could not resolve — decision owed**: does a test-only V2 close F1–F3 before #141 merges? Recommended (it
+  is cheap, the behaviour is proven, and F2 leaves the Stripe path's 429 unprotected on a money route), but
+  the alternative — merge as-is and track — is the owner's call. #140 stays OPEN for TC1/TC2 regardless.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0 (the V2 decision is surfaced to the owner, not yet answered).
