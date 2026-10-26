@@ -114,3 +114,5 @@ Test file: `tests/anchored/uc-7-rate-limit-booking.test.ts`
 | AC-51 | System allows the booking-create call when the rate-limit backend fails. | V1 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-51"` |
 | AC-52 | System applies the limiter to both booking-create routes. | V1 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-52"` |
 | AC-53 | System answers a refused call with HTTP 429 and a retry hint. | V1 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-53"` |
+| AC-54 | System logs a would-block event and allows the caller while the mode defaults to log. | V2 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-54"` |
+| AC-55 | System answers a refused bookings/create call with HTTP 429 and a retry hint. | V2 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-55"` |

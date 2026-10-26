@@ -57,7 +57,9 @@ How often a caller may create a booking through the public routes `POST /api/boo
 ## Acceptance Criteria
 
 The exit code of each command is the evidence. Test names start with the AC ID, so `-t` selects each one.
-The suite mocks `getRedisClient()`, so no live Redis is needed.
+The suite mocks `getRedisClient()`, so no live Redis is needed. AC-54 and AC-55 were added in V2 (owner-approved,
+2026-10-26) to close VERIFY coverage flags F1–F3: AC-54 pins BR-4's would-block log line and the unset-env
+`log` default; AC-55 drives `bookings/create`'s own 429 (BR-7 on the Stripe path).
 
 | ID | Criterion | Slice | Verification command |
 |----|-----------|-------|----------------------|
@@ -68,6 +70,8 @@ The suite mocks `getRedisClient()`, so no live Redis is needed.
 | AC-51 | System allows the booking-create call when the rate-limit backend fails. | V1 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-51"` |
 | AC-52 | System applies the limiter to both booking-create routes. | V1 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-52"` |
 | AC-53 | System answers a refused call with HTTP 429 and a retry hint. | V1 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-53"` |
+| AC-54 | System logs a would-block event and allows the caller while the mode defaults to log. | V2 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-54"` |
+| AC-55 | System answers a refused bookings/create call with HTTP 429 and a retry hint. | V2 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-55"` |
 
 ## Human Checks (VERIFY)
 

@@ -36,11 +36,19 @@ vi.mock("@/lib/redis", () => ({
 // Route data deps mocked so the appointments route imports without a DB and its
 // success path is never reached in AC-53 (the guard refuses first).
 vi.mock("@/lib/queries/shops", () => ({
-  getShopBySlug: vi.fn(async () => ({ id: "shop_1", slug: "trimz" })),
+  getShopBySlug: vi.fn(async () => ({
+    id: "shop_1",
+    slug: "trimz",
+    subscriptionStatus: "active",
+    trialEndsAt: null,
+    createdAt: new Date(),
+    stripeOnboardingStatus: "complete",
+  })),
 }));
 const createAppointmentMock = vi.fn();
 vi.mock("@/lib/queries/appointments", () => ({
   createAppointment: createAppointmentMock,
+  getBookingSettingsForShop: vi.fn(),
   InvalidSlotError: class extends Error {},
   ShopClosedError: class extends Error {},
   SlotTakenError: class extends Error {},
@@ -50,6 +58,12 @@ vi.mock("@/lib/messages", () => ({
   sendBookingConfirmationEmail: vi.fn(),
 }));
 vi.mock("@/lib/manage-tokens", () => ({ createManageToken: vi.fn() }));
+vi.mock("@/lib/queries/event-types", () => ({ getEventTypeById: vi.fn() }));
+vi.mock("@/lib/stripe", () => ({ stripeIsMocked: vi.fn(() => true) }));
+vi.mock("@/lib/calendar-conflicts", () => ({
+  validateBookingConflict: vi.fn(),
+  CalendarConflictError: class extends Error {},
+}));
 
 const { checkBookingRateLimit, rateLimit } = await import("@/lib/rate-limit");
 
@@ -156,6 +170,52 @@ describe("UC-7 rate limit on public booking writes", () => {
     );
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("42");
+    expect(createAppointmentMock).not.toHaveBeenCalled();
+  });
+
+  it("AC-54 logs a would-block event and allows the caller while the mode defaults to log (env unset)", async () => {
+    // beforeEach already deletes RATE_LIMIT_MODE, so the unset default is under test:
+    // if the default were enforce, the 6th call would be refused and this fails.
+    delete process.env.RATE_LIMIT_MODE;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const r = req("6.6.6.6");
+      let last;
+      for (let i = 0; i < 6; i++) last = await checkBookingRateLimit(r, undefined);
+      expect(last?.ok).toBe(true); // default log => allowed (pins F3: unset default is log)
+      expect(warn).toHaveBeenCalledWith(
+        "[rate-limit] booking would-block",
+        expect.objectContaining({ mode: "log" })
+      ); // pins F1: BR-4's would-block log half
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("AC-55 answers a refused bookings/create call with HTTP 429 and a retry hint", async () => {
+    // F2: bookings/create's refusal must be driven, not just grepped. The Stripe path.
+    process.env.RATE_LIMIT_MODE = "enforce";
+    store.set("rl:book:ip:3.3.3.3:60", 5);
+    ttlStore.set("rl:book:ip:3.3.3.3:60", 30);
+
+    const { POST } = await import("@/app/api/bookings/create/route");
+    const res = await POST(
+      new Request("https://showup.dev/api/bookings/create", {
+        method: "POST",
+        headers: { "x-forwarded-for": "3.3.3.3", "content-type": "application/json" },
+        body: JSON.stringify({
+          shop: "trimz",
+          startsAt: "2026-12-01T10:00:00.000Z",
+          customer: {
+            fullName: "Test Customer",
+            phone: "+447911123456",
+            email: "test@example.com",
+          },
+        }),
+      })
+    );
+    expect(res.status).toBe(429);
+    expect(res.headers.get("Retry-After")).toBe("30");
     expect(createAppointmentMock).not.toHaveBeenCalled();
   });
 });
