@@ -10,8 +10,8 @@ Booking error banner (#84, UC-6) — **LOOP COMPLETE, clear to merge 2026-10-24.
 
 ## Current Goal
 
-Between loops. UC-6 (#84) merged (PR #137) and #138 merged; the next wave is unshaped and is the owner's pick
-from Next Up. On that pick, the next session runs TRIGGER then SHAPE.
+Rate-limit the public booking-create routes (#140, UC-7). SHAPE complete 2026-10-25, Shape A selected,
+awaiting `shape:approved` before IMPLEMENT.
 
 ---
 

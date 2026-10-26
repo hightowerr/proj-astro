@@ -1,9 +1,9 @@
 # Feature Loop Contract
 
 ## Goal
-Between loops. The last loop — booking error banner (#84, UC-6) — closed VERIFY PASS WITH FLAGS and merged
-(PR #137); the UC-1 criteria-isolation follow-on merged (PR #138). No wave is shaped. The next wave is the
-owner's pick from the candidates in `docs/context/progress-tracker.md` (Next Up).
+Rate-limit the public booking-create routes (#140, UC-7) so one caller cannot run up SMS, email and Stripe
+cost or spam a customer's phone, without ever blocking a real booking. Implement, verify independently,
+audit drift, log the retrospective.
 
 UC-5 (merchant welcome and activation, #101, PR #135) — the VERIFY owed in a fresh session ran 2026-10-25:
 **PASS WITH FLAGS** (AC-33 to AC-38 exit 0, three gates green, six adversarial checks pass, welcome move
@@ -18,7 +18,13 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 - Loop copy: v2.3 re-copied from the second-brain vault 2026-09-24 (jumps from v2). Check with `python3 scripts/loop-copies.py` in the vault.
 - Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
 - Wave: 1 of 1
-- Phase: **Between loops, next wave unshaped.** Last loop: booking error banner (UC-6, #84) — VERIFY PASS WITH FLAGS 2026-10-24, merged PR #137; the UC-1 criteria-isolation follow-on merged PR #138. No active SHAPE. The next session runs TRIGGER then SHAPE on the owner's chosen candidate (progress-tracker Next Up), including the decisions-owed check and the v2.5 heuristic re-check (loop rules 14 and 15 adopted 2026-10-25).
+- Phase: **SHAPE complete 2026-10-25. Shape A selected. D1–D7 answered by the owner. AWAITING `shape:approved` — not implemented.**
+- Feature: rate-limit-booking (#140, JSM audit B6). Rigor: spec-anchored (public money-spending route). Surface: backend.
+- Spike: no separate file — findings S1 to S6 recorded in the shaping doc (two booking-create routes, the house fail-open limiter precedent, `@upstash/ratelimit` not installed).
+- Shaping: docs/shaping/rate-limit-booking/rate-limit-booking-shape.md (CURRENT, shapes A/B/C; A selected)
+- Use case: docs/use-cases/UC-7-rate-limit-booking.md (AC-47 to AC-53)
+- Plan: docs/shaping/rate-limit-booking/V1-plan.md
+- Previous loop: booking error banner (UC-6, #84) — merged PR #137; criteria-isolation PR #138; loop records PR #139. All on master.
 - Spike: no separate file. The investigation is recorded as findings S1 to S6 in the shaping doc, because it
   read one component and disproved the issue's stated cause rather than opening a new question.
 - Shaping: docs/shaping/booking-error-banner/booking-error-banner-shape.md (CURRENT, shapes A, B, C; C selected)
@@ -74,6 +80,8 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 
 ## Decisions owed
 
+- **UC-7 (#140) D1–D7 are answered** (owner, 2026-10-25): spec-anchored; Shape A (house fixed-window); both booking-create routes; key by IP + phone; loose policy (IP 5/min + 20/hour, phone 3/hour); log-only then enforce; fail-open. Recorded in the shaping doc.
+
 - **Criteria files contain only criterion tests: yes / no?** PR #138 added
   `tests/anchored/criteria-isolation.test.ts`, which requires every AC command to isolate but deliberately
   does **not** require every test in a `uc-*` file to be a criterion — `uc-2-cron-execution.test.ts` holds a
@@ -84,6 +92,7 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 ## Timeline
 | Date | Wave | Phase | Duration | Notes |
 |------|------|-------|----------|-------|
+| 2026-10-25 | 1 | SHAPE | one session | rate-limit-booking (#140, JSM audit B6). `/shaping` run. Two public booking-create routes (`bookings/create` + `appointments`), `appointments` sends SMS/email synchronously; the house limiter (`connect-prompt-event` INCR+EXPIRE, fail-open) is the precedent; `@upstash/ratelimit` not installed. Shapes A (house pattern), B (`@upstash/ratelimit`), C (middleware). Fit check: C fails R3 (can't key per-phone pre-handler) and R7; A and B both pass, owner chose A. D1–D7 answered: spec-anchored, both routes, IP+phone, loose policy, log-only then enforce, fail-open. UC-7 (BR-1 to BR-7, AC-47 to AC-53), V1 plan, registry rows. Issue #140 filed. No approval yet. |
 | 2026-10-25 | — | VERIFY | fresh session | UC-5 merchant welcome and activation (#101, PR #135). Independent verifier, no source file changed. AC-33 to AC-38 each exit 0 and select one test (`1 passed \| 5 skipped`); DB-backed AC-35 to AC-38 ran against the real test DB (AC-35 logged a real drip send), not skipped. `pnpm check` 0 errors (two pre-existing warnings), `pnpm blocklist` pass, `pnpm test:anchored` 55/55 across 8 files. Six adversarial checks pass. Discrimination: reverting `auth-emails.ts` + `onboarding-drips.ts` to `7764806e^` fails AC-33 and AC-38, current source passes — the welcome move walks the real change. No hallucinated dependency. **Verdict PASS WITH FLAGS**: production TC1/TC2 BLOCKED (a fresh-session code verify must not create a real production account or send real mail). #101 left OPEN. Report: `docs/shaping/signup-confirmation-email/verify.md`. |
 | 2026-10-23 | 1 | DRIFT AUDIT + RETRO | — | 5 divergences: 2 SHORTCUT at the PLAN layer (V1's un-reset flag; two `-t` commands that ran six tests), 1 SPEC EVOLUTION with owner re-approval (D4), 1 PLAN EVOLUTION (the chokepoint at four sites rather than D4's two), 1 DOC (the verify prompt's broken stash method). **Shortcuts 40%, the highest recorded here** — under rule 8's 50% threshold, and both from one cause: the V1 plan asserted two false things, and no gate can contradict a plan. RETRO applied invariant 36 and a `code-standards.md` §User-Facing Messages section, added pattern `criterion-must-walk-the-defect-path`, recorded reuse on `guard-by-construction`, and copied the LOOP friction signal to the vault as `proj-astro--verify-prompt-stash-method-on-committed-fix.md`. Ran before VERIFY at the owner's instruction. |
 | 2026-10-23 | 1 | IMPLEMENT | one session | booking-error-banner V2 (#84). V1's VERIFY failed on coverage: `submitAttempted` was set and reset nowhere, so the derived message survived a date change (flow 3a / R4) and opened a fresh book-again form (BR-7). D4 authorised resetting it in the date `onChange` and `handleBookAgain`; implemented as one `clearSlotSelection` useCallback used at all four sites that clear the selection, because patching two named sites leaves the latch that caused the defect — the same failure mode the fit check used to reject shape A on R3. Also renamed the describe block, which contained "AC-39 to AC-44" and made `-t "AC-39"` and `-t "AC-44"` run all six tests. AC-45 and AC-46 added; both fail against 4f8bc09 and pass against V2. Gates green, 47/47 anchored. |
@@ -117,7 +126,9 @@ C5 clear on date change / slot click ─→ V1
 ```
 
 ## Critical path
-✅ `shape:approved` → ✅ V1 → ❌ VERIFY FAIL (coverage) → ✅ D4 → ✅ V2 → ✅ DRIFT AUDIT → ✅ RETRO → ✅ VERIFY PASS WITH FLAGS (fresh session, AC-39 to AC-46, 2026-10-24) → **merge**.
+`shape:approved` → V1 (AC-47 to AC-53) → VERIFY (fresh session, mocked redis) → DRIFT AUDIT → RETRO → merge → operator flips `RATE_LIMIT_MODE=enforce` after the log-only week.
+
+_Previous loop (UC-6, #84): ✅ shape → ✅ V1 → ❌ VERIFY FAIL → ✅ D4 → ✅ V2 → ✅ DRIFT AUDIT → ✅ RETRO → ✅ VERIFY PASS WITH FLAGS → merged PR #137._
 
 Phases 4 and 5 ran before phase 3 at the owner's instruction. VERIFY found no further divergence, so the drift audit stands unamended.
 

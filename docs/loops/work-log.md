@@ -1800,3 +1800,31 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **#101 left OPEN.** The prompt closes #101 only on a PASS, and UC-5's value is the real production email,
   which TC1 covers and which is BLOCKED. The owner closes #101 after running TC1 and TC2 on production.
 - **Shaping minutes**: 0 (VERIFY, not a shaped slice). **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-25] shape | rate-limit public booking writes (UC-7, #140) — awaiting approval
+
+- **Picked up**: the owner chose the next wave — B6, rate limit on public write routes. Ran TRIGGER
+  (session-start reads, decisions-owed check) then `/shaping`.
+- **Grepped open issues first** (the #125 lesson): no rate-limit issue existed. Filed **#140**.
+- **The audit's one-line fix was incomplete, and the code says why.** The audit named only `bookings/create`
+  and the `@upstash/ratelimit` package. Investigation (S1–S6): there are **two** public booking-create
+  routes — `bookings/create` and `appointments` — both calling `createAppointment`, and the no-payment
+  `appointments` path sends the SMS/email **synchronously on the call**, so it is the larger direct cost
+  exposure. The house already has a limiter pattern (`connect-prompt-event`: `INCR`+`EXPIRE`, fail-open),
+  and `@upstash/ratelimit` is **not** installed — only `@upstash/redis`.
+- **SHAPE artifacts**: shaping doc (frame with verbatim B6 source, S1–S6, R0–R8, CURRENT, shapes A/B/C,
+  binary fit check, Detail A breadboard, one slice), UC-7 (BR-1 to BR-7, AC-47 to AC-53), V1 plan, registry
+  rows.
+- **Fit check**: C (routing middleware) fails R3 — it cannot key per-phone without reading the body before
+  the handler — and R7 (not unit-provable). A (reuse the house fixed-window) and B (`@upstash/ratelimit`
+  sliding window) both pass; the choice is judgment.
+- **Decisions (owner, D1–D7)**: spec-anchored; **Shape A** (house pattern, no new dependency, fail-open
+  precedent); both booking-create routes; key by IP + phone; loose policy (IP 5/min + 20/hour, phone
+  3/hour); log-only one week then enforce via `RATE_LIMIT_MODE`; fail-open.
+- **Could not resolve**: `shape:approved`. Rule 4 — a spec-anchored slice without it is not implemented, and
+  a plan is not approval. IMPLEMENT is blocked on the owner. The exact policy numbers are loose defaults to
+  tune during the log-only week.
+- **Shaping minutes**: ~30. **Ambiguity stops**: 4 (D2, D3, D5, D6 — all answered by the owner; D1/D4/D7
+  taken as recommended defaults and confirmed).
