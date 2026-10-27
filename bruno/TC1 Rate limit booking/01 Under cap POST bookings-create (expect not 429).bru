@@ -1,0 +1,57 @@
+meta {
+  name: 01 Under cap POST bookings-create (expect not 429)
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/bookings/create
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "shop": "{{shopSlug}}",
+    "startsAt": "{{pastStartsAt}}",
+    "customer": {
+      "fullName": "TC1 Rate Limit",
+      "phone": "+447700900201",
+      "email": "tc1-ratelimit@example.com",
+      "smsOptIn": false,
+      "emailOptIn": false
+    }
+  }
+}
+
+assert {
+  res.status: neq 429
+}
+
+docs {
+  TC1 (UC-7 #140): the per-IP rate limit on public booking writes. This is request 1
+  of 6. Run all six within one minute (the per-IP window is 60 seconds, max 5). The
+  limiter counts each request before createAppointment, so requests 01 to 05 pass the
+  guard, then createAppointment rejects the past slot with InvalidSlotError (HTTP 400).
+  Request 06 is the sixth per-IP hit in the window, so the guard refuses it with 429
+  before createAppointment runs. TC1 passes when 01 to 05 are not 429 and 06 is 429
+  with a Retry-After header.
+
+  COST: zero. Each phone differs across 01 to 06, so no phone reaches its 3/hour cap;
+  only the per-IP 5/min cap fires, at request 06. A past startsAt fails createAppointment
+  before any SMS, email or Stripe intent, so requests 01 to 05 send nothing. smsOptIn and
+  emailOptIn are false as a second guard. Confirm in the deploy logs that no confirmation
+  SMS or email fired.
+
+  SETUP before running:
+  1. Deploy a preview with RATE_LIMIT_MODE=enforce (production stays unset for the TC2
+     week). Point baseUrl at that preview.
+  2. Set shopSlug to a disposable shop that exists and books online (isBookingBlocked is
+     false). A missing shop returns 404 and a blocked shop returns 403; both are not 429,
+     so the assert still passes, but a 400 (past slot) is the clean expected result.
+  3. The preview is deployment-protected. Set vercelBypass to a valid bypass secret (the
+     collection pre-request script attaches x-vercel-protection-bypass), or use vercel curl.
+
+  A different phone per request isolates the per-IP cap. The prompt's "same body" would
+  trip the per-phone 3/hour cap at request 04 in enforce mode, which is not what TC1 asserts.
+}

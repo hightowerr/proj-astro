@@ -1,0 +1,34 @@
+meta {
+  name: 02 Under cap POST bookings-create (expect not 429)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/bookings/create
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "shop": "{{shopSlug}}",
+    "startsAt": "{{pastStartsAt}}",
+    "customer": {
+      "fullName": "TC1 Rate Limit",
+      "phone": "+447700900202",
+      "email": "tc1-ratelimit@example.com",
+      "smsOptIn": false,
+      "emailOptIn": false
+    }
+  }
+}
+
+assert {
+  res.status: neq 429
+}
+
+docs {
+  TC1 (UC-7 #140): per-IP request 2 of 6. Under the 5/min cap, so not 429. A distinct
+  phone keeps the per-phone cap clear. See request 01 for the full procedure and cost note.
+}

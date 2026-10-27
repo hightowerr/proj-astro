@@ -1942,3 +1942,29 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   the production log-only week has not started). **#140 stays OPEN** until the owner confirms them. The code
   is clear to merge.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-27] production-checks (TC1 artifact) | UC-7 (#140) build the TC1 Bruno case
+
+- **Picked up**: the UC-7 production-checks prompt (TC1 + TC2). The code is merged (PR #141, VERIFY V2 PASS
+  WITH FLAGS); this is not a code verify. Goal: build the TC1 Bruno case, then run it, watch TC2, flip
+  enforce, close #140.
+- **Did**: built `bruno/TC1 Rate limit booking/` — six numbered `bookings/create` POSTs following the cron
+  collection format. 01–05 assert `res.status: neq 429`; 06 asserts `res.status: eq 429` and
+  `res.headers['retry-after']: isDefined`. Cost-free: disposable shop + past `startsAt` (createAppointment
+  rejects with InvalidSlotError at queries/appointments.ts:767, before any SMS/email/Stripe), and
+  `smsOptIn`/`emailOptIn` false as a second guard. Added `pastStartsAt` to the staging env. Updated the loop
+  contract phase line and the UC-7 status line.
+- **Decision (noted, not silent)**: used six DISTINCT phones, not the prompt's "same body". Policy is per-IP
+  5/min AND per-phone 3/hour; one phone trips the phone cap at request 04 in enforce mode, so TC1 ("one 429
+  after the fifth" = the per-IP cap) would fail. Distinct phones keep each phone at count 1 so only the IP cap
+  fires, at 06. This is test construction, not a code or policy change.
+- **Could not resolve (owner / live-infra)**: no Bruno CLI here and no enforce preview, so TC1 is not yet RUN.
+  TC1 needs an enforce-mode preview (`RATE_LIMIT_MODE=enforce`) + a seeded disposable shop + the bypass
+  secret. TC2 needs the production log-only week. The enforce flip and the #140 close both follow TC2.
+  **#140 stays OPEN.**
+- **Scope**: did not touch `src/lib/rate-limit.ts` or the routes. No TS/source changed, so no `pnpm check`
+  slice gate applies (Bruno `.bru` + markdown only).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0 (the distinct-phones call was forced by the TC1 criterion,
+  not an open question).
