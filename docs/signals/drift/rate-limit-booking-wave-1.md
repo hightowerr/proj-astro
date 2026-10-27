@@ -2,7 +2,9 @@
 
 **Date**: 2026-10-26
 **Feature**: rate-limit the public booking-create routes (V1)
-**Verdict under audit**: VERIFY PASS WITH FLAGS, 2026-10-26 (independent fresh session, AC-47 to AC-53).
+**Verdict under audit**: V1 VERIFY PASS WITH FLAGS, 2026-10-26. **Amended 2026-10-27:** F1/F2/F3 closed by a
+test-only V2 (AC-54, AC-55), re-VERIFIED PASS WITH FLAGS the same day. The two shortcuts went back to
+IMPLEMENT per rule 8 and are resolved; F4/F5 (cosmetic EVOLUTION) stand.
 **Evolution/shortcut ratio**: PLAN 3 evolution / 2 shortcut. **Shortcuts 40% (2 of 5).**
 
 ---
@@ -18,7 +20,7 @@
   depends on.
 - Classification: **SHORTCUT** — the shipped test delivered less than the plan's AC table stated. The
   behaviour is correct (verifier probe P1), but no criterion holds it.
-- Resolution: send a V2 to IMPLEMENT to add the criterion, or the owner accepts the gap. Decision owed.
+- Resolution: **CLOSED by V2 (2026-10-27).** AC-54 pins the would-block log line with the env unset; a mutation flipping the default to enforce now fails it. Re-verified in a fresh session.
 
 ### F2 — BR-7 is verified on one route only (PLAN)
 
@@ -30,7 +32,7 @@
   Stripe path.
 - Classification: **SHORTCUT** — the plan promised a route-driving instrument; the shipped one is weaker and
   cannot see a wrong status code on the second route.
-- Resolution: V2 adds a route-level 429 assertion for `bookings/create`. Decision owed.
+- Resolution: **CLOSED by V2 (2026-10-27).** AC-55 drives the real `bookings/create` POST to a 429; a mutation to a 400 now fails it while AC-53 stays green. Re-verified in a fresh session.
 
 ### F3 — the unset-env default (`log`) is unpinned (PLAN)
 
@@ -41,7 +43,7 @@
   relying on the default being `log`. A regression here would refuse customers on deploy instead of observing
   them, silently.
 - Classification: **EVOLUTION** (a load-bearing behaviour the spec did not name)
-- Resolution: a criterion asserting the unset default is `log` would close F1 and F3 together. Decision owed.
+- Resolution: **CLOSED by V2 (2026-10-27).** AC-54 asserts the unset default is `log` (over-cap caller allowed); flipping the default to enforce now fails it.
 
 ### F4 — `remaining` dropped from the limiter return shape (PLAN)
 
