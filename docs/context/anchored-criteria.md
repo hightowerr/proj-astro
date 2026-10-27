@@ -100,3 +100,19 @@ Test file: `tests/anchored/uc-6-booking-error-banner.test.tsx`
 | AC-44 | System submits the booking when the Customer confirms with a slot selected. | V1 | `pnpm vitest run tests/anchored/uc-6-booking-error-banner.test.tsx -t "AC-44"` |
 | AC-45 | System hides the slot-selection error when the Customer changes the date. | V2 | `pnpm vitest run tests/anchored/uc-6-booking-error-banner.test.tsx -t "AC-45"` |
 | AC-46 | System reports no error on the form the Customer reaches by booking again. | V2 | `pnpm vitest run tests/anchored/uc-6-booking-error-banner.test.tsx -t "AC-46"` |
+
+## UC-7 — Rate Limit on Public Booking Writes (#140)
+
+Test file: `tests/anchored/uc-7-rate-limit-booking.test.ts`
+
+| AC | Criterion | Slice | Command |
+|----|-----------|-------|---------|
+| AC-47 | System refuses a booking-create call that exceeds the per-IP cap within the window, in enforce mode. | V1 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-47"` |
+| AC-48 | System refuses a booking-create call that exceeds the per-phone cap within the window, in enforce mode. | V1 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-48"` |
+| AC-49 | System allows a booking-create call that is within both caps. | V1 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-49"` |
+| AC-50 | System allows every booking-create call while the mode is log-only. | V1 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-50"` |
+| AC-51 | System allows the booking-create call when the rate-limit backend fails. | V1 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-51"` |
+| AC-52 | System applies the limiter to both booking-create routes. | V1 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-52"` |
+| AC-53 | System answers a refused call with HTTP 429 and a retry hint. | V1 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-53"` |
+| AC-54 | System logs a would-block event and allows the caller while the mode defaults to log. | V2 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-54"` |
+| AC-55 | System answers a refused bookings/create call with HTTP 429 and a retry hint. | V2 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-55"` |

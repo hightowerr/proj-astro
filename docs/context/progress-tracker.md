@@ -10,8 +10,19 @@ Booking error banner (#84, UC-6) — **LOOP COMPLETE, clear to merge 2026-10-24.
 
 ## Current Goal
 
-Between loops. UC-6 (#84) merged (PR #137) and #138 merged; the next wave is unshaped and is the owner's pick
-from Next Up. On that pick, the next session runs TRIGGER then SHAPE.
+Rate-limit the public booking-create routes (#140, UC-7). SHAPE complete 2026-10-25, Shape A selected,
+`shape:approved` by the owner, V1 implemented 2026-10-26 (PR #141). **VERIFY 2026-10-26 (independent fresh
+session): PASS WITH FLAGS** — AC-47 to AC-53 all exit 0 each isolated to one test, three gates green, six
+adversarial checks hold, and the discrimination check behaved exactly as predicted (reverting both routes
+while keeping `rate-limit.ts` fails AC-52 and AC-53, passes AC-47 to AC-51). Five flags, all coverage or
+drift, no business rule unmet: BR-4's would-block-log half and BR-7 on `bookings/create` have no criterion,
+and the unset-env default of `log` is unpinned — each gap proved by a mutation that leaves all seven ACs
+green, and each behaviour proved correct by probe rather than inferred. TC1 and TC2 are BLOCKED (Upstash is
+REST-only, no UC-7 Bruno case exists, and the production log-only week has not started), so **#140 stays
+OPEN**. DRIFT AUDITED (3 evolution / 2 shortcut, 40%) and RETRO applied 2026-10-26: invariant 37, `env-setup.md`
+`RATE_LIMIT_MODE`, pattern `diff-shipped-tests-against-plan-ac-table`, LOOP friction to the vault. **V2 (test-only) implemented 2026-10-26: AC-54 and AC-55 close F1–F3; both verifier mutations now fail a
+test. Re-VERIFY of the two new criteria owed in a fresh session, then #141 merges. #140 stays OPEN for
+TC1/TC2.** Reports: `docs/shaping/rate-limit-booking/verify.md`, `docs/signals/drift/rate-limit-booking-wave-1.md`.
 
 ---
 

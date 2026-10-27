@@ -4,6 +4,22 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-10-26] verify | rate-limit-booking V1 (#140)
+
+- **Picked up**: Phase 3 VERIFY for UC-7 rate-limit-booking, V1 (AC-47 to AC-53), on `feat/140-rate-limit-booking` at `b52e2c4` (implementation commit `2a0d464`, base `380eca6` = master, PR #141 OPEN). Independent verifier, fresh session. Did not implement the slice.
+- **Result**: **PASS WITH FLAGS** — written up in `docs/shaping/rate-limit-booking/verify.md`. The slice does what UC-7 asks and every criterion is real; three coverage gaps where the plan promised more than the test delivers.
+  - **Criteria**: AC-47 to AC-53 all exit 0, each isolated to one test (`1 passed | 6 skipped (7)`), so no `-t` filter matched the describe block.
+  - **Gates**: `pnpm check` 0 errors (the two declared pre-existing `import/order` warnings in `services/actions.ts` and `messages.ts`, and **no new warning for `@/lib/rate-limit`**), `pnpm blocklist` pass (2 commits vs origin/master, `BASE` unset), `pnpm test:anchored` 63/63 across 9 files including `criteria-isolation.test.ts`.
+  - **Adversarial checks (6, all hold)**: discrimination by backing up both route files and `git checkout 380eca6 -- <both routes>`, keeping `rate-limit.ts` — **AC-52 and AC-53 FAIL, AC-47 to AC-51 pass**, exactly as the prompt predicted, so neither wiring criterion is vacuous. The prompt's stash warning was right for the right reason even though its premise was stale (`rate-limit.ts` ships inside `2a0d464`, so it is tracked, and there are two commits not one). No unlimited twin: two production `createAppointment` call sites in `src/app/api`, both guarded; `slot-recovery`'s `acceptOffer`/`acceptSoonerAlert` also create appointments but only behind a Twilio signature, staff auth or a manage token, and UC-7 § Not in scope excludes them. Fail-open confirmed — the `catch` returns `{ok:true}` and the `try` encloses `getRedisClient()` itself, so missing credentials fail open too. Guard sits before every money and message side effect in both routes, and takes the **normalized** phone, which closes the `07…`/`+447…` two-counter bypass. No hallucinated dependency: `@upstash/ratelimit` absent from `package.json` and `pnpm-lock.yaml`, only `@upstash/redis@^1.36.1`; the test mocks `@/lib/redis` plus the appointments route's data deps and imports the real `@/lib/rate-limit`.
+  - **Flags (5, no business rule unmet)**: **F1** BR-4's "records a would-block event" half has no criterion — AC-50 asserts only "refuses nobody", though the V1 plan's own AC-50 row promised the log line, and that line is what TC2 reads. **F2** BR-7 executes on `appointments` only; mutating `bookings/create`'s refusal to `{status: 400}` with no `Retry-After` **leaves all seven ACs at exit 0**, because AC-52 only greps its source. The plan said both AC-52 and AC-53 would drive the real handlers. **F3** the unset-env default is unpinned: rewriting `getRateLimitMode` so unset means `enforce` **leaves all seven at exit 0** — not a stated BR (UC-7's preconditions say the env is set) but load-bearing, since TC2 and the plan's rollout both ship with it unset. **F4** `rateLimit` returns `{ok, retryAfter}`, dropping the `remaining` field shape A1/N2 specified. **F5** the guard sits after validation rather than "at the top of" the route per A3 — necessary for the phone key and better, since a malformed body costs no Redis round-trip.
+  - **Did not infer F1 and F3 from reading.** A throwaway probe (`tests/anchored/zz-verifier-probe.test.ts`, run then deleted) proved log mode emits `[rate-limit] booking would-block` with `{mode:"log", ip}` for an over-cap caller, and that with `RATE_LIMIT_MODE` deleted the mode is `log` and seven over-cap calls all pass. Both behaviours are correct; only the criteria are missing.
+  - **Human checks BLOCKED, not inferred.** TC1: Upstash is REST-only so there is no local Redis to stand up, and running it on the green PR #141 preview would need `RATE_LIMIT_MODE=enforce` set on a deployed environment plus five real bookings each firing real SMS, email and Stripe — outside a code verifier's remit — and no UC-7 Bruno case exists (`bruno/` has TC1 Cron, TC5, TC6, TC7). TC2: a production week that has not started. Per the UC-5 precedent **#140 stays OPEN**.
+- **Tree discipline**: three source files were mutated deliberately across the discrimination and two mutation checks. Each was backed up first, restored from the backup, and confirmed by `md5sum -c` against a pre-check manifest with `git status --short` and `git diff --stat` both empty; `pnpm test:anchored` re-ran 63/63 after every restore. **No source file is changed by this verification.** `verify-from-archive-export` was considered and judged unnecessary — this repo has one worktree and it was clean at `b52e2c4`, and an export would have needed its own `pnpm install`; the clean-tree assertion plus the md5 manifest bought the same guarantee more cheaply.
+- **Trajectory flags**: the V1 plan over-promised the test twice (F1, F2), the same shape as the UC-6 drift audit's "the V1 plan asserted two false things, and no gate can contradict a plan" — two waves, two recurrences, so a RETRO pattern on diffing the shipped test against the plan's own AC table before closing IMPLEMENT would have caught both from one comparison. A source-text criterion also bought less than it looked like it did: AC-52 discriminates but cannot see a wrong status code, which is reuse on `criterion-must-walk-the-defect-path`. No friction signal of my own.
+- **Next**: DRIFT AUDIT (F4 and F5 are the candidate divergences, both EVOLUTION at the PLAN layer), then RETRO to rule on F1 to F3 and apply the two queued architecture-context updates UC-7 lists. Recommendations were recorded in the contract's Decisions owed, **not** written into UC-7 or the criteria registry.
+
+---
+
 ## [2026-10-24] verify | booking-error-banner V1 + V2 (#84)
 
 - **Picked up**: Phase 3 VERIFY for UC-6 booking-error-banner, V1 and V2 together (AC-39 to AC-46), on `fix/84-booking-error-banner` (at `b98930b`; component commits V1 `4f8bc09`, V2 `ef16ee9`). Independent verifier, fresh session. Did not implement the slice.
@@ -1800,3 +1816,129 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **#101 left OPEN.** The prompt closes #101 only on a PASS, and UC-5's value is the real production email,
   which TC1 covers and which is BLOCKED. The owner closes #101 after running TC1 and TC2 on production.
 - **Shaping minutes**: 0 (VERIFY, not a shaped slice). **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-25] shape | rate-limit public booking writes (UC-7, #140) — awaiting approval
+
+- **Picked up**: the owner chose the next wave — B6, rate limit on public write routes. Ran TRIGGER
+  (session-start reads, decisions-owed check) then `/shaping`.
+- **Grepped open issues first** (the #125 lesson): no rate-limit issue existed. Filed **#140**.
+- **The audit's one-line fix was incomplete, and the code says why.** The audit named only `bookings/create`
+  and the `@upstash/ratelimit` package. Investigation (S1–S6): there are **two** public booking-create
+  routes — `bookings/create` and `appointments` — both calling `createAppointment`, and the no-payment
+  `appointments` path sends the SMS/email **synchronously on the call**, so it is the larger direct cost
+  exposure. The house already has a limiter pattern (`connect-prompt-event`: `INCR`+`EXPIRE`, fail-open),
+  and `@upstash/ratelimit` is **not** installed — only `@upstash/redis`.
+- **SHAPE artifacts**: shaping doc (frame with verbatim B6 source, S1–S6, R0–R8, CURRENT, shapes A/B/C,
+  binary fit check, Detail A breadboard, one slice), UC-7 (BR-1 to BR-7, AC-47 to AC-53), V1 plan, registry
+  rows.
+- **Fit check**: C (routing middleware) fails R3 — it cannot key per-phone without reading the body before
+  the handler — and R7 (not unit-provable). A (reuse the house fixed-window) and B (`@upstash/ratelimit`
+  sliding window) both pass; the choice is judgment.
+- **Decisions (owner, D1–D7)**: spec-anchored; **Shape A** (house pattern, no new dependency, fail-open
+  precedent); both booking-create routes; key by IP + phone; loose policy (IP 5/min + 20/hour, phone
+  3/hour); log-only one week then enforce via `RATE_LIMIT_MODE`; fail-open.
+- **Could not resolve**: `shape:approved`. Rule 4 — a spec-anchored slice without it is not implemented, and
+  a plan is not approval. IMPLEMENT is blocked on the owner. The exact policy numbers are loose defaults to
+  tune during the log-only week.
+- **Shaping minutes**: ~30. **Ambiguity stops**: 4 (D2, D3, D5, D6 — all answered by the owner; D1/D4/D7
+  taken as recommended defaults and confirmed).
+
+---
+
+## [2026-10-26] implement | rate-limit public booking writes V1 (UC-7, #140) — VERIFY owed
+
+- **Picked up**: the owner gave `shape:approved` for UC-7. Branch `feat/140-rate-limit-booking` off master.
+- **IMPLEMENT**: new `src/lib/rate-limit.ts` — `rateLimit(key, max, windowSeconds)` (INCR+EXPIRE, fail-open)
+  and `checkBookingRateLimit(req, phone)` (per-IP + per-phone windows, loose policy, log vs enforce via
+  `RATE_LIMIT_MODE`, default log). Both reuse the `connect-prompt-event` house pattern. Wired the guard into
+  `bookings/create` and `appointments` after phone normalization, before `createAppointment`; a refusal
+  returns 429 + `Retry-After`. `tests/anchored/uc-7-rate-limit-booking.test.ts`, AC-47 to AC-53, mocks
+  `getRedisClient` (no live Redis).
+- **A discrimination check that first lied, then told the truth.** My initial `git stash push <paths>` came
+  back 7/7 — because `rate-limit.ts` is untracked, so stash with it in the pathspec is a no-op and reverts
+  nothing. This is the exact `verify-prompt-stash-method-on-committed-fix` lesson, hit from the other side. I
+  redid it by backing up the two route files and `git checkout master -- <routes>` (guard removed,
+  limiter kept): AC-52 and AC-53 then FAIL, AC-47 to AC-51 still pass. So AC-52/53 walk the wiring and
+  AC-47–51 test the limiter logic. The verify prompt tells the next session to use the revert method, not
+  stash, and why.
+- **Caught and fixed my own regression before the gate enshrined it**: the first import placement added two
+  new `import/order` warnings; reordered `@/lib/rate-limit` after `@/lib/queries/shops` in both routes, back
+  to only the two pre-existing warnings.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings), `pnpm test:anchored` 63/63 across 9 files,
+  `pnpm blocklist` pass.
+- **Could not resolve**: VERIFY (rule 1 — a fresh session, not me). Prompt written. Human TC1 (Bruno
+  six-POST) and TC2 (log-only week on production) need a local Redis or a deploy; likely BLOCKED until then.
+- **Note for the owner**: ship with `RATE_LIMIT_MODE` unset (log). Flip to `enforce` after the log-only week.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-26] drift-audit + retro | rate-limit public booking writes (UC-7, #140)
+
+- **Picked up**: the independent VERIFY returned PASS WITH FLAGS with five flags left explicitly for Phase 4
+  and 5 to rule on. Ran the drift audit and retro.
+- **DRIFT AUDIT**: 5 divergences, 2 SHORTCUT / 3 EVOLUTION (40%, tying UC-6). F1 (BR-4's would-block-log half
+  untested) and F2 (BR-7 driven only on `appointments`; a mutation to 400 on `bookings/create` survives all
+  seven ACs) are PLAN SHORTCUTs — the shipped test asserts less than the V1 plan's AC table promised. F3
+  (unset default unpinned), F4 (`remaining` dropped), F5 (guard after validation, an improvement the plan
+  already captured) are EVOLUTION. Every flagged behaviour is verified correct — coverage gaps, not defects.
+  `docs/signals/drift/rate-limit-booking-wave-1.md`.
+- **The recurrence is the real finding.** Two waves running, the V1 plan's AC table promised test assertions
+  the shipped test did not deliver, and no gate compares the two. Extracted pattern
+  `diff-shipped-tests-against-plan-ac-table` (read the plan's AC table beside the shipped test, mutate per
+  row), recorded reuse on `criterion-must-walk-the-defect-path`, and logged friction
+  `plan-ac-table-over-promises-the-shipped-test` (root cause LOOP) — copied to the vault as
+  `proj-astro--plan-ac-table-over-promises-the-shipped-test.md`. Candidate for a one-line IMPLEMENT exit check
+  in the loop document.
+- **RETRO architecture updates applied**: `architecture-context.md` invariant 37 (public booking-create
+  routes pass through `checkBookingRateLimit` before any side effect; fail-open; a new such route without the
+  guard is an unlimited twin); `env-setup.md` `RATE_LIMIT_MODE` (default log, ship unset then flip to enforce)
+  and the policy location. Shape doc annotated for F4/F5.
+- **Could not resolve — decision owed**: does a test-only V2 close F1–F3 before #141 merges? Recommended (it
+  is cheap, the behaviour is proven, and F2 leaves the Stripe path's 429 unprotected on a money route), but
+  the alternative — merge as-is and track — is the owner's call. #140 stays OPEN for TC1/TC2 regardless.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0 (the V2 decision is surfaced to the owner, not yet answered).
+
+---
+
+## [2026-10-26] implement (V2) | UC-7 (#140) close coverage flags F1–F3 — re-VERIFY owed
+
+- **Picked up**: the owner chose the test-only V2 over merging #141 with the gaps tracked. F1/F2 were PLAN
+  SHORTCUTs in the drift audit, so this is the loop's send-back-to-IMPLEMENT path (rule 8).
+- **Did** (additive criteria, no source change): AC-54 asserts that with `RATE_LIMIT_MODE` unset an over-cap
+  caller is allowed AND a `[rate-limit] booking would-block` line with mode `log` is emitted — closing F1
+  (BR-4's log half) and F3 (the unset `log` default). AC-55 drives the real `bookings/create` POST to a 429 +
+  `Retry-After` — closing F2, the Stripe path the source-text AC-52 could not protect.
+- **Proved the new criteria discriminate**: re-ran the verifier's two mutations. Flipping `getRateLimitMode`'s
+  default to `enforce` fails AC-54; changing `bookings/create`'s refusal to a 400 fails AC-55 while AC-53
+  stays green. Restored, `git diff --stat` clean. `src/lib/rate-limit.ts` and both routes are untouched.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings), `pnpm test:anchored` 65/65, `pnpm blocklist`
+  pass.
+- **Could not resolve**: re-VERIFY of AC-54/AC-55 in a fresh session (rule 1). The verify prompt now covers
+  AC-47 to AC-55 with a check-7 that re-runs both mutations. #140 stays OPEN for TC1/TC2 regardless.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-27] verify (V2) | UC-7 (#140) re-verify AC-54 and AC-55 — fresh session
+
+- **Picked up**: the re-VERIFY of the two V2 criteria owed in a fresh session (loop contract phase line).
+  Did not implement this slice. Verified independently against `6f7e6bc`.
+- **Did**: ran all of AC-47 to AC-55 (each exit 0, `1 passed | 8 skipped`), the three gates (`pnpm check` 0
+  errors, `pnpm blocklist` pass at 6 commits, `pnpm test:anchored` 65/65 across 9 files), and the six
+  adversarial checks. Re-ran the verify prompt's check-7 mutations: flipping the unset default to `enforce`
+  fails AC-54 (AC-50 stays green); changing `bookings/create`'s refusal to a 400 with no `Retry-After` fails
+  AC-55 while AC-53 stays green. Both V2 criteria discriminate — F1, F2 and F3 are closed.
+- **Discrimination**: reverting both routes to `380eca6` while keeping `rate-limit.ts` fails
+  AC-52/AC-53/AC-55 and leaves AC-47–51 and AC-54 green (AC-54 tests the mode default, not route wiring).
+- **No source file changed**: three files mutated for the checks, each restored with `git checkout HEAD --`;
+  `git status --short` and `git diff HEAD --stat` empty after every restore.
+- **Verdict**: PASS WITH FLAGS. Only F4/F5 (cosmetic EVOLUTION, already ruled) remain; no business rule unmet.
+  Appended a VERIFY V2 section to `docs/shaping/rate-limit-booking/verify.md`, updated the UC-7 status line and
+  the loop contract.
+- **Could not resolve**: TC1/TC2 remain BLOCKED (Upstash is REST-only so no local Redis; no UC-7 Bruno case;
+  the production log-only week has not started). **#140 stays OPEN** until the owner confirms them. The code
+  is clear to merge.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
