@@ -1919,3 +1919,26 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: re-VERIFY of AC-54/AC-55 in a fresh session (rule 1). The verify prompt now covers
   AC-47 to AC-55 with a check-7 that re-runs both mutations. #140 stays OPEN for TC1/TC2 regardless.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-27] verify (V2) | UC-7 (#140) re-verify AC-54 and AC-55 — fresh session
+
+- **Picked up**: the re-VERIFY of the two V2 criteria owed in a fresh session (loop contract phase line).
+  Did not implement this slice. Verified independently against `6f7e6bc`.
+- **Did**: ran all of AC-47 to AC-55 (each exit 0, `1 passed | 8 skipped`), the three gates (`pnpm check` 0
+  errors, `pnpm blocklist` pass at 6 commits, `pnpm test:anchored` 65/65 across 9 files), and the six
+  adversarial checks. Re-ran the verify prompt's check-7 mutations: flipping the unset default to `enforce`
+  fails AC-54 (AC-50 stays green); changing `bookings/create`'s refusal to a 400 with no `Retry-After` fails
+  AC-55 while AC-53 stays green. Both V2 criteria discriminate — F1, F2 and F3 are closed.
+- **Discrimination**: reverting both routes to `380eca6` while keeping `rate-limit.ts` fails
+  AC-52/AC-53/AC-55 and leaves AC-47–51 and AC-54 green (AC-54 tests the mode default, not route wiring).
+- **No source file changed**: three files mutated for the checks, each restored with `git checkout HEAD --`;
+  `git status --short` and `git diff HEAD --stat` empty after every restore.
+- **Verdict**: PASS WITH FLAGS. Only F4/F5 (cosmetic EVOLUTION, already ruled) remain; no business rule unmet.
+  Appended a VERIFY V2 section to `docs/shaping/rate-limit-booking/verify.md`, updated the UC-7 status line and
+  the loop contract.
+- **Could not resolve**: TC1/TC2 remain BLOCKED (Upstash is REST-only so no local Redis; no UC-7 Bruno case;
+  the production log-only week has not started). **#140 stays OPEN** until the owner confirms them. The code
+  is clear to merge.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

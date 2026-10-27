@@ -206,3 +206,120 @@ Logs under
 `gate-anchored-final2.log` (gates), `disc/AC-*.log` (discrimination), `mut-AC-*.log` (F3 mutation),
 `mut2-AC-*.log` (F2 mutation), `probe.log` and `probe-source.test.ts` (P1/P2), `backup/pre.md5` (restore
 manifest). Scratchpad only; nothing written into the repository but this report and the loop records.
+
+---
+
+# VERIFY V2 — AC-54 and AC-55 (UC-7, #140)
+
+**Verdict: PASS WITH FLAGS.**
+
+**Date:** 2026-10-27. **Phase:** 3 VERIFY (re-verify of the two V2 criteria). **Branch:**
+`feat/140-rate-limit-booking` at `6f7e6bc` (base `380eca6` = `master`). **PR:**
+[#141](https://github.com/hightowerr/proj-astro/pull/141), OPEN.
+**Verifier:** fresh session, independent. Did not implement this slice.
+**Scope:** V2 added AC-54 and AC-55 to close V1's coverage flags F1–F3. Per the verify prompt this run
+re-checks **all of AC-47 to AC-55** and re-runs the two mutations check 7 names. **No source file is changed
+by this verification** — three files were altered for the discrimination and mutation checks, each restored
+from a backup, with `git status --short` and `git diff HEAD --stat` confirmed empty after every restore.
+
+## 1. Criteria — the exit code is the evidence
+
+Each command selects exactly one test; spot-checked AC-47 and AC-55 both report `1 passed | 8 skipped (9)`,
+so no `-t` filter matched the describe block (the file now holds 9 criteria).
+
+| AC | Behaviour | Slice | Exit |
+|----|-----------|:-----:|:----:|
+| AC-47 | Refuses over the per-IP cap, enforce mode (BR-1) | V1 | **0** |
+| AC-48 | Refuses over the per-phone cap, enforce mode (BR-2) | V1 | **0** |
+| AC-49 | Allows a caller within both caps (BR-3) | V1 | **0** |
+| AC-50 | Allows every call in log mode (BR-4, second half) | V1 | **0** |
+| AC-51 | Allows the call when Redis fails (BR-5, fail-open) | V1 | **0** |
+| AC-52 | Limiter applied to both booking-create routes (BR-6) | V1 | **0** |
+| AC-53 | `appointments` refusal is HTTP 429 + retry hint (BR-7) | V1 | **0** |
+| AC-54 | Would-block log line + unset-env `log` default (BR-4 log half; F1 + F3) | V2 | **0** |
+| AC-55 | `bookings/create` refusal is HTTP 429 + retry hint (BR-7 Stripe path; F2) | V2 | **0** |
+
+9/9 at exit 0.
+
+## 2. Gates
+
+| Gate | Result | Detail |
+|------|:------:|--------|
+| `pnpm check` | **PASS** (exit 0) | 0 errors, 2 warnings — the two declared pre-existing `import/order` warnings in `src/app/app/settings/services/actions.ts:9` and `src/lib/messages.ts:12`. No new warning for `@/lib/rate-limit`. |
+| `pnpm blocklist` | **PASS** (exit 0) | `blocklist: pass (6 commits checked against origin/master)`. `BASE` left unset. |
+| `pnpm test:anchored` | **PASS** (exit 0) | **65/65 across 9 files**, including `criteria-isolation.test.ts`. Matches the expected count. |
+
+## 3. Adversarial checks
+
+1. **Discrimination (not `git stash`).** Backed up both route files, `git checkout 380eca6 --
+   src/app/api/appointments/route.ts src/app/api/bookings/create/route.ts` (guard gone in both, `grep -c
+   checkBookingRateLimit` = 0; `rate-limit.ts` kept), re-ran all nine, restored, `git status` empty. With the
+   guard removed: **AC-52, AC-53 and AC-55 FAIL**; AC-47 to AC-51 and **AC-54 pass** (AC-54 exercises the
+   limiter's mode default, which has no route wiring, so it correctly stays green). The three route-wiring
+   criteria walk the real change; none is vacuous.
+2. **No unlimited twin.** `grep -rln "createAppointment(" src/app/api` returns the two guarded routes plus two
+   `.test.ts` files; no third public booking-create route. (V1 confirmed `slot-recovery`'s callers sit behind
+   a Twilio signature, staff auth or a manage token — out of UC-7 scope.)
+3. **Fail-open.** `rateLimit`'s `catch` (`rate-limit.ts:50-52`) returns `{ ok: true, retryAfter: 0 }`; the
+   `try` encloses `getRedisClient()` itself. A Redis outage allows every booking (BR-5).
+4. **Log-mode default.** `getRateLimitMode()` returns `"enforce"` only on an exact `=== "enforce"`; unset or
+   any other value is `"log"`. Now pinned behaviourally by AC-54.
+5. **Guard before side effects.** Both routes call `checkBookingRateLimit(req, phone)` after validation / shop
+   lookup / phone normalization and before `createAppointment` and any SMS/email/Stripe call
+   (`bookings/create` line 120, `appointments` line 68). The key is the normalized phone.
+6. **No hallucinated dependency.** `@upstash/ratelimit` appears nowhere in `src`, `tests`, or `package.json`
+   (only `@upstash/redis@^1.36.1`). The test mocks `@/lib/redis` and the route data deps, importing the real
+   `@/lib/rate-limit`.
+
+**7. Do the V2 criteria close the gaps the V1 mutations exposed? — YES.**
+
+| Mutation | Change | Result | Verdict |
+|----------|--------|--------|:-------:|
+| F3 / AC-54 | `getRateLimitMode` → unset means `enforce` (`=== "log" ? "log" : "enforce"`) | **AC-54 FAIL** (exit 1); AC-50 stays green | closes F3 |
+| F2 / AC-55 | `bookings/create` refusal → `{ status: 400 }`, no `Retry-After` | **AC-55 FAIL** (exit 1); **AC-53 stays green** | closes F2 |
+
+Both mutations now turn a test red where V1 left all criteria green. The two routes are checked
+independently (AC-55 fails without disturbing AC-53). F1 (BR-4's would-block log line) is closed by AC-54,
+which asserts the `[rate-limit] booking would-block` line with `mode: "log"`. Neither V2 criterion is vacuous.
+Both files restored, `git diff HEAD --stat` empty.
+
+## 4. Flags
+
+The V2 criteria do what they were added to do: **F1, F2 and F3 are now covered** and each is pinned by a
+discriminating criterion. The remaining flags are unchanged from V1 and already ruled on:
+
+- **F4 (cosmetic, EVOLUTION)** — `rateLimit` returns `{ ok, retryAfter }`; the shape's `remaining` was
+  dropped. Nothing reads it; no criterion needs it.
+- **F5 (improvement, EVOLUTION)** — the guard sits after body parse and phone normalization rather than "at
+  the top"; necessary for the per-phone key and captured by the V1 plan. Still before `createAppointment`.
+
+No business rule is unmet. Nothing to fix at VERIFY.
+
+## 5. Human checks
+
+| # | Check | Result |
+|---|-------|:------:|
+| TC1 | Six rapid `POST /api/bookings/create` from one IP in a minute, `RATE_LIMIT_MODE=enforce`; the sixth returns 429 with `Retry-After`, the fifth succeeds | **BLOCKED** |
+| TC2 | During the log-only week on production (`RATE_LIMIT_MODE` unset), `[rate-limit] booking would-block` lines appear and no customer is refused | **BLOCKED** |
+
+Unchanged from V1 and not inferred from the unit tests. Redis here is Upstash over REST
+(`UPSTASH_REDIS_REST_URL`/`_TOKEN`), so there is no local Redis to stand up, and no UC-7 rate-limit Bruno case
+exists. TC1 on a preview needs `RATE_LIMIT_MODE=enforce` on a deployed env plus five real bookings (real
+SMS/email/Stripe); TC2 awaits the production log-only week. **#140 stays OPEN until the owner confirms TC1 and
+TC2** (UC-5 precedent).
+
+## 6. Trajectory flags
+
+1. The verify prompt is accurate for V2: its check-7 mutations both discriminated first time, and its warning
+   that AC-54 stays green with the guard removed (it tests the limiter, not the wiring) held exactly.
+2. `pnpm blocklist` now reports 6 commits against `origin/master` (V1 recorded 2) — expected, the branch
+   grew by the V2 and loop-record commits. No defect.
+3. No friction of my own. The working tree was clean at `6f7e6bc` before the first command and after the
+   last; clean-tree assertion plus per-mutation restore gave the guarantee without an archive export.
+
+## 7. Evidence
+
+Commands run in the repository working tree at `6f7e6bc`. Route backups during the discrimination and
+mutation checks kept in the session scratchpad under `backup/`; every restore confirmed by `git checkout HEAD
+-- <paths>`, `git status --short` empty and `git diff HEAD --stat` empty. Nothing written into the repository
+but this report and the loop records.
