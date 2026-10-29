@@ -1968,3 +1968,22 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   slice gate applies (Bruno `.bru` + markdown only).
 - **Shaping minutes**: 0. **Ambiguity stops**: 0 (the distinct-phones call was forced by the TC1 criterion,
   not an open question).
+
+---
+
+## [2026-10-29] production-checks (TC1 run) | UC-7 (#140) TC1 PASS on the staging preview
+
+- **Picked up**: run the TC1 Bruno case (PR #142), walked step by step with the owner.
+- **Did**: `RATE_LIMIT_MODE=enforce` added for Preview / `staging` only. `staging` lacked #141 (64 commits
+  behind), so master was merged into `staging` and pushed (`08c325b`); the preview rebuilt Ready. Ran the
+  folder in the Bruno runner: 01–05 → 400 (`Cannot book appointments in the past.`), 06 → 429 with
+  `Retry-After`. Logs: one `would-block` line `mode: 'enforce'`, `breached: ['ip:60s']`, `retryAfter: 53`; no
+  `success` line, no SMS/email. Posted the evidence on #140. Fixed request 01's docs: a 404/403 shop returns
+  before the guard, so it fails TC1 (the old note said it passed).
+- **Finding**: the staging preview reads the PRODUCTION database. The `trimz` trial update in a Neon copy did
+  nothing; the same update on production unblocked the staging page. Logged to `current-issues.md` (Medium).
+- **Side effects**: production `trimz` now has a 7-day trial (owner ran the `UPDATE` for TC1); re-block owed.
+  Request 01 refreshed a real Google Calendar access token in the conflict check.
+- **Could not resolve**: re-blocking production `trimz` — the agent was denied production DB access, so the
+  owner runs it. TC2 (production log-only week), the enforce flip and the #140 close remain. #140 OPEN.
+- **Shaping minutes**: 0. **Ambiguity stops**: 1 (`trimz` blocked; owner chose to extend its trial).

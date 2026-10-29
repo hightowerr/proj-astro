@@ -46,10 +46,12 @@ docs {
   SETUP before running:
   1. Deploy a preview with RATE_LIMIT_MODE=enforce (production stays unset for the TC2
      week). Point baseUrl at that preview.
-  2. Set shopSlug to a disposable shop that exists and books online (isBookingBlocked is
-     false). A missing shop returns 404 and a blocked shop returns 403; both are not 429,
-     so the assert still passes, but a 400 (past slot) is the clean expected result.
-  3. The preview is deployment-protected. Set vercelBypass to a valid bypass secret (the
+  2. Set shopSlug to a shop that exists and books online (isBookingBlocked is false). Check
+     that <baseUrl>/book/<slug> shows times. A missing shop (404) or a blocked shop (403)
+     returns BEFORE the guard, so 06 never gets 429 and TC1 fails. Expect 400 on 01 to 05.
+  3. The deployment must contain src/lib/rate-limit.ts. A branch deploy that predates
+     #141 has no guard, so 06 returns 400.
+  4. The preview is deployment-protected. Set vercelBypass to a valid bypass secret (the
      collection pre-request script attaches x-vercel-protection-bypass), or use vercel curl.
 
   A different phone per request isolates the per-IP cap. The prompt's "same body" would
