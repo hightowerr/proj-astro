@@ -2000,3 +2000,15 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Did**: `RATE_LIMIT_MODE=enforce` added for Production; production redeployed (`www.showup.dev`, Ready).
   Dropped the planned daily log-check routine (no Vercel access in the cloud sandbox, and no traffic to watch).
 - **Shaping minutes**: 0. **Ambiguity stops**: 1 (TC2 meaning with no customers; owner ruled).
+
+---
+
+## [2026-10-29] production-checks (close) | UC-7 (#140) production check PASS, #140 closed
+
+- **Did**: owner unblocked production `trimz` for 1 hour; ran the TC1 collection against `www.showup.dev` with
+  the production env: 01–05 → 400, 06 → 429 with `retry-after: 53`, both assertions passed. Closed #140 with
+  the evidence. Opened #143 (would-block re-check after first real bookings, replaces TC2) and #144 (staging
+  preview reads the production DB). UC-7 marked production-complete in the UC, loop contract, current-issues.
+- **Side effect**: production `trimz` trial ends 1 hour after the unblock, so it re-blocks itself.
+- **Could not resolve**: none. RETRO architecture updates were applied 2026-10-26 (invariant 37, env-setup).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
