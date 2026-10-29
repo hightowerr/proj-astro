@@ -4,6 +4,56 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-10-26] verify | rate-limit-booking V1 (#140)
+
+- **Picked up**: Phase 3 VERIFY for UC-7 rate-limit-booking, V1 (AC-47 to AC-53), on `feat/140-rate-limit-booking` at `b52e2c4` (implementation commit `2a0d464`, base `380eca6` = master, PR #141 OPEN). Independent verifier, fresh session. Did not implement the slice.
+- **Result**: **PASS WITH FLAGS** — written up in `docs/shaping/rate-limit-booking/verify.md`. The slice does what UC-7 asks and every criterion is real; three coverage gaps where the plan promised more than the test delivers.
+  - **Criteria**: AC-47 to AC-53 all exit 0, each isolated to one test (`1 passed | 6 skipped (7)`), so no `-t` filter matched the describe block.
+  - **Gates**: `pnpm check` 0 errors (the two declared pre-existing `import/order` warnings in `services/actions.ts` and `messages.ts`, and **no new warning for `@/lib/rate-limit`**), `pnpm blocklist` pass (2 commits vs origin/master, `BASE` unset), `pnpm test:anchored` 63/63 across 9 files including `criteria-isolation.test.ts`.
+  - **Adversarial checks (6, all hold)**: discrimination by backing up both route files and `git checkout 380eca6 -- <both routes>`, keeping `rate-limit.ts` — **AC-52 and AC-53 FAIL, AC-47 to AC-51 pass**, exactly as the prompt predicted, so neither wiring criterion is vacuous. The prompt's stash warning was right for the right reason even though its premise was stale (`rate-limit.ts` ships inside `2a0d464`, so it is tracked, and there are two commits not one). No unlimited twin: two production `createAppointment` call sites in `src/app/api`, both guarded; `slot-recovery`'s `acceptOffer`/`acceptSoonerAlert` also create appointments but only behind a Twilio signature, staff auth or a manage token, and UC-7 § Not in scope excludes them. Fail-open confirmed — the `catch` returns `{ok:true}` and the `try` encloses `getRedisClient()` itself, so missing credentials fail open too. Guard sits before every money and message side effect in both routes, and takes the **normalized** phone, which closes the `07…`/`+447…` two-counter bypass. No hallucinated dependency: `@upstash/ratelimit` absent from `package.json` and `pnpm-lock.yaml`, only `@upstash/redis@^1.36.1`; the test mocks `@/lib/redis` plus the appointments route's data deps and imports the real `@/lib/rate-limit`.
+  - **Flags (5, no business rule unmet)**: **F1** BR-4's "records a would-block event" half has no criterion — AC-50 asserts only "refuses nobody", though the V1 plan's own AC-50 row promised the log line, and that line is what TC2 reads. **F2** BR-7 executes on `appointments` only; mutating `bookings/create`'s refusal to `{status: 400}` with no `Retry-After` **leaves all seven ACs at exit 0**, because AC-52 only greps its source. The plan said both AC-52 and AC-53 would drive the real handlers. **F3** the unset-env default is unpinned: rewriting `getRateLimitMode` so unset means `enforce` **leaves all seven at exit 0** — not a stated BR (UC-7's preconditions say the env is set) but load-bearing, since TC2 and the plan's rollout both ship with it unset. **F4** `rateLimit` returns `{ok, retryAfter}`, dropping the `remaining` field shape A1/N2 specified. **F5** the guard sits after validation rather than "at the top of" the route per A3 — necessary for the phone key and better, since a malformed body costs no Redis round-trip.
+  - **Did not infer F1 and F3 from reading.** A throwaway probe (`tests/anchored/zz-verifier-probe.test.ts`, run then deleted) proved log mode emits `[rate-limit] booking would-block` with `{mode:"log", ip}` for an over-cap caller, and that with `RATE_LIMIT_MODE` deleted the mode is `log` and seven over-cap calls all pass. Both behaviours are correct; only the criteria are missing.
+  - **Human checks BLOCKED, not inferred.** TC1: Upstash is REST-only so there is no local Redis to stand up, and running it on the green PR #141 preview would need `RATE_LIMIT_MODE=enforce` set on a deployed environment plus five real bookings each firing real SMS, email and Stripe — outside a code verifier's remit — and no UC-7 Bruno case exists (`bruno/` has TC1 Cron, TC5, TC6, TC7). TC2: a production week that has not started. Per the UC-5 precedent **#140 stays OPEN**.
+- **Tree discipline**: three source files were mutated deliberately across the discrimination and two mutation checks. Each was backed up first, restored from the backup, and confirmed by `md5sum -c` against a pre-check manifest with `git status --short` and `git diff --stat` both empty; `pnpm test:anchored` re-ran 63/63 after every restore. **No source file is changed by this verification.** `verify-from-archive-export` was considered and judged unnecessary — this repo has one worktree and it was clean at `b52e2c4`, and an export would have needed its own `pnpm install`; the clean-tree assertion plus the md5 manifest bought the same guarantee more cheaply.
+- **Trajectory flags**: the V1 plan over-promised the test twice (F1, F2), the same shape as the UC-6 drift audit's "the V1 plan asserted two false things, and no gate can contradict a plan" — two waves, two recurrences, so a RETRO pattern on diffing the shipped test against the plan's own AC table before closing IMPLEMENT would have caught both from one comparison. A source-text criterion also bought less than it looked like it did: AC-52 discriminates but cannot see a wrong status code, which is reuse on `criterion-must-walk-the-defect-path`. No friction signal of my own.
+- **Next**: DRIFT AUDIT (F4 and F5 are the candidate divergences, both EVOLUTION at the PLAN layer), then RETRO to rule on F1 to F3 and apply the two queued architecture-context updates UC-7 lists. Recommendations were recorded in the contract's Decisions owed, **not** written into UC-7 or the criteria registry.
+
+---
+
+## [2026-10-24] verify | booking-error-banner V1 + V2 (#84)
+
+- **Picked up**: Phase 3 VERIFY for UC-6 booking-error-banner, V1 and V2 together (AC-39 to AC-46), on `fix/84-booking-error-banner` (at `b98930b`; component commits V1 `4f8bc09`, V2 `ef16ee9`). Independent verifier, fresh session. Did not implement the slice.
+- **Result**: **PASS WITH FLAGS** — written up in `docs/shaping/booking-error-banner/verify-v2.md` (V1's `verify.md` left in place as the record of the failure). The V1 coverage failure is closed; the slice is clear to merge V1 + V2 together.
+  - **Criteria**: AC-39 to AC-46 all exit 0, each isolated to one test (`1 passed | 7 skipped`). The V1 describe-block filter defect is fixed — the block is renamed `UC-6 booking error banner`, so `-t "AC-39"` and `-t "AC-44"` now select one test each, confirmed.
+  - **Gates**: `pnpm check` 0 errors (2 declared pre-existing import-order warnings, no `react-hooks/exhaustive-deps` warning), `pnpm blocklist` pass (7 commits vs origin/master, `BASE` unset), `pnpm test:anchored` 47/47 across 7 files (V1's 45 plus AC-45, AC-46).
+  - **Adversarial checks (7, all hold)**: discrimination done by reverting with `git checkout <ref> -- <path>` (the committed fix makes `git stash` a no-op). Against pre-V1 (`4f8bc09^`): AC-39, AC-41, AC-43 FAIL and AC-45 FAIL, while AC-40, AC-42, AC-44, AC-46 pass as BR-6 guards. Against V1-only (`4f8bc09`): AC-45 and AC-46 both FAIL — the exact latch defect V1 shipped, now indicted. Tree restored byte-identical (`git hash-object` = `f4999e9e…` for worktree, HEAD and backup), index reset, 47/47 re-run. `grep` confirms one slot-message site (the `SLOT_REQUIRED` constant) and one guidance site (inside the 409 branch); the six other `setError({…})` sites set no hint. The 409 wins in `bannerError` via `??` precedence. V1 is eight edits, V2 is the six-part change (`useCallback` import, `clearSlotSelection`, its effect dep, four clearing sites routed through it, one date-`onChange` reset) and nothing else — BR-6 holds. The attempt flag cannot latch: `setSubmitAttempted(true)` only in the submit guard, the sole `setSelectedSlot(null)` inside `clearSlotSelection`, every clear path routed through it — BR-7 holds, no finding. Deps `@testing-library/react`, `@testing-library/jest-dom`, `jsdom` all real and installed; the test mocks only `next/navigation` and `global.fetch`; no `@stripe/*` mock. **No hallucinated dependency.**
+  - **Cancel-path judgment**: V2 routes `handleCancelBooking` through `clearSlotSelection` (a PLAN evolution D4 did not name, already flagged by the drift audit). **No criterion is owed** — the cancel path is reachable only from the payment step, where a prior slot-bearing submit means `submitAttempted` is already false, so it changes no observable banner behaviour.
+  - **Browser TC1, TC2, TC2b, TC3**: all **PASS** on the real form at `/book/trimz`. TC1 — banner appears on the first empty Confirm, clears the instant a slot is selected (the exact #84 screen). TC2 — the derived banner clears on a date change (the V1 bug, AC-45). TC2b — the fresh form after Book again carries no banner (BR-7, AC-46). TC3 — a slot-selected booking confirms.
+  - **Trajectory flags (4, non-blocking)**: the jsdom tests bypass native `required` validation (`fireEvent.submit` skips the gate a real browser enforces), so they would not catch a regression that moved the slot check behind native validation — observation, not a defect; the `handleCancelBooking` PLAN evolution (judged no criterion owed); stale `setError` line numbers in the verify prompt (~30 lines off after V2); the prompt's `git stash` method still cannot work on a committed fix.
+- **Owner-authorised production write (used this pass)**: the owner confirmed using the held authorisation now that V2 has landed. Named before writing: `UPDATE shops SET subscription_status='active' WHERE slug='trimz'` (read first as `trialing`/`trial_ends_at 2026-09-23`, expired; `trial_ends_at` untouched). Reverted after the run to `trialing`; both shop rows confirmed matching the pre-run read. TC3's test appointment (`b5cde3c0…`, slot 2026-10-25 12:00 UTC) and its manage token and two `message_log` rows were deleted in one scoped transaction; both log rows had failed before any delivery (SMS `consent_missing`, email rejected for `example.com`). The customer row was preserved — it holds two other appointments. Production left as found, slot freed.
+- **Unresolved**: nothing blocking. The slice is clear to merge (V1 + V2 together). `current-issues.md` #84 entry resolved by this VERIFY.
+- **Shaping minutes**: 0 — VERIFY phase, no shaping.
+- **Ambiguity stops**: 1 (whether to use the held production-write authorisation for the browser checks — asked the owner, who chose to use it).
+
+---
+
+## [2026-10-23] verify | booking-error-banner V1 (#84)
+
+- **Picked up**: Phase 3 VERIFY for UC-6 booking-error-banner V1 on `fix/84-booking-error-banner` (at `637ee5d`, component commit `4f8bc09`). Independent verifier, fresh session. Did not implement the slice. Changed no source file.
+- **Result**: **FAIL** — on coverage, not on a criterion. Written up in `docs/shaping/booking-error-banner/verify.md`.
+  - **Criteria**: AC-39 to AC-44 all exit 0.
+  - **Gates**: `pnpm check` 0 errors (2 declared pre-existing import-order warnings), `pnpm blocklist` pass (4 commits vs origin/master, `BASE` unset), `pnpm test:anchored` 45/45 across 7 files.
+  - **Adversarial checks**: all six pass. The prompt's `git stash push src/components/booking/booking-form.tsx` cannot work, because the fix is committed — it returned `No local changes to save` and the suite then passed 6/6 against the fixed code, which would have falsely read as "all criteria vacuous". Reverted with `git checkout 4f8bc09^ -- <path>` instead: AC-39, AC-41 and AC-43 FAIL pre-fix (one per defect, closing S2, S5/S6 and S3), AC-40, AC-42 and AC-44 pass on both versions as BR-6 guards. The implementer's claim is confirmed exactly. Tree restored byte-identical and re-tested 45/45. `grep` confirms one slot-message site (the `SLOT_REQUIRED` constant) and one guidance site (inside the 409 branch); the six other `setError` sites set no hint. The 409 wins in `bannerError` via `??` precedence. The commit holds eight component edits and nothing else — availability effect, dependency list, every `logBookingDiagnostic` call, `handleBookAgain` and `handleCancelBooking` all untouched, so BR-6 holds. `@testing-library/react`, `@testing-library/jest-dom` and `jsdom` are real and installed; the test mocks only `next/navigation` and `global.fetch`; no `@stripe/*` mock needed. **No hallucinated dependency.**
+  - **Behaviour deviation (decision owed, D4)**: `submitAttempted` is set in the submit guard and reset nowhere, so a date change clears the stored error but leaves the derived slot-required banner on screen. UC-6 flow 3a and shape R4 (a must-have the owner created by answering D2 "yes") are unmet, and the implemented shape C matches rejected shape B on this path — the shaping doc rejected B for exactly this. BR-4 ("stored") and BR-1 are both satisfied, so the spec texts disagree with each other. **No criterion covers the path**: AC-43 selects a slot first, so the flag never latches. This is step 2 of the #84 reproduction. Second finding: `handleBookAgain` leaves the flag set, so a Customer who confirms empty, books, then clicks "Book another" reads the banner on a fresh form. Both proven in jsdom with a throwaway probe, deleted after use (preserved outside the repo in the session scratchpad). Logged to `docs/context/current-issues.md` (High, open). **Applied no fix.**
+  - **Browser TC1 to TC3**: BLOCKED, not inferred. `pnpm dev` served the app, but both resolving shops (`trimz`, `kicksnare`) fail `isBookingBlocked` on expired trial or canceled subscription, so `BookingForm` never mounts; ten other candidate slugs 404. `/api/availability?shop=trimz` returns 8 slots/day, so the data exists and the page gate is the blocker. Unblocking needs a production-database write, which a verifier must not make; the sandbox also refused direct production reads. A preview deploy reads the same rows and meets the same gate.
+  - **Trajectory flags (4, all process-level)**: the stash instruction cannot work on a committed fix; `-t "AC-39"` and `-t "AC-44"` also match the describe block name `UC-6 booking error banner (AC-39 to AC-44)` and so run all six tests instead of one; the prompt's `setError` line numbers are stale by ~14 lines; "twelve `setError` sites" in commit `4f8bc09` and shape finding S6 is wrong (seven `setError({...})` sites, and S6 lists eight line numbers).
+- **D4 answered in-session (owner, 2026-10-23): flow 3a governs.** The derived message must clear on a date change, and the book-again finding is fixed with it. The slice returns to IMPLEMENT as V2. UC-6 amended under that approval: BR-4 covers a derived error, BR-7 and flow 6a added, AC-45 and AC-46 registered in UC-6 and `docs/context/anchored-criteria.md`. The verifier wrote the spec and routing changes only, and wrote no component code, so the V2 implementer and its verifier both stay independent. The owner also authorized one scoped database write to make a single shop bookable for TC1 to TC3, conditional on naming the shop and the exact change first and reverting afterwards; that run is held until V2 lands, so one unblock covers all three checks against final behaviour.
+- **Unresolved**: **V2 is owed in IMPLEMENT** and blocks the #84 merge. V2 is two resets plus two criteria: `setSubmitAttempted(false)` in the date `onChange` and in `handleBookAgain`, AC-45 for the empty-confirm-then-date-change path, AC-46 for the book-again path. V2 also renames the describe block so it carries no AC identifier. V1 and V2 merge together after a fresh VERIFY. Browser TC1 to TC3 remain owed once a bookable shop exists. Phase 4 DRIFT AUDIT and Phase 5 RETRO are not started; RETRO still owes the two queued architecture-context updates.
+- **Shaping minutes**: 0 — VERIFY phase, no shaping.
+- **Ambiguity stops**: 1 (D4 — flow 3a versus BR-4 on whether a date change must clear the derived message).
+
+---
+
 ## [2026-08-26] implement | booking-confirmation-email waves 1-2
 
 - **Picked up**: Phase 2 IMPLEMENT for booking-confirmation-email feature (4 specs, 2 waves, backend).
@@ -988,6 +1038,15 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-09-08] verify | booking-confirmation-email TC6 (GH #82) — PASS
+
+- **Picked up**: Ran TC6 on staging via Bruno `TC6 Email failure` after #94 merged.
+- **Result**: PASS. Appointment `3eabe789-…`: booking 200/booked; email row `failed` (Resend: invalid `to` on example.com), SMS row `sent` with Twilio SID 255 ms later. Posted on #82, closed it, ticked TC6 in #76 (TC4/TC5/TC6 done).
+  - Drift audit written: `docs/signals/drift/booking-confirmation-email-staging-verification.md` (2 evolution / 0 shortcut).
+- **Unresolved**: TC1, TC2, TC3, TC7 still open on #76. #92 (dedup-on-failure) unassigned.
+
+---
+
 ## [2026-09-09] verify | booking-confirmation-email TC7 (GH #83) — PASS
 
 - **Picked up**: Run TC7 (SMS fails, email still sends) against staging, shop `trimz`.
@@ -1149,6 +1208,8 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Found, not fixed**: `0048` has no snapshot → `drizzle-kit generate` re-emits its index (logged in current-issues). Local `.env` is CRLF (untracked, not covered by `.gitattributes`) so `POSTGRES_URL` ends in `\r` for shell tools — harmless to the app, bit me in psql.
 - **Verified in the wild (2026-09-18)**: pushed; production and staging builds both logged `migrations applied successfully`; owner confirmed the Appointments page renders on both. `master` auto-deploys to production (earlier note saying it needed a manual promote was wrong).
 
+---
+
 ## [2026-09-21] pipeline fix | #110 unauthenticated test-email routes (JSM audit B1)
 
 - **Picked up**: audit finding B1 from `docs/security/jsmastery-lineage-audit-2026-09-20.md` — the audit and its seven findings were sitting uncommitted; committed as `0d745cb`, B1 filed as #110.
@@ -1156,6 +1217,7 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Fix**: deleted both route files; removed the two rows from `docs/app-breadboard.md`; B1 moved to Resolved in current-issues. No gating — delete was the audit's preferred option and the routes had no remaining consumer.
 - **Checks**: `tsc --noEmit` clean after `next typegen` (stale `.next/types/validator.ts` still referenced the deleted routes until regenerated — worth knowing for any future route deletion). `eslint src` 0 errors, 2 pre-existing import/order warnings (`messages.ts`, `services/actions.ts`, untouched). Repo-wide `pnpm check` still fails only on gitignored `tests/#*` recorder assets (known, in current-issues).
 - **Unresolved / for verifier**: after deploy, `curl -i https://<staging>/api/test-email?to=x@example.com` and `/api/test-template?to=…` should both return 404. Not self-verified on staging. Also noticed: current-issues still lists #100 under High/Open although it was resolved 2026-09-14 — left alone, separate housekeeping.
+
 ---
 
 ## [2026-09-22] pipeline fix | #109 checkEnv() at boot
@@ -1236,4 +1298,647 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Checks**: stale `.next/types` from an earlier build referenced the deleted routes, so `next typegen` regenerated them. After that, `pnpm check` exits 0 with 2 pre-existing warnings, and the blocklist grep finds nothing.
 - **VERIFY 1**: FAIL, 22/23. The failure was AC-8b, the `user-profile.tsx` orphan. There were two flags: the orphan, and the blocklist grep. The grep used local `master`, which was stale, and it passed on exit 1. Fix: deleted `user-profile.tsx`. The blocklist grep now uses `origin/master` after a fetch, with `!`, so exit 0 is a pass.
 - **Not done**: re-VERIFY, merge, and staging and production checks. The owner revokes the OpenRouter key. B6 needs SHAPE.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-09-24] pipeline verify | PR #115 re-VERIFY, #113 merge, staging, blocklist grep fix
+
+- **Picked up**: the owner asked for the next issue, then to merge PR #115 and PR #113, then to re-verify #115.
+- **Merges**: #115 squash-merged as `77a1a56`. #113 (#89 plain-text email part) conflicted on this work log only. Both sides were additive, so the merge kept all entries in date order. #113 squash-merged as `22538ae`. #89 stays open until a production confirmation email reaches an inbox.
+- **Re-VERIFY (fresh agent, criteria from the audit and the PR)**: PASS WITH FLAGS, 16/17. `pnpm check` exit 0. `pnpm build:ci` exit 0, with no `/dev` or `/api/diagnostics` in the manifest. 687/688 tests pass. The failure, `appointments/route.test.ts`, also fails on `master`. Production (`22538ae`): `/dev` and `/api/diagnostics` return 404, and `/`, `/login` and `/book/trimz` return 200. AC-15 (staging) was BLOCKED.
+- **Staging**: merged `origin/master` into `staging` as `61dcd52`. On that deploy, `vercel curl` returns 404 for `/dev` and `/api/diagnostics`, and 200 for `/`, `/login` and `/book/trimz`. AC-15 now passes.
+- **Flag 1, `ui/skeleton` has no caller**: the owner kept it. `code-standards.md` § Orphan Check now exempts `src/components/ui/` primitives. VERIFY fails orphaned feature code only.
+- **Flag 2, lockfile**: two `@esbuild-kit` lines changed their tarball URL, besides the five specifiers. No behaviour change. The PR claim "specifiers only" was not exact.
+- **Flag 3, blocklist grep false pass**: after merge, `origin/master...HEAD` is empty, so the grep passed on any code. `scripts/blocklist-grep.sh` (`pnpm blocklist`) now exits 2 when HEAD has no commits beyond `BASE`. All three exits tested: 2 on the `master` tip, 0 with `BASE=77a1a56~1` at `77a1a56`, 1 on a temporary commit that added `var(--color-bad)`.
+- **Not done**: SHAPE for #57 and #58, which is next.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-06] implement | availability-save-feedback V1 (AC-1 to AC-11)
+
+- **Picked up**: SHAPE human gate for UC-1. Owner cross-checked #57/#58 against UC-1 (no drift; #58's "other pages use a toast" premise is false — sibling settings forms confirm inline), then approved. Recorded `shape:approved` on the loop-contract Phase line. Began IMPLEMENT V1.
+- **Done (shape parts C1, C2, C4.1/4.3/4.4)**:
+  - **C1** `src/lib/availability-hours.ts` (new): `validateDayHours(days)` returns `Record<dayOfWeek, message>` for invalid open days. BR-1 (close after open, equal invalid), BR-2 (closed days skipped), BR-4/BR-5 (regex `HH:MM` check before compare, since `parseTimeToMinutes` returns 0 on malformed). Exports `CLOSE_BEFORE_OPEN_MESSAGE`, `MALFORMED_TIME_MESSAGE`. Client-safe (imports only `parseTimeToMinutes`).
+  - **C2** `actions.ts`: returns `AvailabilityActionResult` (`{ok:true}` | `{ok:false,fieldErrors}` | `{ok:false,error}`). Field errors returned before the transaction (AC-2/AC-4). Timezone/slot/buffer → `{ok:false,error}`. Auth + ownership still throw (AC-7). Transaction and revalidate unchanged.
+  - **C4** `availability-settings-form.tsx`: `useTransition`; `status` (idle/saved/failed) + `serverErrors` state. `onChange` clears status (AC-9). Per-day red border + `aria-invalid`/`aria-describedby` + `#day-N-error` message + "Invalid hours" summary on rejection (AC-10). "Saved" `role="status"` with check icon (AC-8); "Could not save. Try again." `role="alert"` on rejected promise (AC-11). Design brief followed (tokens, copy, no toast).
+- **Tests**: `tests/anchored/uc-1-save-availability.test.ts` (AC-1–7, node) and `tests/anchored/uc-1-availability-form.test.tsx` (AC-8–11, jsdom). `vitest.config.mts` include now admits `tests/anchored/**`; narrowed the `tests/**` exclude to Playwright specs + recorder folders only. Added `pnpm test:anchored`.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings). `pnpm blocklist` pass. Smoke: 11/11 anchored + 6/6 existing availability tests pass. Independent VERIFY still owed (fresh session, never self-verify).
+- **Could not resolve**: the auto-mode classifier blocked two cosmetic doc edits (Wave-table status cell + UC-1 header status line) as false-positive "instruction poisoning" on the `shape:approved` string. The authoritative marker is on the contract Phase line, so rule 4 is satisfied. Left for the owner.
+- **V2 next** (AC-12 to AC-15): controlled `days` state, live row errors, submit focus guard. Depends on V1.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-06] implement | availability-save-feedback V2 (AC-12 to AC-15)
+
+- **Picked up**: owner said proceed to V2 straight after V1, same session.
+- **Done (shape parts C3, C4.2)** in `availability-settings-form.tsx`:
+  - Replaced `closedDays` with a controlled `days` state (`{openTime, closeTime, isClosed}` per day). Open/close inputs and the Closed toggle are now controlled.
+  - `rowErrors = { ...validateDayHours(days), ...serverErrors }`, recomputed each render. Live row error + red border + "Invalid hours" summary appear as soon as close ≤ open (AC-12). `durationLabel` reads state, so each summary updates as the user types (AC-14).
+  - `updateDay()` drops a day's server error on any edit, including ticking Closed, so a closed day shows no error (AC-13).
+  - C4.2 submit guard: when `rowErrors` is not empty, the save sends nothing and focus moves to the first invalid day's close input (AC-15).
+- **Surfaced + fixed (CODEBASE friction)**: controlled inputs re-render on toggle, which exposed a pre-existing React warning — the time inputs mixed `textDecoration` (shorthand) with `textDecorationColor`. Switched to `textDecorationLine`. Visual identical. Logged: `docs/signals/friction/availability-form-textdecoration-shorthand.md`.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings). `pnpm blocklist` pass. Smoke: 15/15 anchored (AC-1–15) + 6/6 existing availability tests. Independent VERIFY still owed (fresh session).
+- **Wave 1 code complete** (V1 + V2). Next: independent VERIFY in a fresh session running each AC command, then A3 TC1–TC6 on staging, then DRIFT AUDIT + RETRO. RETRO must apply the two queued architecture-context updates (ActionResult convention; shared client-safe validation in `src/lib/`).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-07] verify | availability-save-feedback Wave 1 (AC-1 to AC-15) — PASS
+
+- **Verifier**: the owner, running every command and the browser checks directly (independent of the implementing agent; satisfies the no-self-verify rule). Caveat logged: the implementer authored the anchored tests, so the automated pass reflects the implementer's reading of the ACs; the owner's manual browser checks are the independent behaviour evidence.
+- **Automated**: `pnpm vitest list tests/anchored` shows all 15 criteria. `pnpm test:anchored` → 15/15 pass. Per-criterion spot check AC-2 (persistence guard) `exit=0`. `pnpm check` 0 errors (2 pre-existing import-order warnings). `pnpm blocklist` pass.
+- **Manual (dev server on :3000, seeded merchant `verify@example.com` via `pnpm seed:verify`)**:
+  - #57 — live "Close time must be after open time" error + red row + "Invalid hours" summary appear on close ≤ open (AC-12). Save blocked: no request sent, focus moves to the invalid day's close input (AC-15).
+  - #58 — "✓ Saved" on a valid save (AC-6/AC-8); clears on the next edit (AC-9).
+  - Persistence — a valid change survived a page reload. The original #57 silent-revert is gone.
+- **Verdict**: PASS. Wave 1 behaviour matches UC-1 and the design brief.
+- **Setup note (friction, trajectory only)**: port 3000 was held by a stale process, so dev fell back to :3001, which Better Auth rejects ("Invalid origin"). Freed 3000 and restarted. Dev DB had no seeded user until `pnpm seed:verify` ran. Neither is a product defect.
+- **Not done (process, next sessions)**: A3 TC1–TC6 on staging (these close #57/#58 on GitHub), DRIFT AUDIT, RETRO (apply the 2 queued architecture-context updates), the 2 cosmetic `shape:approved` status lines (classifier-blocked for the agent), then merge.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-07] drift-audit + retro | availability-save-feedback Wave 1 — loop code-complete
+
+- **Picked up**: owner reported "wave 1 verify pass is done". Ran Phase 4 (DRIFT AUDIT) and Phase 5 (RETRO) for UC-1.
+- **Re-grounded the gate (not self-verify — did not implement this)**: `pnpm test:anchored` 15/15 pass, `pnpm blocklist` pass, `pnpm check` 0 errors (2 pre-existing import-order warnings in `services/actions.ts` and `messages.ts`, unrelated), typecheck clean.
+- **DRIFT AUDIT**: implementation audited against V1-plan, V2-plan, UC-1 and the DESIGN-BRIEF. 2 divergences, both EVOLUTION at the PLAN layer: (1) `days` state keyed as `Record<number, DayState>` by `dayOfWeek` rather than an unspecified container; (2) call site rebuilds `DayHours[]` from `initial.days` + current state instead of calling `validateDayHours(days)` literally — a consequence of (1), functionally identical. 0 shortcuts (0%). No behaviour deviation on the spec-anchored slice, so no decision owed and no re-verification. Spec/plans/brief already accurate — no EVOLUTION re-approval. Written to `docs/signals/drift/availability-save-feedback-wave-1.md`.
+- **RETRO — applied both queued architecture updates**:
+  - `docs/context/code-standards.md` §API Routes: Server Actions return expected errors as `ActionResult` discriminated-union values; throw only for unexpected failures; auth/ownership still throw. Cites `AvailabilityActionResult`.
+  - `docs/context/architecture-context.md` §10 invariant 31: shared client-safe validation lives in `src/lib/` (one function imported by both the client form and the Server Action; server stays authoritative). Cites `validateDayHours` / UC-1 BR-5.
+- **Friction**: 1 already logged (`availability-form-textdecoration-shorthand.md`), root cause CODEBASE — not LOOP, so no copy to the vault upstream. 0 new patterns (ActionResult + shared-validation are now context rules, not signals).
+- **Also updated**: loop contract (Phase line, Wave-table status cell, queued-updates section marked applied, 4 timeline rows), UC-1 header status line, progress tracker. Cleared the 2 cosmetic `shape:approved` status lines the classifier blocked for the implementing agent.
+- **Could not resolve / next**: A3 TC1–TC6 on **staging** close #57/#58 on GitHub (owner — needs a staging deploy), then merge `fix/57-58-availability-feedback`. Loop is code-complete; the remaining items are a human staging gate and the merge.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-15] docs + finding | PR #95 conflict, stale-doc fixes, cron execution defect (#118)
+
+- **Picked up**: the owner asked to resolve the PR #95 conflict, then asked what remains before launch, then approved the doc fixes and the cron ticket.
+- **PR #95**: the work log conflicted because the branch predates `.gitattributes`, so git never routed it through `scripts/merge-work-log.py`. GitHub cannot run a custom merge driver either. Resolved with the driver's own output: 99 entries, none lost, no duplicates, TC6 PASS entry in date order. Merge `068c65d` pushed. The PR is now MERGEABLE.
+- **Stale docs corrected**: the loop contract Phase line, the Wave table cell, the progress tracker and the UC-1 status line all said `fix/57-58-availability-feedback` still needed merging. It merged 2026-10-07 as PR #117 (`753fe1d`). `current-issues.md` carried two resolved items under Open/High (#100, closed 2026-09-17, and JSM audit B3). Both moved to Resolved, so Open High now reads `_(none)_` correctly.
+- **New finding, filed as #118 and logged Critical**: no scheduled cron job has ever run in production. Vercel invokes with `GET` and `Authorization: Bearer ${CRON_SECRET}`. Every job route exports `POST` only and reads `x-cron-secret`, so production returns 405 for every scheduled path. Root cause recorded in `docs/SLICE-4-COMPLETE.md:180` as an unverified assumption. Two further routes, `connect-reengagement` and `expire-pending-recoveries`, have neither a schedule nor a caller.
+- **Also**: published a launch readiness page for the owner covering six gates, the eight E2E flow tickets and the open bugs.
+- **Could not resolve**: the fix for #118. It is a code change and needs its own slice. The doc edits above sit uncommitted in the working tree.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-18] shape + implement | cron-execution UC-2 (#118) V1 and V2
+
+- **Picked up**: the owner asked where to begin on getting the product live. #118 is gate 01 on the readiness page, so SHAPE started there.
+- **Rigor correction**: first called this spec-first. The Project Profile lists auth as a spec-anchored domain, and the slice rewrites route authorization, so it is spec-anchored. Reset to the heavier path before writing anything.
+- **Spike, two passes**: pass 1 found `resolve-outcomes` (scans all history, writes `financialOutcome`) and `expire-confirmations` (cancels a booking and refunds its deposit). Pass 2, prompted by D2, found `expire-offers` and `expire-pending-recoveries` call the offer loop after releasing a slot, and the offer loop never checks whether the slot has passed. Six of ten jobs are safe. Four are not.
+- **Decisions**: D1 answered C3-C with C3-B, so hold the hazardous jobs rather than change any selection. D2 answered schedule `expire-pending-recoveries`, then corrected after pass 2 and accepted by the owner, so it stays held.
+- **SHAPE artifacts**: shaping doc (R0–R8, shapes A/B/C, C selected for R7), spike, UC-2 (BR-1 to BR-6, AC-16 to AC-24), V1 and V2 plans. Created `docs/context/anchored-criteria.md`, which the loop requires and the project never had. UC-1's AC-1 to AC-15 still need backfilling into it.
+- **IMPLEMENT V1**: new `src/lib/cron-route.ts`. `authorizeCronRequest` accepts `Authorization: Bearer $CRON_SECRET` and `x-cron-secret` with equal authority, compared with `timingSafeEqual` after a length check. `defineCronRoute` returns `{ GET, POST }`, so a route cannot expose one method. Applied to all 11 job routes: each `POST` body became a local `run`, the inline secret block moved to the factory, and both methods export through it. Error bodies unchanged. No job's selection or work touched.
+- **IMPLEMENT V2**: `vercel.json` from 9 schedules to 6. `docs/production/background-jobs.md` records each held job and the condition that clears it.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing import-order warnings), `pnpm test:anchored` 25/25 (UC-1 15, UC-2 10), `pnpm blocklist` pass. Each AC command isolates one criterion, checked on AC-16, AC-22 and AC-24.
+- **Friction, CODEBASE**: `pnpm check` failed with 56 errors from `tests/56-57/.../assets/*.js`, Playwright recorder exports already in the tree. The 2026-09-22 fix matched `tests/#*/**`, and this run folder carries no `#`. Widened to `tests/*/**/assets/**`. Logged as `recorder-assets-escape-lint-ignore.md`, because a guard written against a naming convention failed when the convention drifted.
+- **Filed**: #120, the offer loop re-offers a slot whose time has passed. Dormant only because #118 kept the jobs unreachable. It blocks ever scheduling `expire-offers` and `expire-pending-recoveries`, and it blocks #43.
+- **Could not resolve**: VERIFY. The implementing agent never verifies its own work, so AC-16 to AC-24 need a fresh session. The job route integration tests under `src/app/api/jobs/` need a local Postgres; all 96 failures seen here were `ECONNREFUSED` with no assertion failures.
+- **Shaping minutes**: ~45. **Ambiguity stops**: 2 (D1 and D2, both answered by the owner).
+
+---
+
+## [2026-10-18] drift-audit + retro | cron-execution UC-2 (#118) wave 1 — loop code-complete
+
+- **Picked up**: the owner reported VERIFY PASS WITH FLAGS. Ran Phase 4 and Phase 5 for UC-2.
+- **Verifier's decisive finding**: `vercel curl` on the PR #121 preview returned 401, not 405, for GET on `send-reminders`, `resolve-outcomes` and `scan-calendar-conflicts`. The anchored tests could not prove the framework registers `export const GET = route.GET`, so this closed the real question behind #118. The verifier also walked BR-4 line by line across all 11 routes.
+- **DRIFT AUDIT**: 3 divergences, every one EVOLUTION at the PLAN layer. D1 the anchored tests exercise `defineCronRoute` directly rather than eleven route modules; D2 `eslint.config.mjs` changed outside any plan; D3 the held-job documentation became its own file. 0 shortcuts, so no SHORTCUT returned to IMPLEMENT. The SPEC layer did not move, so the spec-anchored gate stays approved and no re-verification is owed. Plans edited to match code, per rule 8.
+- **RETRO, architecture updates applied**: §4 Cron Schedule rewritten as 6 scheduled and 5 held with a transport note. That section had listed `connect-reengagement` at "Daily 05:00 UTC", a schedule that has never existed in `vercel.json` — documentation drift that predates this slice. §7 Outcome Resolution and Slot Recovery Loop now state that their jobs are held. Invariant 32 (a job route is defined through `defineCronRoute`, never a bare method export) and invariant 33 (a job reaching rows older than today stays off the schedule). The §8 authorization row corrected to both transports. `code-standards.md` gained a Background job routes rule with the export shape.
+- **Patterns**: 1 new, `guard-by-construction` — move the invariant into the factory so the wrong shape cannot be expressed, then anchor one criterion on universal adoption. Reuse recorded on `extract-for-testability`, `single-file-sweep` and `explicit-scope-fencing`, which had no `Used in` field until now.
+- **Friction**: 2, neither root cause LOOP, so nothing copied to the vault upstream. `recorder-assets-escape-lint-ignore` (CODEBASE) is already fixed. `ac22-test-dynamic-import-warning` (AGENT) stays logged without rework, because the loop sends trajectory flags to RETRO rather than to immediate fixes.
+- **Could not resolve**: the merges and the production checks. PR #119 then PR #121, then TC2 to TC4 need one nightly cycle against production. The operator POST transport was BLOCKED on the preview by Vercel attack-challenge mode, so confirm it by hand after deploy.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-19] verify-support + shape + implement | #118 production TC1, offer-loop past-slot guard (UC-3, #120)
+
+- **Picked up**: the owner asked where `CRON_SECRET` is generated, then worked through #122 TC1 on production, then asked to look at the offer-loop past-slot bug and approved shaping it through to implementation.
+- **#118 TC1 settled on production**: the owner ran the Bruno checks against `www.showup.dev`. Unauthenticated `GET` on `send-reminders` returned 401 (was 405), and authorised `GET`/`POST` on `recompute-no-show-stats` returned 200 with `processed: 12, errors: 0`. The fix had been stranded — PR #121 merged into `docs/context-hygiene` (already merged away), so master never got it. Re-landed as PR #123. #118 moved to Resolved.
+- **Followups (PR #124)**: a Bruno `TC1 Cron reachability` collection + production environment, a `CRON_SECRET` clarification in `env-setup.md` (self-generated, shared app/caller, `vercel env pull --environment=production`), `.gitignore` `.env*`, and the #118 resolution note.
+- **SHAPE offer-loop past-slot (PR #126)**: `/shaping` run. Frame, R0–R6, shapes A (route guard), B (candidate guard), C (SQL filter), D (chokepoint + defensive), binary fit check. C fails R0/R1/R2/R4; B fails R5 (misleading `no_eligible_customers`). Owner selected D; lead-time (R6) deferred to `startsAt <= now`. One vertical slice.
+- **Duplicate issue caught**: filed the bug as #125 before noticing the 2026-10-18 session already filed it as #120. Folded all artifacts onto the canonical #120 and closed #125 as a duplicate. Root cause: the `current-issues.md` High entry carried no issue number, so I did not grep open issues first.
+- **IMPLEMENT V1 (shape D)**: `slotHasPassed(startsAt, now)` in `slot-recovery.ts` (inclusive boundary). Route guard in `offer-loop/route.ts` after the status and priority checks: a passed slot is expired (`status = 'open'` guarded update) and returns `{ skipped: true, reason: "slot_passed" }`. Defensive `[]` at the top of `getEligibleCustomers`. UC-3 (BR-1 to BR-5, AC-25 to AC-28). `tests/anchored/uc-3-offer-loop-past-slot.test.ts` mocks only `@/lib/db`, so the four criteria run without Postgres. Added one DB-backed integration case to the offer-loop route test.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing import-order warnings), `pnpm blocklist` pass, `pnpm test:anchored` 29/29 (UC-1 7 shown, UC-2 10, UC-3 4), offer-loop route test 8/8 against a live local Postgres — the future-slot "sends offer" case confirms R3 (no regression).
+- **Could not resolve**: independent VERIFY. The implementing agent never verifies its own work, so AC-25 to AC-28 and TC1/TC2 need a fresh session. PRs #124 and #126 await the owner's merge.
+- **Shaping minutes**: ~25. **Ambiguity stops**: 2 (shape choice and lead-time, both answered by the owner).
+
+---
+
+## [2026-10-20] verify + drift-audit + retro | offer-loop past-slot guard (UC-3, #120) — loop code-complete
+
+- **Picked up**: the owner approved VERIFY in a fresh session, then handed the verify prompt back. As the implementing agent I could not self-verify (rule 1), so I dispatched a fresh independent subagent with no implementation context.
+- **VERIFY verdict: PASS**. The independent verifier confirmed POSTGRES_URL loaded (Neon via dotenv), so the DB-backed tests RAN, not skipped. AC-25 to AC-28 each exit 0. `pnpm check` 0 errors (only the 2 documented pre-existing import-order warnings), `pnpm blocklist` pass. TC1 (past slot expires, reason `slot_passed`, 0 offers, Twilio not called) and TC2 (future slot still offers, Twilio called once) both pass.
+- **Adversarial checks the verifier ran**: AC-27 asserts `findFirst` is never called, proving the guard returns before any DB access; the route guard sits after the status and priority-window checks, so a filled or priority-held slot keeps its own skip reason; all 7 triggers reach the guard through the one route (slot-recovery.ts:220, sooner-swap.ts:138, expire-offers:74 and :109, expire-pending-recoveries:127, stripe/webhook:150) plus the defence-in-depth return in getEligibleCustomers; no hallucinated dependency.
+- **DRIFT AUDIT**: 2 divergences, both EVOLUTION at the PLAN layer, 0 shortcuts. D1 extracted one shared `slotHasPassed` predicate (already named in the breadboard). D2 added a DB-backed integration case beyond the four anchored criteria, because a local Postgres was available. SPEC layer did not move, so the gate stays approved and no re-verification is owed. `docs/signals/drift/offer-loop-past-slot-wave-1.md`.
+- **RETRO, architecture updates applied**: invariant 34 (the offer loop never offers a passed slot; `slotHasPassed` + route guard + defensive check). The §4 held-job table notes for `expire-offers` and `expire-pending-recoveries` now say the guard is implemented and verified, schedulable once PR #126 merges. No new pattern; `guard-by-construction` and `extract-for-testability` both reused.
+- **Friction**: 1 trajectory flag, non-blocking — the DB test logs `[calendar-cache] Redis unavailable` because the test env has no Redis. Not a slice defect; no rework.
+- **Process note**: filed a duplicate issue (#125) before noticing the prior session's #120. Folded onto #120, closed #125, saved a memory to grep open issues first. Root cause: the `current-issues.md` entry carried no issue number.
+- **Could not resolve**: the merge and the BR-6 lift. PR #126 awaits the owner. Scheduling `expire-offers` + `expire-pending-recoveries` is its own slice, unblocked once #126 merges.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-20] independent re-verify | offer-loop past-slot guard (UC-3, #120)
+
+- **Picked up**: the owner handed the verify prompt to a genuinely independent fresh session. The prior 2026-10-20 verify ran inside a subagent the implementing agent dispatched, so I re-ran it clean with no implementation context.
+- **Re-verify verdict: PASS**. Every result reproduced. AC-25 to AC-28 each exit 0. `pnpm check` 0 errors (only the 2 documented pre-existing import-order warnings). `pnpm blocklist` exit 0, 4 commits checked against `origin/master`. Route test exit 0, 8 passed; TC1 (past slot expires, `slot_passed`, 0 offers, Twilio not called) and TC2 (future slot still offers) both ran on live Neon and passed.
+- **Not skipped, proven**: `vitest.config.mts` auto-loads `.env.local` then `.env`; `requirePostgresUrl` throws when `POSTGRES_URL` is absent, so the DB suite errors rather than skips. A silent skip cannot masquerade as a pass.
+- **Adversarial re-confirmed**: AC-27 asserts `findFirst` never called (guard before any DB access); route guard sits after the status and priority-window checks; all offer-send paths POST the one route (slot-recovery.ts:220, sooner-swap.ts:138, expire-offers:74 and :109, expire-pending-recoveries:127, stripe/webhook:150), and `sendOffer` is called only inside the route; no hallucinated dependency.
+- **Trajectory flags**: 2, both environment-only. A stray shell `BASE=https://www.showup.dev` made the first `pnpm blocklist` exit 2 (gate could not run, not blocked lines found); the script default `BASE=origin/master` passed. The `[calendar-cache] Redis unavailable` stderr recurred; all tests still passed.
+- **Could not resolve**: the merge and the BR-6 lift stay with the owner. PR #126 awaits merge.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-20] implement + verify | UC-2 BR-6 lift — schedule expire-offers + expire-pending-recoveries (#118 #120)
+
+- **Picked up**: after #120 (the offer-loop past-slot guard) merged to master via PR #126, the owner said to proceed. BR-6's condition was now cleared, so the two released-slot jobs could be scheduled.
+- **One owner decision**: cadence. No prior spec set one. Daily would make an expired offer wait up to 24 h for the next customer, defeating the recovery loop; the owner chose every 15 minutes. The plan is not Hobby (6 daily crons already exceed Hobby's limit), so a 15-minute schedule is available.
+- **Blast-radius check before scheduling**: both jobs batch at 25 per run. With #120 on master the offer loop expires a past slot silently (no SMS), so a first run over any backlog sends only legitimate future-slot offers, capped at 25 per 15-minute tick. The dangerous case (stale offers for past slots) is neutralised, which is exactly why BR-6 could lift.
+- **IMPLEMENT**: added both paths to `vercel.json` at `*/15 * * * *`. AC-24 changed six→eight (a SPEC evolution, re-approved by the owner and the mechanism BR-6 itself documented), test expected-set updated in lockstep. BR-6 marked cleared in UC-2, success postcondition now eight. `background-jobs.md` moved both from Held to Scheduled; architecture §4 now reads Scheduled (8) / Held (3).
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings), `pnpm blocklist` pass, `pnpm test:anchored` 29/29.
+- **Independent VERIFY: PASS**. Fresh session confirmed AC-24 exit 0, UC-2 10/10 no regression, gates clean, vercel.json holds exactly the eight paths with the two at `*/15`, the three held jobs absent, test and config and docs all agree, and the #120 guard (`slotHasPassed`) is present and called on master.
+- **DRIFT AUDIT**: SPEC 1/0 (AC-24 six→eight, re-approved + re-verified), PLAN 1/0 (V2 plan's "not added" superseded), 0 shortcuts. `docs/signals/drift/br6-lift-schedule-offer-jobs.md`.
+- **Could not resolve**: the merge and the production turn-on. The jobs go live only when the owner merges the PR and deploys. Recommended watching the first cron cycle (#122 TC2) and, optionally, running each once by hand first to inspect the response counts.
+- **Shaping minutes**: 0. **Ambiguity stops**: 1 (cadence, answered by the owner).
+
+---
+
+## [2026-10-20] shape + implement + verify | BR-5 history floor — schedule resolve-outcomes + expire-confirmations (UC-4, #128)
+
+- **Picked up**: the owner asked to pick up the held jobs. Investigated all three: `resolve-outcomes` and `expire-confirmations` select across all history with no lower bound (BR-5); `connect-reengagement` is a product go/no-go.
+- **Decisions (owner)**: (1) a date floor for the two BR-5 jobs rather than a manual backlog clear; (2) env `JOBS_HISTORY_FLOOR`, fail-closed; (3) cadence resolve-outcomes daily 04:30, expire-confirmations hourly; (4) floor the resolve-outcomes backfill select too; (5) connect-reengagement stays held. Shape A, shape:approved 2026-10-20.
+- **Duplicate check**: grepped open issues first (per the #125 lesson) — none existed. Filed #128.
+- **IMPLEMENT**: new `src/lib/jobs-history-floor.ts` (`getJobsHistoryFloor`, fail-closed). Both routes check the floor before the advisory lock and return 500 when it is unset. `resolve-outcomes` floors its candidate select and its backfill select on `endsAt >= floor`; `findExpiredConfirmationAppointments` now requires a floor and applies `gte(confirmationDeadline, floor)`. `vercel.json` schedules both; AC-24 eight→ten. UC-4 (BR-1 to BR-5, AC-29 to AC-31).
+- **Test isolation wall**: `resolve-outcomes` selects globally, so a first naive DB-backed anchored test contaminated the `resolve-outcomes` route suite (a seeded no-show-eligible row inflated its `noShowsDetected` from 0 to 27). Reworked the seeding to be isolation-safe: pre-floor row dated 2019 (below every suite's floor), post-floor rows paid (resolve to settled, never a no-show), confirmation rows end in the future so resolve-outcomes ignores them. Logged as the one friction signal.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings), `pnpm blocklist` pass, `pnpm test:anchored` 32/32, two route suites 11/11.
+- **Independent VERIFY: PASS**. Fresh session: AC-29 to AC-31 and AC-24 exit 0, DB-backed AC-29/30 confirmed running on Neon (not skipped), 11/11 route regression, fail-closed-before-lock confirmed in both routes, both resolve-outcomes selects floored, vercel.json ↔ AC-24 ↔ docs zero drift, no hallucinated symbols. One non-blocking isolation flag, judged well-mitigated.
+- **DRIFT AUDIT**: SPEC 1/0 (AC-24 eight→ten, re-approved + re-verified), PLAN 1/0 (isolation-safe seeding), 0 shortcuts. `docs/signals/drift/br5-history-floor.md`.
+- **RETRO**: invariant 35 (backlog-sensitive jobs bounded by `JOBS_HISTORY_FLOOR`, fail-closed). §4 now Scheduled (10) / Held (1). `env-setup.md` and `background-jobs.md` updated. Reused `guard-by-construction` and `extract-for-testability`.
+- **Could not resolve**: merge and the production env. #128 is stacked on #127 (both touch vercel.json/AC-24), so #127 merges first. `JOBS_HISTORY_FLOOR` must be set in production before these run, or both fail-closed with 500.
+- **Shaping minutes**: ~20. **Ambiguity stops**: 1 (the four-part decision set, answered by the owner).
+
+---
+
+## [2026-10-20] implement + verify | schedule connect-reengagement — last held job (#118)
+
+- **Picked up**: the owner asked what connect-reengagement offers, then decided to schedule it.
+- **What it is**: one reminder email to a merchant who began Stripe Connect onboarding 24–48h ago and has not finished — "finish setting up deposits", with a Complete-setup link. Self-bounded (24–48h window on `stripeAccountCreatedAt`) and deduped (`connectReengagementSentAt`), so no backlog blast radius and no floor needed — unlike the BR-5 jobs.
+- **IMPLEMENT**: `vercel.json` connect-reengagement daily 05:00 UTC. AC-24 ten→eleven (test expected set + UC-2 text + registry). `background-jobs.md` Held section emptied; architecture §4 Scheduled (11) / Held (0).
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings), `pnpm blocklist` pass, AC-24 exit 0.
+- **Independent VERIFY: PASS**. Fresh session: AC-24 exit 0, UC-2 10/10, gates clean, vercel.json holds exactly 11 crons with connect-reengagement at `0 5 * * *`, test↔config↔docs zero drift, route confirmed window-bounded + deduped, no hallucinated symbols.
+- **Verifier caught stale docs**: `architecture-context.md` §7 flow narrative still said `expire-offers` was "held" and `resolve-outcomes` "carries no schedule" — stale from the #127 and #128 RETROs, which updated the §4 tables but missed the §7 prose. Corrected both to match §4 and vercel.json. Logged as DOC drift in this slice's audit.
+- **DRIFT AUDIT**: SPEC 1/0 (AC-24 ten→eleven), DOC 1/0 (stale §7 prose), 0 shortcuts. `docs/signals/drift/connect-reengagement-schedule.md`.
+- **Cron effort complete**: all eleven background jobs are scheduled. No held jobs remain. `resolve-outcomes` and `expire-confirmations` require `JOBS_HISTORY_FLOOR` in production before they run.
+- **Could not resolve**: merges. PRs stack #127 → #129 → #130; merge in order. The production env var and first-cycle checks (#122 TC2–TC4) remain owner-side.
+- **Shaping minutes**: 0 (product decision, not a shaped slice). **Ambiguity stops**: 1 (schedule vs hold, answered by the owner).
+
+---
+
+## [2026-10-21] production rollout | cron jobs live on master, manual waves verified (#118 #122 #128)
+
+- **Picked up**: the owner merged the stacked PRs, then asked to set `JOBS_HISTORY_FLOOR` and run the rollout.
+- **Stacked-merge recovery**: #127 reached master, but #129 and #130 merged into their intermediate base branches (GitHub did not auto-retarget — merged seconds apart), so master had only 8 crons and no floor code. Recovered with PR #132 (`feat/128-jobs-history-floor` → master), which carried both #129 and #130. Trial-merged locally first (clean: 11 crons, floor code present, runbook preserved). Merged. Master now has all 11 crons.
+- **Cadence correction (pre-merge)**: the `*/15`/hourly schedules failed the Vercel deploy — the plan caps cron frequency at daily (link: cron usage/pricing). Per the owner, flipped all sub-daily jobs to staggered daily (04:10–05:00 UTC) and recorded `*/15`/hourly as the post-launch target. Deploy then passed. Rationale in the mental-models counsel: premature optimisation for scale, reversible decision, optionality. Memory saved: [[vercel-cron-daily-only]].
+- **Env + redeploy**: `JOBS_HISTORY_FLOOR` set in Production. The owner set it after #132 deployed, so the running build lacked it — redeployed production (`vercel redeploy`) to pick it up. www.showup.dev live, all routes reachable (401 unauth).
+- **Manual wave verification (authorised POST, production)**: all five previously-held/new jobs returned **HTTP 200** with zero candidates and no errors — `resolve-outcomes` (resolved 0), `expire-offers` (0), `expire-pending-recoveries` (0), `expire-confirmations` (refunded 0 — floor armed, no 500), `connect-reengagement` (sent 0). The 200s confirm the fail-closed floor guard sees the env; the zeros are expected pre-launch (no data). The operator transport works on production.
+- **Could not resolve**: #122 TC2–TC4. These need a real nightly cron cycle with live bookings — jobs log 200s on schedule, a reminder row appears, no stale refund/cancel. Post-launch. Re-check `expire-confirmations` counts once real data exists.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0 (all decisions already made).
+
+---
+
+## [2026-10-22] shape | booking error banner (UC-6, #84) — awaiting approval
+
+- **Picked up**: the owner asked for SHAPE on #84, open since 2026-09-09 and marked "could not reproduce".
+- **Grepped open issues first** (per the #125 lesson): #84 is the only entry for this symptom. Nothing filed.
+- **The issue's stated cause is wrong**, and the code proves it. `booking-form.tsx:1241` derives the slot
+  highlight from the same state the submit guard reads — `selectedSlot === slot.startsAt` — so "highlighted
+  but not registered" is not a state the component can reach. The owner's own comment had reached the same
+  doubt ("one of those must change *after* the click, which none of the above paths trigger") without
+  finding the alternative.
+- **The real defect is a stale banner.** Findings S1 to S6 in the shaping doc. The slot button (`:1244`) and
+  the date input (`:1196`) clear no error, so an error stored by a failed confirmation survives the very
+  action it asks for. Confirm with no slot → banner on; change date → banner stays; click 12:00 PM → slot
+  highlights, banner stays. That is the screenshot, reproducible every time.
+- **Second, independent defect**: `:1449` hard-codes "Please select a different time slot and try again."
+  outside `{error.message}`, so all twelve `setError` sites inherit slot advice — including payment
+  initialisation, resume and booking-creation failures, where it is simply wrong.
+- **Why four reproduction attempts passed**: `handleSubmit` calls `setError(null)` at `:777` before it checks
+  the slot, so any run that actually clicks Confirm after selecting books successfully. The bug is visible
+  but never blocking, which is why every Playwright variant ended in "Your booking is confirmed."
+- **SHAPE artifacts**: `docs/shaping/booking-error-banner/booking-error-banner-shape.md` (frame with verbatim
+  source, spike findings S1–S6, R0–R7, CURRENT, shapes A/B/C, binary fit check, Detail C breadboard, one
+  slice), UC-6 (BR-1 to BR-6, AC-39 to AC-44), V1 plan, six registry rows.
+- **Fit check outcome**: A fails R3 — it leaves the slot message as stored state, correct only while every
+  invalidating site remembers to clear it, which is this defect's exact shape. B fails R4 — after a date
+  change a stored server error from the previous attempt stays on screen. C passes all seven.
+- **Decisions (owner)**: D1 spec-anchored; D2 yes, so R4 became a must-have and C is the only passing shape;
+  D3 keep all `logBookingDiagnostic` calls, including the per-render event.
+- **Shape C**: derive the banner from `error ?? (submitAttempted && !selectedSlot ? SLOT_REQUIRED : null)`,
+  give `BookingErrorState` an optional `hint` that only the 409 conflict site sets, and clear the stored
+  error on slot click and date change. The stored error takes precedence in the derived value, so a conflict
+  shows the conflict message rather than the slot-required one. Reuses `guard-by-construction`.
+- **Could not resolve**: `shape:approved`. Rule 4 — a spec-anchored slice without it is not implemented, and
+  the presence of a plan is not approval. IMPLEMENT is blocked on the owner.
+- **Shaping minutes**: ~35. **Ambiguity stops**: 3 (D1, D2 and D3, all answered by the owner).
+
+---
+
+## [2026-10-22] implement | booking error banner V1 (UC-6, #84) — VERIFY owed
+
+- **Picked up**: the owner gave `shape:approved` for UC-6 and said to implement V1. Branch
+  `fix/84-booking-error-banner` cut from `origin/master` at 6e02f26.
+- **IMPLEMENT**, all in `src/components/booking/booking-form.tsx`, eight changes from the V1 plan:
+  `BookingErrorState` gained an optional `hint`; a module constant `SLOT_REQUIRED` now holds the
+  slot-required message; new `submitAttempted` state; the no-slot branch of `handleSubmit` sets that flag
+  instead of storing a message; `bannerError = error ?? (submitAttempted && !selectedSlot ? SLOT_REQUIRED
+  : null)`; the banner renders the derived value and renders a hint only when one is present; the 409
+  conflict site sets the pick-another hint; the slot button and the date input clear a stored error.
+- **The string moved, it did not multiply**: "Please select a time slot before confirming." now appears once
+  (the constant) and "Please select a different time slot and try again." once (the conflict site). Before
+  the change the second string sat in the markup, where all twelve `setError` sites inherited it.
+- **Test**: new `tests/anchored/uc-6-booking-error-banner.test.tsx`, jsdom, mocks `next/navigation` and
+  `global.fetch` only. Six cases, AC-39 to AC-44.
+- **Criteria have teeth, and I checked rather than assumed**: stashed the component change and ran the suite
+  against the original. AC-39, AC-41 and AC-43 fail there, so each captures one of the three defects.
+  AC-40, AC-42 and AC-44 pass against both the old and the new component — they are deliberate BR-6
+  regression guards, not vacuous passes. Recording which is which so the verifier does not read three
+  always-green criteria as weak coverage.
+- **A planned risk did not materialise**: the V1 plan allowed for mocking `@stripe/react-stripe-js` and
+  `@stripe/stripe-js` if the module-scope import broke jsdom. It did not. `loadStripe` runs inside
+  `getStripePromise` and `Elements` mounts only on the payment step, so `paymentsEnabled={false}` touches
+  neither. No mock, no friction signal.
+- **Gates**: `pnpm check` 0 errors (the 2 known pre-existing import-order warnings in
+  `services/actions.ts` and `messages.ts`), `pnpm test:anchored` 45/45 across 7 files, `pnpm blocklist`
+  pass (1 commit against `origin/master`). No other test file references `BookingForm`, and no Bruno
+  collection, Playwright spec or manual script asserts either banner string, so nothing external moved.
+- **Could not resolve**: VERIFY. Rule 1 — the implementing agent does not verify its own work, so AC-39 to
+  AC-44 need a fresh session. The six passing tests above are the implementer's gate, not a verdict.
+- **Also outstanding**: no PR pushed; the branch is local. A browser pass on a real booking page would be
+  worth adding to #122-style manual checks, since every criterion here is jsdom.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-23] implement | booking error banner V2 (UC-6, #84) — V1 VERIFY failure closed, VERIFY owed
+
+- **Picked up**: VERIFY returned **FAIL on coverage** for V1 and the owner answered D4. The slice was routed
+  back to IMPLEMENT as V2. The verifier deliberately wrote no component code, so V2's implementer and its
+  verifier both stay independent of them.
+- **The finding was mine, and the V1 plan argued for it in writing**: "`submitAttempted` is deliberately
+  **not** reset here. The derived value already goes false the moment a slot is selected." True only when
+  the customer selects a slot; false for every other way the selection goes away. A date change therefore
+  left the derived message up, so flow 3a and R4 were unmet and the shipped shape C behaved exactly like
+  the shape B the shaping doc rejected for that reason. No criterion caught it because AC-43 selects a slot
+  first, so the flag never latched.
+- **IMPLEMENT V2**: D4 authorised resetting the flag in the date `onChange` and in `handleBookAgain`.
+  Patching those two sites would leave the latch intact — correctness contingent on every future author
+  remembering the other sites, which is the exact failure mode the fit check used to reject shape A on R3.
+  So clearing the selection and forgetting the attempt became one act: `clearSlotSelection`, a `useCallback`
+  with no dependencies, called at all four sites that clear `selectedSlot` (availability-reload effect,
+  `handleBookAgain`, `handleCancelBooking`, submit-conflict). The date `onChange` also resets explicitly per
+  D4's letter, which is not redundant while `shouldResume` is true because the effect returns early.
+- **Beyond D4, and flagged rather than quiet**: `handleCancelBooking` was not named in D4 and produced the
+  screen BR-7 forbids. Including it is a PLAN-layer choice for the drift audit to classify; it contradicts
+  no BR and satisfies BR-7 on one more path.
+- **Filter defect fixed**: the describe block was `UC-6 booking error banner (AC-39 to AC-44)`, so
+  `-t "AC-39"` and `-t "AC-44"` matched the block name and ran all six tests. Renamed. Verified every one of
+  the eight commands now reports `1 passed | 7 skipped`. The registry commands did not change.
+- **Note for whoever owns UC-1**: the same defect is live there —
+  `describe("UC-1 save availability (AC-1 to AC-7)")`, `(AC-8 to AC-11)` and `(AC-12 to AC-15)` mean AC-1,
+  AC-7, AC-8, AC-11, AC-12 and AC-15 do not isolate. Out of this slice's scope, not fixed here.
+- **Discrimination, checked not assumed**: copied the working tree aside, reverted the component to 4f8bc09
+  (V1), and ran the two new criteria. AC-45 and AC-46 both fail against V1 and pass against V2. Restored and
+  confirmed `git diff --stat` byte-identical.
+- **Verify prompt corrected**: my `git stash` instruction could not work, because the fix was committed
+  rather than sitting in the working tree — it returned "No local changes to save" and then passed 6/6
+  against the fixed code, which reads as "all six criteria are vacuous". The verifier caught it and logged
+  `verify-prompt-stash-method-on-committed-fix.md` (root cause LOOP, so RETRO copies it to the vault). The
+  prompt now reverts by ref, covers AC-39 to AC-46, requires the isolation counts to be checked, adds
+  adversarial check 5b on whether the flag can still latch, and carries the verifier's `isBookingBlocked`
+  wall and the owner's held database-write authorisation.
+- **Gates**: `pnpm check` 0 errors (the 2 known pre-existing warnings, and no `exhaustive-deps` warning from
+  the new effect dependency), `pnpm test:anchored` 47/47 across 7 files, `pnpm blocklist` pass.
+- **Could not resolve**: VERIFY for AC-39 to AC-46, in a fresh session. Browser TC1 to TC3 stay BLOCKED on
+  shop subscription state; the owner is holding the database-write authorisation for that pass. No PR pushed.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0 (D4 was answered before this session).
+
+---
+
+## [2026-10-23] drift-audit + retro | booking error banner (UC-6, #84) — run ahead of VERIFY
+
+- **Picked up**: the owner asked for phases 4 and 5. I noted once that they normally follow a passing VERIFY
+  and that V2 has none, then ran them. The drift audit states that on its face and is amended, not closed,
+  if the fresh-session VERIFY of AC-39 to AC-46 finds more.
+- **DRIFT AUDIT, 5 divergences, 2 shortcuts (40%)**: `docs/signals/drift/booking-error-banner-wave-1.md`.
+  - D1 **SHORTCUT** (PLAN): V1 left `submitAttempted` un-reset, so flow 3a and R4 went unmet. Not a
+    transcription slip — the V1 plan argued for it in writing, so the plan and the code agreed with each
+    other and both disagreed with the spec. Returned to IMPLEMENT, closed by V2.
+  - D2 **SHORTCUT** (PLAN): the V1 plan claimed each `-t` command selected one test. Two of six ran all six.
+    Closed by V2's describe rename.
+  - D3 **EVOLUTION** (SPEC): BR-4 amended, BR-7 and flow 6a added, AC-45 and AC-46 registered, under D4.
+    Re-verification owed — the one open item in the audit.
+  - D4 **EVOLUTION** (PLAN): the chokepoint at four sites rather than D4's two named ones.
+  - D5 **EVOLUTION** (DOC): the verify prompt's stash method, corrected.
+- **40% is the highest shortcut ratio this project has recorded** (prior waves 0%, 0%, 0%, 20%). Under rule
+  8's 50% threshold, so no systemic-drift flag, but both shortcuts came from one cause worth naming: a plan
+  can assert something false and no gate will contradict it. `pnpm check`, the blocklist and 45 green tests
+  all passed over both. What caught them was a verifier who re-derived the behaviour from the spec rather
+  than from the plan. On this slice, self-verification would have shipped the defect.
+- **RETRO, architecture updates applied** (both queued by UC-6, neither deferred):
+  - `architecture-context.md` §10 **invariant 36** — a message shown to a user is derived from the condition
+    it describes, never stored independently of it; where the derivation needs a flag, clearing the condition
+    and resetting the flag are one function; guidance travels with its message.
+  - `code-standards.md` new **§User-Facing Messages** — four rules, placed before §API Routes.
+- **Patterns**: 1 new, `criterion-must-walk-the-defect-path`. It records the uncomfortable part honestly: the
+  V1 mutation check was sound and the conclusion was still wrong, because reverting a fix tests the criteria
+  you wrote and is silent about the one you did not. AC-43 covered flow 3a's *rule* and reached it by a route
+  that never latched the flag. Reuse recorded on `guard-by-construction` — `clearSlotSelection` is the same
+  move as `defineCronRoute`, one component instead of eleven files.
+- **Friction**: 1 signal, root cause **LOOP**, so copied to the vault upstream as
+  `proj-astro--verify-prompt-stash-method-on-committed-fix.md`. Verified it did not already exist before
+  copying.
+- **Hub budget**: `CLAUDE.md` is 70 lines, well under 150. No prune needed.
+- **Queued, not done**: UC-1 carries the same describe-block filter defect, so AC-1, AC-7, AC-8, AC-11, AC-12
+  and AC-15 do not isolate. Out of this slice's scope; recorded in the contract backlog. The registry's UC-1
+  AC-1 to AC-15 backfill is still owed from UC-2.
+- **Could not resolve**: VERIFY. Still owed in a fresh session for AC-39 to AC-46, and the slice does not
+  merge without it. Browser TC1 to TC3 stay BLOCKED on shop subscription state. No PR pushed.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-24] retro addendum | booking error banner (UC-6, #84) — VERIFY PASS WITH FLAGS, audit amended
+
+- **Picked up**: the independent VERIFY of V1 + V2 returned **PASS WITH FLAGS** and cleared the slice to
+  merge. The drift audit had been written ahead of VERIFY at the owner's instruction, and had promised in
+  writing to be amended rather than closed if VERIFY found more. Honoured that.
+- **VERIFY result**: 8 of 8 criteria at exit 0, each isolated to one test (`1 passed | 7 skipped`, so the V2
+  describe rename holds); 4 of 4 gates; 7 of 7 adversarial checks; **4 of 4 browser checks** including TC1
+  against the real form, on one scoped and reverted production write; 0 behaviour deviations; 0 decisions
+  owed; 4 non-blocking trajectory flags.
+- **The V1 coverage gap is closed and proven closed**: the verifier reverted the component by ref and
+  confirmed AC-45 and AC-46 each exit non-zero against V1 and exit 0 against V2. No criterion the implementer
+  called discriminating turned out vacuous.
+- **Drift audit amended**: no sixth divergence. D3's open item (re-verification of the SPEC evolution) is
+  closed. Classifications and the 40% shortcut ratio are unchanged.
+- **The audit's own wrong claim, kept rather than quietly dropped**: I had written that
+  `handleCancelBooking` "did produce the screen BR-7 forbids". The verifier showed it cannot — cancel is
+  reachable only from the payment step, which requires a prior slot-bearing successful submit, so
+  `submitAttempted` is already false by then. The change stays as defensive consistency with no observable
+  behaviour, and no criterion is owed. My justification for including it was overstated; the audit now says
+  so under D4, because an audit that deletes its own errors is worth less than one that records them.
+- **Flags handled in RETRO, not returned to IMPLEMENT** (rule 6):
+  - Flag 1 → new friction `anchored-component-tests-bypass-native-validation.md` (CODEBASE). The suite drives
+    `fireEvent.submit(form)`, which skips the browser's constraint check, so it exercises a submission the
+    customer cannot make — in a browser the `required` details must be filled before the handler runs. Correct
+    behaviour either way, but the suite would miss a regression that moved the slot check behind validation.
+    The pattern came from UC-1, where the form has no `required` inputs and the two are equivalent; it was
+    reused without re-checking what made it safe.
+  - Flag 3 → corrected the prompt's stale `setError` line numbers and told future verifiers to grep instead.
+  - Flag 4 → already fixed in b98930b before this run; the verifier read the earlier text. Contract note
+    corrected, since it still described the prompt as broken.
+- **Loop status**: SHAPE → IMPLEMENT → VERIFY (FAIL) → IMPLEMENT → VERIFY (PASS WITH FLAGS) → DRIFT AUDIT →
+  RETRO, all complete. 2 friction signals, 1 new pattern, 2 architecture updates applied.
+- **Could not resolve**: the merge. Branch `fix/84-booking-error-banner` is 6 commits local with no PR, and
+  pushing is the owner's call. #84 closes with it.
+- **Queued, still owed**: UC-1's describe blocks carry the same filter defect (AC-1, AC-7, AC-8, AC-11, AC-12,
+  AC-15 do not isolate), and the criteria registry's UC-1 AC-1 to AC-15 backfill is outstanding from UC-2.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-24] chore | anchored criteria isolation — six UC-1 commands were not evidence
+
+- **Picked up**: after PR #137 merged, the queued UC-1 filter defect. UC-6's VERIFY had found two commands
+  that ran six tests each; the same shape was visible in UC-1 and had never been measured.
+- **Measured before changing anything.** Swept all seven `uc-*` criteria files and computed, from the suite
+  and test names, how many tests each AC identifier matches. UC-1 was the only affected file:
+  `AC-1` and `AC-7` matched 7 tests each; `AC-8`, `AC-11`, `AC-12` and `AC-15` matched 4 each. UC-2 to UC-6
+  all isolate cleanly. Confirmed two of the six empirically before touching the code — `-t "AC-1"` really
+  did report `Tests 7 passed (7)`.
+- **So six of UC-1's fifteen rows were never evidence for the criterion they name.** Their exit code meant
+  "every test in the block passed". That is a weaker claim than the registry promises, and it is the same
+  defect that let UC-6's V1 ship a real bug behind green criteria.
+- **Fix**: removed the AC ranges from the three UC-1 suite names. Verified all 15 commands empirically, one
+  run each — every one now reports `1 passed | N skipped`.
+- **Guard**: new `tests/anchored/criteria-isolation.test.ts`. It computes the substring match vitest itself
+  performs and fails when an AC identifier resolves to more than one test, for every `uc-*` criteria file. A
+  rename alone would have left the convention unguarded, and the next file with a range in its suite name
+  would have reintroduced it silently. `guard-by-construction` again.
+- **Proved the guard guards**: reintroduced `(AC-1 to AC-7)`, ran it, and it failed with
+  `expected [ 'AC-1 matches 7', 'AC-7 matches 7' ] to deeply equal []`. Restored and re-ran clean. A guard
+  nobody has seen fail is a guess.
+- **The guard's first draft was wrong, and the guard caught it.** It also asserted that every test in a
+  criteria file is named after a criterion. UC-2 failed: it holds one legitimate supporting unit test,
+  `authorizeCronRequest returns null for an authorized caller`, which is not a criterion and should not be
+  renamed. I had encoded a convention the project does not hold. Dropped that assertion rather than force a
+  rename; isolation is the real invariant, and it already catches a supporting test whose name contains an AC
+  identifier, because that would make the criterion's command select two tests.
+- **Gates**: `pnpm check` 0 errors (the 2 known pre-existing import-order warnings), `pnpm test:anchored`
+  **55/55 across 8 files** (47 criteria + 8 guard assertions), `pnpm blocklist` pass.
+- **No criterion's behaviour changed.** Only suite names, so every UC-1 test still asserts exactly what it
+  did. The six commands now mean what the registry says they mean.
+- **Could not resolve**: nothing. **Still owed**: the registry's UC-1 AC-1 to AC-15 backfill, outstanding
+  since UC-2 created the registry — all fifteen rows are now verified, so it is transcription. And #122
+  TC2 to TC4 for the cron work, which need a real nightly cycle.
+- **Shaping minutes**: 0 (chore, not a shaped slice). **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-25] loop records | close the open loop records after #137/#138 merged
+
+- **Picked up**: after the owner merged PR #137 (UC-6) and PR #138 (criteria isolation), ran the proj-astro
+  loop-records close-out on `chore/loop-records-oct-2026`, cut off master with both merges present.
+- **UC-5 (#101) settled without verifying it** (feedback: verifier runs in a fresh session). No VERIFY report
+  exists, so I wrote `docs/shaping/signup-confirmation-email/verify-prompt.md` (AC-33 to AC-38, DB-backed
+  cases need `TEST_POSTGRES_URL` or they error not skip, production TC1/TC2), pointed the UC-5 status line at
+  it, and left #101 open. I did not run the verify inline.
+- **Registry backfill**: added UC-1 AC-1 to AC-15 to `docs/context/anchored-criteria.md`, copied from the
+  UC-1 use case and written in the post-#138 isolated command form (two test files, one `-t` per criterion).
+  The "backfill owed" note is flipped to done. Gates confirm the 15 commands isolate.
+- **Contract + tracker truth**: Phase set to "between loops, next wave unshaped"; the UC-6 goal replaced; the
+  branch line marks #137 and #138 merged; the TC1–TC3 BLOCKED bullet removed; #122 TC2–TC4 and the
+  overnight-hours deferral kept. A **Decisions owed** section records the open owner call from PR #138
+  ("criteria files contain only criterion tests: yes/no"). The tracker's Current Goal and Next Up were
+  rewritten from the next-wave candidates (rate limit B6 recommended first).
+- **Loop rules 14 and 15 adopted** (own commit, names the loop): re-copied the v2.5 loop document (amended
+  2026-10-11) from the vault source into proj-astro — the only body delta was rules 14 and 15 — and added
+  both to `CLAUDE.md`, raising the hub from 13 to 15 rules (72 lines, under the 150 budget). The copy was
+  re-stamped by hand (`f2086d99679c`, checked 2026-10-25), **not** with the global `loop-copies.py --stamp`:
+  all four project repos are co-located here, so a global stamp would re-date starter-kit and Kicksnare and
+  reach into other repos. `loop-copies.py` (check) reports proj-astro MATCH. The vault adoption record
+  (table row + History row, with the hand-stamp reasoning) is on vault branch
+  `claude/loop-adoption-proj-astro`, its own PR.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing import-order warnings), `pnpm test:anchored` 55/55 across
+  8 files (including the isolation guard), `pnpm blocklist` pass.
+- **Could not resolve**: nothing blocked. **Owed, carried**: UC-5 (#101) VERIFY in a fresh session; #122
+  TC2–TC4 cron verification over a nightly cycle; the next wave is unshaped and is the owner's pick. The
+  Neo4j sync of the two vault pipeline pages is owed once vault PR #64 merges (graph tracks main).
+- **Shaping minutes**: 0 (records + adoption, not a shaped slice). **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-25] UC-5 (#101) | VERIFY merchant welcome and activation in a fresh session
+
+- **Picked up**: the VERIFY owed on UC-5 (merchant welcome and activation, #101, PR #135 merged to master).
+  Ran the prompt at `docs/shaping/signup-confirmation-email/verify-prompt.md` in a fresh session. I did not
+  implement this slice. No source file was changed.
+- **Did**: ran AC-33 to AC-38, each exit 0, each selecting one test (`1 passed | 5 skipped`). Confirmed the
+  DB-backed cases (AC-35 to AC-38) RAN against the real test DB via `.env.test.local` `TEST_POSTGRES_URL` —
+  AC-35 logged a real `activation-finish-setup` send to a seeded user, so none skipped silently. Gates:
+  `pnpm check` 0 errors (two pre-existing import-order warnings only), `pnpm blocklist` pass (`BASE` unset),
+  `pnpm test:anchored` 55/55 across 8 files including the isolation guard — no drop from the current count.
+- **Adversarial**: all six pass. Welcome moved from the day-1 drip to the sign-up email (`auth-emails.ts`
+  subject "Welcome to ShowUp — your account is ready", wired at `auth.ts:267`); day-1 drip no longer
+  welcomes. Shop gate reads real shop existence (`leftJoin` + `isNull(shops.id)`), not a proxy. Each nudge
+  deduped by `activation-drip:<key>:<userId>`. Verification demoted to the secondary link, dashboard
+  ungated (no `emailVerified` gate on `/app`). Floor fails closed. Test mocks only `@/lib/email` and uses
+  the real DB layer — no hallucinated dependency.
+- **Discrimination**: reverted `auth-emails.ts` + `onboarding-drips.ts` to `7764806e^` (pre-slice), kept the
+  test, and AC-33 and AC-38 failed (exit 1 each); current source passes both. Pre-slice the day-1 drip
+  subject was "Welcome to ShowUp -- here's how to get started" and the sign-up email was "Verify your ShowUp
+  email". Working tree restored clean after.
+- **Verdict: PASS WITH FLAGS.** Wrote `docs/shaping/signup-confirmation-email/verify.md`, updated the UC-5
+  status line and the loop contract (Goal + timeline row).
+- **Could not resolve / BLOCKED**: production TC1 (register a merchant, expect one welcome email with the
+  dashboard primary) and TC2 (verify link works) are BLOCKED — a fresh-session code verify must not create a
+  real production account or trigger a real Resend send, and no authorised production sign-up was available.
+  Recorded as BLOCKED, not inferred from the unit tests.
+- **#101 left OPEN.** The prompt closes #101 only on a PASS, and UC-5's value is the real production email,
+  which TC1 covers and which is BLOCKED. The owner closes #101 after running TC1 and TC2 on production.
+- **Shaping minutes**: 0 (VERIFY, not a shaped slice). **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-25] shape | rate-limit public booking writes (UC-7, #140) — awaiting approval
+
+- **Picked up**: the owner chose the next wave — B6, rate limit on public write routes. Ran TRIGGER
+  (session-start reads, decisions-owed check) then `/shaping`.
+- **Grepped open issues first** (the #125 lesson): no rate-limit issue existed. Filed **#140**.
+- **The audit's one-line fix was incomplete, and the code says why.** The audit named only `bookings/create`
+  and the `@upstash/ratelimit` package. Investigation (S1–S6): there are **two** public booking-create
+  routes — `bookings/create` and `appointments` — both calling `createAppointment`, and the no-payment
+  `appointments` path sends the SMS/email **synchronously on the call**, so it is the larger direct cost
+  exposure. The house already has a limiter pattern (`connect-prompt-event`: `INCR`+`EXPIRE`, fail-open),
+  and `@upstash/ratelimit` is **not** installed — only `@upstash/redis`.
+- **SHAPE artifacts**: shaping doc (frame with verbatim B6 source, S1–S6, R0–R8, CURRENT, shapes A/B/C,
+  binary fit check, Detail A breadboard, one slice), UC-7 (BR-1 to BR-7, AC-47 to AC-53), V1 plan, registry
+  rows.
+- **Fit check**: C (routing middleware) fails R3 — it cannot key per-phone without reading the body before
+  the handler — and R7 (not unit-provable). A (reuse the house fixed-window) and B (`@upstash/ratelimit`
+  sliding window) both pass; the choice is judgment.
+- **Decisions (owner, D1–D7)**: spec-anchored; **Shape A** (house pattern, no new dependency, fail-open
+  precedent); both booking-create routes; key by IP + phone; loose policy (IP 5/min + 20/hour, phone
+  3/hour); log-only one week then enforce via `RATE_LIMIT_MODE`; fail-open.
+- **Could not resolve**: `shape:approved`. Rule 4 — a spec-anchored slice without it is not implemented, and
+  a plan is not approval. IMPLEMENT is blocked on the owner. The exact policy numbers are loose defaults to
+  tune during the log-only week.
+- **Shaping minutes**: ~30. **Ambiguity stops**: 4 (D2, D3, D5, D6 — all answered by the owner; D1/D4/D7
+  taken as recommended defaults and confirmed).
+
+---
+
+## [2026-10-26] implement | rate-limit public booking writes V1 (UC-7, #140) — VERIFY owed
+
+- **Picked up**: the owner gave `shape:approved` for UC-7. Branch `feat/140-rate-limit-booking` off master.
+- **IMPLEMENT**: new `src/lib/rate-limit.ts` — `rateLimit(key, max, windowSeconds)` (INCR+EXPIRE, fail-open)
+  and `checkBookingRateLimit(req, phone)` (per-IP + per-phone windows, loose policy, log vs enforce via
+  `RATE_LIMIT_MODE`, default log). Both reuse the `connect-prompt-event` house pattern. Wired the guard into
+  `bookings/create` and `appointments` after phone normalization, before `createAppointment`; a refusal
+  returns 429 + `Retry-After`. `tests/anchored/uc-7-rate-limit-booking.test.ts`, AC-47 to AC-53, mocks
+  `getRedisClient` (no live Redis).
+- **A discrimination check that first lied, then told the truth.** My initial `git stash push <paths>` came
+  back 7/7 — because `rate-limit.ts` is untracked, so stash with it in the pathspec is a no-op and reverts
+  nothing. This is the exact `verify-prompt-stash-method-on-committed-fix` lesson, hit from the other side. I
+  redid it by backing up the two route files and `git checkout master -- <routes>` (guard removed,
+  limiter kept): AC-52 and AC-53 then FAIL, AC-47 to AC-51 still pass. So AC-52/53 walk the wiring and
+  AC-47–51 test the limiter logic. The verify prompt tells the next session to use the revert method, not
+  stash, and why.
+- **Caught and fixed my own regression before the gate enshrined it**: the first import placement added two
+  new `import/order` warnings; reordered `@/lib/rate-limit` after `@/lib/queries/shops` in both routes, back
+  to only the two pre-existing warnings.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings), `pnpm test:anchored` 63/63 across 9 files,
+  `pnpm blocklist` pass.
+- **Could not resolve**: VERIFY (rule 1 — a fresh session, not me). Prompt written. Human TC1 (Bruno
+  six-POST) and TC2 (log-only week on production) need a local Redis or a deploy; likely BLOCKED until then.
+- **Note for the owner**: ship with `RATE_LIMIT_MODE` unset (log). Flip to `enforce` after the log-only week.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-26] drift-audit + retro | rate-limit public booking writes (UC-7, #140)
+
+- **Picked up**: the independent VERIFY returned PASS WITH FLAGS with five flags left explicitly for Phase 4
+  and 5 to rule on. Ran the drift audit and retro.
+- **DRIFT AUDIT**: 5 divergences, 2 SHORTCUT / 3 EVOLUTION (40%, tying UC-6). F1 (BR-4's would-block-log half
+  untested) and F2 (BR-7 driven only on `appointments`; a mutation to 400 on `bookings/create` survives all
+  seven ACs) are PLAN SHORTCUTs — the shipped test asserts less than the V1 plan's AC table promised. F3
+  (unset default unpinned), F4 (`remaining` dropped), F5 (guard after validation, an improvement the plan
+  already captured) are EVOLUTION. Every flagged behaviour is verified correct — coverage gaps, not defects.
+  `docs/signals/drift/rate-limit-booking-wave-1.md`.
+- **The recurrence is the real finding.** Two waves running, the V1 plan's AC table promised test assertions
+  the shipped test did not deliver, and no gate compares the two. Extracted pattern
+  `diff-shipped-tests-against-plan-ac-table` (read the plan's AC table beside the shipped test, mutate per
+  row), recorded reuse on `criterion-must-walk-the-defect-path`, and logged friction
+  `plan-ac-table-over-promises-the-shipped-test` (root cause LOOP) — copied to the vault as
+  `proj-astro--plan-ac-table-over-promises-the-shipped-test.md`. Candidate for a one-line IMPLEMENT exit check
+  in the loop document.
+- **RETRO architecture updates applied**: `architecture-context.md` invariant 37 (public booking-create
+  routes pass through `checkBookingRateLimit` before any side effect; fail-open; a new such route without the
+  guard is an unlimited twin); `env-setup.md` `RATE_LIMIT_MODE` (default log, ship unset then flip to enforce)
+  and the policy location. Shape doc annotated for F4/F5.
+- **Could not resolve — decision owed**: does a test-only V2 close F1–F3 before #141 merges? Recommended (it
+  is cheap, the behaviour is proven, and F2 leaves the Stripe path's 429 unprotected on a money route), but
+  the alternative — merge as-is and track — is the owner's call. #140 stays OPEN for TC1/TC2 regardless.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0 (the V2 decision is surfaced to the owner, not yet answered).
+
+---
+
+## [2026-10-26] implement (V2) | UC-7 (#140) close coverage flags F1–F3 — re-VERIFY owed
+
+- **Picked up**: the owner chose the test-only V2 over merging #141 with the gaps tracked. F1/F2 were PLAN
+  SHORTCUTs in the drift audit, so this is the loop's send-back-to-IMPLEMENT path (rule 8).
+- **Did** (additive criteria, no source change): AC-54 asserts that with `RATE_LIMIT_MODE` unset an over-cap
+  caller is allowed AND a `[rate-limit] booking would-block` line with mode `log` is emitted — closing F1
+  (BR-4's log half) and F3 (the unset `log` default). AC-55 drives the real `bookings/create` POST to a 429 +
+  `Retry-After` — closing F2, the Stripe path the source-text AC-52 could not protect.
+- **Proved the new criteria discriminate**: re-ran the verifier's two mutations. Flipping `getRateLimitMode`'s
+  default to `enforce` fails AC-54; changing `bookings/create`'s refusal to a 400 fails AC-55 while AC-53
+  stays green. Restored, `git diff --stat` clean. `src/lib/rate-limit.ts` and both routes are untouched.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings), `pnpm test:anchored` 65/65, `pnpm blocklist`
+  pass.
+- **Could not resolve**: re-VERIFY of AC-54/AC-55 in a fresh session (rule 1). The verify prompt now covers
+  AC-47 to AC-55 with a check-7 that re-runs both mutations. #140 stays OPEN for TC1/TC2 regardless.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-27] verify (V2) | UC-7 (#140) re-verify AC-54 and AC-55 — fresh session
+
+- **Picked up**: the re-VERIFY of the two V2 criteria owed in a fresh session (loop contract phase line).
+  Did not implement this slice. Verified independently against `6f7e6bc`.
+- **Did**: ran all of AC-47 to AC-55 (each exit 0, `1 passed | 8 skipped`), the three gates (`pnpm check` 0
+  errors, `pnpm blocklist` pass at 6 commits, `pnpm test:anchored` 65/65 across 9 files), and the six
+  adversarial checks. Re-ran the verify prompt's check-7 mutations: flipping the unset default to `enforce`
+  fails AC-54 (AC-50 stays green); changing `bookings/create`'s refusal to a 400 with no `Retry-After` fails
+  AC-55 while AC-53 stays green. Both V2 criteria discriminate — F1, F2 and F3 are closed.
+- **Discrimination**: reverting both routes to `380eca6` while keeping `rate-limit.ts` fails
+  AC-52/AC-53/AC-55 and leaves AC-47–51 and AC-54 green (AC-54 tests the mode default, not route wiring).
+- **No source file changed**: three files mutated for the checks, each restored with `git checkout HEAD --`;
+  `git status --short` and `git diff HEAD --stat` empty after every restore.
+- **Verdict**: PASS WITH FLAGS. Only F4/F5 (cosmetic EVOLUTION, already ruled) remain; no business rule unmet.
+  Appended a VERIFY V2 section to `docs/shaping/rate-limit-booking/verify.md`, updated the UC-7 status line and
+  the loop contract.
+- **Could not resolve**: TC1/TC2 remain BLOCKED (Upstash is REST-only so no local Redis; no UC-7 Bruno case;
+  the production log-only week has not started). **#140 stays OPEN** until the owner confirms them. The code
+  is clear to merge.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.

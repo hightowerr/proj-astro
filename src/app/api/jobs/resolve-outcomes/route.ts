@@ -1,5 +1,10 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, gte, sql } from "drizzle-orm";
+import { defineCronRoute } from "@/lib/cron-route";
 import { db } from "@/lib/db";
+import {
+  getJobsHistoryFloor,
+  JOBS_HISTORY_FLOOR_ERROR,
+} from "@/lib/jobs-history-floor";
 import { processOnboardingDrips } from "@/lib/onboarding-drips";
 import { backfillCancelledOutcome, resolveFinancialOutcome } from "@/lib/outcomes";
 import {
@@ -12,7 +17,6 @@ import {
 
 export const runtime = "nodejs";
 
-const CRON_HEADER = "x-cron-secret";
 const DEFAULT_LIMIT = 200;
 const MAX_LIMIT = 1000;
 const DEFAULT_LOCK_ID = 482173;
@@ -59,18 +63,13 @@ const parseLockId = (req: Request) => {
  * - backfilled: number of cancelled unresolved appointments backfilled
  * - errors: array of error messages
  */
-export async function POST(req: Request) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret) {
-    return Response.json(
-      { error: "CRON_SECRET not configured" },
-      { status: 500 }
-    );
-  }
-
-  const provided = req.headers.get(CRON_HEADER);
-  if (!provided || provided !== cronSecret) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
+async function run(req: Request) {
+  // History floor (UC-2 BR-5, #128): fail-closed before any work, so an unbounded run
+  // over all history is impossible. Checked before the advisory lock so a misconfigured
+  // environment touches no database state.
+  const floor = getJobsHistoryFloor();
+  if (!floor) {
+    return Response.json(JOBS_HISTORY_FLOOR_ERROR, { status: 500 });
   }
 
   const limit = parseLimit(req);
@@ -106,6 +105,7 @@ export async function POST(req: Request) {
         and(
           eq(appointments.financialOutcome, "unresolved"),
           eq(appointments.status, "booked"),
+          gte(appointments.endsAt, floor),
           sql`${appointments.endsAt} <= now() - (${shopPolicies.resolutionGraceMinutes} * interval '1 minute')`
         )
       )
@@ -222,7 +222,8 @@ export async function POST(req: Request) {
       .where(
         and(
           eq(appointments.status, "cancelled"),
-          eq(appointments.financialOutcome, "unresolved")
+          eq(appointments.financialOutcome, "unresolved"),
+          gte(appointments.endsAt, floor)
         )
       )
       .limit(50);
@@ -350,3 +351,7 @@ async function detectAndRecordNoShow(
       },
     });
 }
+
+const route = defineCronRoute(run);
+export const GET = route.GET;
+export const POST = route.POST;

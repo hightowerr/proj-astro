@@ -1,9 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { type AvailabilityActionResult } from "@/app/app/settings/availability/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { validateDayHours } from "@/lib/availability-hours";
+
+type DayState = {
+  openTime: string;
+  closeTime: string;
+  isClosed: boolean;
+};
 
 type DayHoursInput = {
   dayOfWeek: number;
@@ -13,8 +21,10 @@ type DayHoursInput = {
   closeTime: string;
 };
 
+type SaveStatus = "idle" | "saved" | "failed";
+
 type AvailabilitySettingsFormProps = {
-  action: (formData: FormData) => Promise<void>;
+  action: (formData: FormData) => Promise<AvailabilityActionResult>;
   initial: {
     timezone: string;
     slotMinutes: 15 | 30 | 45 | 60 | 90 | 120;
@@ -49,27 +59,99 @@ export function AvailabilitySettingsForm({
   action,
   initial,
 }: AvailabilitySettingsFormProps) {
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [status, setStatus] = useState<SaveStatus>("idle");
+  const [serverErrors, setServerErrors] = useState<Record<number, string>>({});
   const [defaultBufferMinutes, setDefaultBufferMinutes] = useState<0 | 5 | 10>(
     initial.defaultBufferMinutes
   );
-  const [closedDays, setClosedDays] = useState<Record<number, boolean>>(
-    Object.fromEntries(initial.days.map((day) => [day.dayOfWeek, day.isClosed]))
+  const [days, setDays] = useState<Record<number, DayState>>(
+    Object.fromEntries(
+      initial.days.map((day) => [
+        day.dayOfWeek,
+        {
+          openTime: day.openTime,
+          closeTime: day.closeTime,
+          isClosed: day.isClosed,
+        },
+      ])
+    )
   );
 
-  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setIsSubmitting(true);
-    try {
-      const formData = new FormData(event.currentTarget);
-      await action(formData);
-    } finally {
-      setIsSubmitting(false);
-    }
+  // Live check (BR-5: the page check gives fast feedback; the server decides).
+  // Server errors override the live result, and an edit to a day clears them.
+  const liveErrors = validateDayHours(
+    initial.days.map((day) => ({
+      dayOfWeek: day.dayOfWeek,
+      ...days[day.dayOfWeek]!,
+    }))
+  );
+  const rowErrors: Record<number, string> = { ...liveErrors, ...serverErrors };
+
+  // Any edit to a day updates its state and drops any stale server error (AC-13).
+  const updateDay = (dayOfWeek: number, patch: Partial<DayState>) => {
+    setDays((prev) => ({
+      ...prev,
+      [dayOfWeek]: { ...prev[dayOfWeek]!, ...patch },
+    }));
+    setServerErrors((prev) => {
+      if (!(dayOfWeek in prev)) {
+        return prev;
+      }
+      const next = { ...prev };
+      delete next[dayOfWeek];
+      return next;
+    });
   };
 
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    // C4.2: a save with any invalid day sends nothing and moves focus to the
+    // close input of the first invalid row, top to bottom (AC-15).
+    const invalidDays = Object.keys(rowErrors)
+      .map(Number)
+      .sort((a, b) => a - b);
+    if (invalidDays.length > 0) {
+      document.getElementById(`day-${invalidDays[0]}-close`)?.focus();
+      return;
+    }
+
+    const formData = new FormData(event.currentTarget);
+    // Hide any prior outcome while the save runs (design brief: button during save).
+    setStatus("idle");
+    startTransition(async () => {
+      try {
+        const result = await action(formData);
+        if (result.ok) {
+          setServerErrors({});
+          setStatus("saved");
+        } else if ("fieldErrors" in result) {
+          // A server rejection for invalid days shows on the rows, not as a
+          // top-level failure message (AC-10).
+          setServerErrors(result.fieldErrors);
+          setStatus("idle");
+        } else {
+          setServerErrors({});
+          setStatus("failed");
+        }
+      } catch {
+        // Unexpected server or network failure (AC-11).
+        setServerErrors({});
+        setStatus("failed");
+      }
+    });
+  };
+
+  // Any edit clears the saved/failed outcome (AC-9).
+  const handleFormChange = () => setStatus("idle");
+
   return (
-    <form onSubmit={handleSubmit} className="max-w-3xl space-y-8 font-manrope">
+    <form
+      onSubmit={handleSubmit}
+      onChange={handleFormChange}
+      className="max-w-3xl space-y-8 font-manrope"
+    >
       {/* ── Timezone + Slot length (unchanged) ────────────────────── */}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
@@ -218,9 +300,12 @@ export function AvailabilitySettingsForm({
 
           {/* Day rows */}
           {initial.days.map((day, i) => {
-            const isClosed = closedDays[day.dayOfWeek];
+            const dayState = days[day.dayOfWeek]!;
+            const isClosed = dayState.isClosed;
             const openId = `day-${day.dayOfWeek}-open`;
             const closeId = `day-${day.dayOfWeek}-close`;
+            const errorId = `day-${day.dayOfWeek}-error`;
+            const dayError = isClosed ? undefined : rowErrors[day.dayOfWeek];
 
             return (
               <div
@@ -287,14 +372,18 @@ export function AvailabilitySettingsForm({
                         marginTop: 1,
                         color: isClosed
                           ? "var(--al-outline)"
-                          : "var(--al-on-surface-variant)",
-                        opacity: isClosed ? 0.6 : 0.65,
+                          : dayError
+                            ? "var(--al-error)"
+                            : "var(--al-on-surface-variant)",
+                        opacity: isClosed ? 0.6 : dayError ? 1 : 0.65,
                         transition: "color 0.15s ease",
                       }}
                     >
                       {isClosed
                         ? "Closed"
-                        : durationLabel(day.openTime, day.closeTime)}
+                        : dayError
+                          ? "Invalid hours"
+                          : durationLabel(dayState.openTime, dayState.closeTime)}
                     </div>
                   </div>
                 </div>
@@ -329,7 +418,9 @@ export function AvailabilitySettingsForm({
                       background: isClosed
                         ? "transparent"
                         : "var(--al-surface-container-lowest)",
-                      border: `1px solid ${isClosed ? "rgba(195,198,209,.22)" : "rgba(195,198,209,.50)"}`,
+                      border: dayError
+                        ? "1px solid var(--al-error)"
+                        : `1px solid ${isClosed ? "rgba(195,198,209,.22)" : "rgba(195,198,209,.50)"}`,
                       transition: "border-color 0.15s ease",
                     }}
                   >
@@ -337,8 +428,13 @@ export function AvailabilitySettingsForm({
                       id={openId}
                       name={`day-${day.dayOfWeek}-open`}
                       type="time"
-                      defaultValue={day.openTime}
+                      value={dayState.openTime}
+                      onChange={(e) =>
+                        updateDay(day.dayOfWeek, { openTime: e.target.value })
+                      }
                       disabled={isClosed}
+                      aria-invalid={dayError ? true : undefined}
+                      aria-describedby={dayError ? errorId : undefined}
                       style={{
                         border: 0,
                         outline: "none",
@@ -351,7 +447,7 @@ export function AvailabilitySettingsForm({
                         color: isClosed
                           ? "var(--al-outline)"
                           : "var(--al-primary)",
-                        textDecoration: isClosed
+                        textDecorationLine: isClosed
                           ? "line-through"
                           : "none",
                         textDecorationColor: "rgba(115,119,128,.55)",
@@ -393,7 +489,9 @@ export function AvailabilitySettingsForm({
                       background: isClosed
                         ? "transparent"
                         : "var(--al-surface-container-lowest)",
-                      border: `1px solid ${isClosed ? "rgba(195,198,209,.22)" : "rgba(195,198,209,.50)"}`,
+                      border: dayError
+                        ? "1px solid var(--al-error)"
+                        : `1px solid ${isClosed ? "rgba(195,198,209,.22)" : "rgba(195,198,209,.50)"}`,
                       transition: "border-color 0.15s ease",
                     }}
                   >
@@ -401,8 +499,13 @@ export function AvailabilitySettingsForm({
                       id={closeId}
                       name={`day-${day.dayOfWeek}-close`}
                       type="time"
-                      defaultValue={day.closeTime}
+                      value={dayState.closeTime}
+                      onChange={(e) =>
+                        updateDay(day.dayOfWeek, { closeTime: e.target.value })
+                      }
                       disabled={isClosed}
+                      aria-invalid={dayError ? true : undefined}
+                      aria-describedby={dayError ? errorId : undefined}
                       style={{
                         border: 0,
                         outline: "none",
@@ -415,7 +518,7 @@ export function AvailabilitySettingsForm({
                         color: isClosed
                           ? "var(--al-outline)"
                           : "var(--al-primary)",
-                        textDecoration: isClosed
+                        textDecorationLine: isClosed
                           ? "line-through"
                           : "none",
                         textDecorationColor: "rgba(115,119,128,.55)",
@@ -458,10 +561,7 @@ export function AvailabilitySettingsForm({
                     name={`day-${day.dayOfWeek}-closed`}
                     checked={isClosed}
                     onChange={(e) =>
-                      setClosedDays((prev) => ({
-                        ...prev,
-                        [day.dayOfWeek]: e.target.checked,
-                      }))
+                      updateDay(day.dayOfWeek, { isClosed: e.target.checked })
                     }
                     className="sr-only"
                   />
@@ -501,15 +601,88 @@ export function AvailabilitySettingsForm({
                   </span>
                   Closed
                 </label>
+
+                {/* Row error (no live region: it would announce on every keystroke) */}
+                {dayError && (
+                  <p
+                    id={errorId}
+                    style={{
+                      gridColumn: "2 / 4",
+                      margin: 0,
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: "var(--al-error)",
+                    }}
+                  >
+                    <span
+                      className="material-symbols-outlined"
+                      aria-hidden="true"
+                      style={{ fontSize: 14 }}
+                    >
+                      error
+                    </span>
+                    {dayError}
+                  </p>
+                )}
               </div>
             );
           })}
         </div>
       </section>
 
-      <Button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? "Saving\u2026" : "Save availability settings"}
-      </Button>
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        <Button type="submit" disabled={isPending}>
+          {isPending ? "Saving\u2026" : "Save availability settings"}
+        </Button>
+
+        {!isPending && status === "saved" && (
+          <span
+            role="status"
+            className="text-xs"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              color: "var(--al-status-positive)",
+            }}
+          >
+            <span
+              className="material-symbols-outlined"
+              aria-hidden="true"
+              style={{ fontSize: 14 }}
+            >
+              check
+            </span>
+            Saved
+          </span>
+        )}
+
+        {!isPending && status === "failed" && (
+          <span
+            role="alert"
+            className="text-xs"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              fontWeight: 600,
+              color: "var(--al-error)",
+            }}
+          >
+            <span
+              className="material-symbols-outlined"
+              aria-hidden="true"
+              style={{ fontSize: 14 }}
+            >
+              error
+            </span>
+            Could not save. Try again.
+          </span>
+        )}
+      </div>
     </form>
   );
 }

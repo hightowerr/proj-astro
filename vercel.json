@@ -1,14 +1,6 @@
 {
   "crons": [
     {
-      "path": "/api/jobs/resolve-outcomes",
-      "schedule": "0 0 * * *"
-    },
-    {
-      "path": "/api/jobs/expire-offers",
-      "schedule": "0 1 * * *"
-    },
-    {
       "path": "/api/jobs/recompute-scores",
       "schedule": "0 2 * * *"
     },
@@ -29,12 +21,28 @@
       "schedule": "5 3 * * *"
     },
     {
-      "path": "/api/jobs/expire-confirmations",
-      "schedule": "10 3 * * *"
-    },
-    {
       "path": "/api/jobs/scan-calendar-conflicts",
       "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/jobs/expire-offers",
+      "schedule": "10 4 * * *"
+    },
+    {
+      "path": "/api/jobs/expire-pending-recoveries",
+      "schedule": "20 4 * * *"
+    },
+    {
+      "path": "/api/jobs/resolve-outcomes",
+      "schedule": "30 4 * * *"
+    },
+    {
+      "path": "/api/jobs/expire-confirmations",
+      "schedule": "40 4 * * *"
+    },
+    {
+      "path": "/api/jobs/connect-reengagement",
+      "schedule": "0 5 * * *"
     }
   ]
 }

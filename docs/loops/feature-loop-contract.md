@@ -1,36 +1,114 @@
 # Feature Loop Contract
 
 ## Goal
-Implement all specs in resend-emails (1 code wave). Verify independently in a new session.
-Audit drift with zero unresolved divergences. Log the retrospective.
+Rate-limit the public booking-create routes (#140, UC-7) so one caller cannot run up SMS, email and Stripe
+cost or spam a customer's phone, without ever blocking a real booking. Implement, verify independently,
+audit drift, log the retrospective.
+
+UC-5 (merchant welcome and activation, #101, PR #135) — the VERIFY owed in a fresh session ran 2026-10-25:
+**PASS WITH FLAGS** (AC-33 to AC-38 exit 0, three gates green, six adversarial checks pass, welcome move
+discriminated against pre-slice source). Production TC1/TC2 BLOCKED, so **#101 stays OPEN** until the owner
+confirms them on production. Report: `docs/shaping/signup-confirmation-email/verify.md`.
 
 ## Current state
-- Feature: resend-emails (auth emails — password reset + verification). Issue #100.
-- Surface: backend
+- Feature: booking-error-banner (#84 slot selection state not updating after date change).
+- Rigor: spec-anchored. Reason: the slice sits on the customer booking path, and UC-1 set the precedent by
+  anchoring the same class of defect (missing save feedback) on the availability form.
+- Surface: frontend
+- Loop copy: v2.3 re-copied from the second-brain vault 2026-09-24 (jumps from v2). Check with `python3 scripts/loop-copies.py` in the vault.
+- Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
 - Wave: 1 of 1
-- Phase: COMPLETE — merged to master 2026-09-14 (#107 via #108, `4ed6dc8`). Drift audit 2/6 shortcuts (33%); retro applied; PR review fixes 1–7 applied. Production smoke test (#106) PASS 2026-09-17. Loop closed.
-- Specs in scope: docs/shaping/resend-emails/ (02, 03, 04, 05, 06, 07 as code; 01, 08 as VERIFY checks; 09 done)
-- Build order: docs/shaping/resend-emails/BUILD-ORDER.md
-- Shape: docs/shaping/resend-emails/shape/resend-emails-shape.md
-- Slices: docs/shaping/resend-emails/shape/resend-emails-slices.md
-- Plans: docs/shaping/resend-emails/shape/wave-1/
-- Design prototypes: docs/shaping/resend-emails/design/
-- Branch: merged (feat/auth-emails deleted)
+- Phase: **V2 RE-VERIFIED 2026-10-27 (fresh session): PASS WITH FLAGS. All of AC-47 to AC-55 exit 0, three gates green (anchored 65/65), six adversarial checks hold; both V2 mutations now fail a test (F1–F3 closed, AC-54/AC-55 discriminate). Only F4/F5 cosmetic EVOLUTION remain. Clear to merge on the code; TC1/TC2 still BLOCKED, so #140 stays OPEN until the owner confirms them.** V1 was VERIFY PASS WITH FLAGS; DRIFT AUDIT + RETRO applied.
+- Feature: rate-limit-booking (#140, JSM audit B6). Rigor: spec-anchored (public money-spending route). Surface: backend.
+- Spike: no separate file — findings S1 to S6 recorded in the shaping doc (two booking-create routes, the house fail-open limiter precedent, `@upstash/ratelimit` not installed).
+- Shaping: docs/shaping/rate-limit-booking/rate-limit-booking-shape.md (CURRENT, shapes A/B/C; A selected)
+- Use case: docs/use-cases/UC-7-rate-limit-booking.md (AC-47 to AC-53)
+- Plan: docs/shaping/rate-limit-booking/V1-plan.md
+- Verify prompt: docs/shaping/rate-limit-booking/verify-prompt.md (fresh session; AC-47 to AC-53, discrimination by reverting the routes — NOT git stash)
+- Verify report: docs/shaping/rate-limit-booking/verify.md (V1 PASS WITH FLAGS + V2 re-verify PASS WITH FLAGS appended 2026-10-27; F1/F2/F3 now closed by AC-54/AC-55, both discriminating under check-7 mutations; only F4/F5 cosmetic EVOLUTION remain; TC1/TC2 BLOCKED)
+- Branch: feat/140-rate-limit-booking (cut from master)
+- Previous loop: booking error banner (UC-6, #84) — merged PR #137; criteria-isolation PR #138; loop records PR #139. All on master.
+- Spike: no separate file. The investigation is recorded as findings S1 to S6 in the shaping doc, because it
+  read one component and disproved the issue's stated cause rather than opening a new question.
+- Shaping: docs/shaping/booking-error-banner/booking-error-banner-shape.md (CURRENT, shapes A, B, C; C selected)
+- Use case: docs/use-cases/UC-6-booking-error-banner.md (AC-39 to AC-46)
+- Plans: docs/shaping/booking-error-banner/V1-plan.md, V2-plan.md
+- Verify prompt: docs/shaping/booking-error-banner/verify-prompt.md (fresh session; AC-39 to AC-46, six adversarial checks, TC1 to TC3 in a browser). Its discrimination method reverts by ref (`git checkout <ref> -- <path>`); the original `git stash` instruction was wrong on a committed fix and was corrected in b98930b.
+- V1 verify report: docs/shaping/booking-error-banner/verify.md (FAIL on coverage)
+- Drift: docs/signals/drift/booking-error-banner-wave-1.md (40% shortcuts — the highest this project has recorded)
+- Criteria registry: docs/context/anchored-criteria.md (UC-6 rows added; UC-1 backfill still owed)
+- Branch: fix/84-booking-error-banner merged as **PR #137**; criteria-isolation merged as **PR #138**. Loop records on `chore/loop-records-oct-2026`.
+- Previous loop: cron-execution (#118) and its four follow-on slices, LIVE on master and production 2026-10-21. History in the timeline below.
+
+### Key SHAPE finding
+
+The issue's stated cause is wrong. `booking-form.tsx:1241` derives the slot highlight from the same state the
+submit guard reads (`selectedSlot === slot.startsAt`), so the visual and the form state cannot disagree. The
+reported screen is a stale banner: the slot button (`:1244`) and the date input (`:1196`) clear no error, and
+the banner hard-codes "Please select a different time slot and try again." outside `{error.message}` (`:1449`),
+so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the error before checking the slot
+(`:777`), so a second confirmation always succeeds — which is why four Playwright variants could not reproduce it.
 
 ## Wave plan
 | Wave | Slices | Status |
 |------|--------|--------|
-| 1 | auth-emails (specs 02–06), stale-copy (spec 07) | COMPLETE — merged `4ed6dc8` |
+| 1 | booking-error-banner V1 (AC-39 to AC-44). One slice: every part touches the same component and the same banner, and no part demos alone. | IMPLEMENTED 2026-10-22. VERIFIED FAIL 2026-10-23 — all six criteria and all three gates pass, flow 3a and R4 unmet. D4 answered. |
+| 1 | booking-error-banner V2 (AC-45, AC-46). One `clearSlotSelection` chokepoint, so no site clears the selection without forgetting the attempt. | VERIFIED PASS WITH FLAGS 2026-10-24 (fresh session) across AC-39 to AC-46 + DRIFT AUDITED + RETRO applied 2026-10-23. Clear to merge (V1 + V2 together). |
+| 1 | cron-execution V1 transport (AC-16 to AC-23), then V2 schedule (AC-24). Sequential: V2 is pointless until V1 lands. | VERIFIED PASS WITH FLAGS + DRIFT AUDITED + RETRO applied. LIVE on production 2026-10-21. |
+| 1 | V1 save outcome (AC-1 to AC-11), then V2 live row check (AC-12 to AC-15). Sequential: same files. | VERIFIED PASS + DRIFT AUDITED + RETRO applied. Merged as PR #117. Staging TC1–TC6 remain. |
 
 ## Backlog
-- Waves remaining: 0
-- Deferred: none — spec 08 production smoke test PASS 2026-09-17 (#106 closed)
-- Follow-ups filed: #101 (sign-up confirmation + drip anchor). Sender display name done (`EMAIL_FROM_NAME`, #107 review).
+- Waves remaining: 0. booking-error-banner V1 implemented 2026-10-22 (VERIFIED FAIL 2026-10-23); V2 implemented, drift audited and RETRO'd 2026-10-23; VERIFIED PASS WITH FLAGS 2026-10-24 across AC-39 to AC-46.
+- **Next action: shape the next wave (owner's pick).** The UC-6 slice merged as PR #137 and #84 is closed;
+  the criteria-isolation follow-on merged as PR #138. No wave is shaped. The candidates and the recommendation
+  (rate limit on public write routes, JSM audit B6, first) are in `docs/context/progress-tracker.md` (Next Up).
+- **The test-filter defect is fixed**: the describe block carries no AC identifier, and all eight commands
+  were checked to report `1 passed | 7 skipped`. **The same defect was live in UC-1 and is now fixed** —
+  `(AC-1 to AC-7)`, `(AC-8 to AC-11)` and `(AC-12 to AC-15)` meant AC-1, AC-7, AC-8, AC-11, AC-12 and AC-15
+  did not isolate. Fixed 2026-10-24 on `chore/anchored-criteria-isolation`: suite names stripped, all 15
+  commands verified empirically, and the invariant is now held by
+  `tests/anchored/criteria-isolation.test.ts`, which was shown to fail when the defect is reintroduced.
+  A sweep confirmed UC-2 to UC-6 were never affected.
+- **Cron effort LIVE on master and production as of 2026-10-21.**
+- **LIVE** — all eleven background jobs scheduled (daily, 02:00–05:00 UTC) and deployed. Four slices, each independently VERIFIED, DRIFT AUDITED and RETRO'd (drift docs under `docs/signals/drift/`):
+  - #120 offer-loop past-slot guard (UC-3, invariant 34) — PR #126.
+  - #118/#120 BR-6 lift: `expire-offers`, `expire-pending-recoveries` — PR #127.
+  - #128 BR-5 history floor: `resolve-outcomes`, `expire-confirmations` behind `JOBS_HISTORY_FLOOR` (fail-closed, invariant 35) — PR #129, landed on master via recovery PR #132.
+  - #118 `connect-reengagement` scheduled (last held job) — PR #130, landed via #132.
+- **Cadence**: all daily (Vercel plan caps cron frequency at once per day). Post-launch target `*/15` (offer-expiry) / hourly (`expire-confirmations`) once on a plan or external scheduler that allows it — a one-line `vercel.json` change. See [[vercel-cron-daily-only]], `docs/production/cron-rollout.md`.
+- **Production verified 2026-10-21**: `JOBS_HISTORY_FLOOR` set + redeployed; manual authorised runs of all five new/lifted jobs returned HTTP 200 with zero candidates and no errors (floor guard armed, operator transport works). No held jobs remain.
+- **Remaining (post-launch, owner)**: #122 TC2–TC4 over a real nightly cycle with live bookings — jobs log 200s on schedule, a reminder row appears, no stale refund/cancel. Re-check `expire-confirmations` counts once real data exists.
+- Deferred: overnight hours (BR-4, out of scope)
 - Blocked specs: none
+
+## Decisions owed
+
+- **UC-7 (#140) D1–D7 are answered** (owner, 2026-10-25): spec-anchored; Shape A (house fixed-window); both booking-create routes; key by IP + phone; loose policy (IP 5/min + 20/hour, phone 3/hour); log-only then enforce; fail-open. Recorded in the shaping doc.
+
+- **UC-7 (#140) F1–F3: RESOLVED 2026-10-26 — owner chose the test-only V2.** AC-54 (would-block log line + unset `log` default, closing F1 + F3) and AC-55 (`bookings/create` 429, closing F2) added; both mutations the verifier used now fail a test. Re-VERIFY of AC-54/AC-55 owed in a fresh session. See `docs/signals/drift/rate-limit-booking-wave-1.md`.
+
+- **Criteria files contain only criterion tests: yes / no?** PR #138 added
+  `tests/anchored/criteria-isolation.test.ts`, which requires every AC command to isolate but deliberately
+  does **not** require every test in a `uc-*` file to be a criterion — `uc-2-cron-execution.test.ts` holds a
+  supporting `authorizeCronRequest` unit test, and the guard's first draft that forbade this was dropped. The
+  PR #138 body left the convention to the owner. Resolve before another criteria file gains non-criterion
+  tests. See the PR #138 description.
 
 ## Timeline
 | Date | Wave | Phase | Duration | Notes |
 |------|------|-------|----------|-------|
+| 2026-10-27 | 1 | VERIFY (V2) | fresh session | rate-limit-booking V2 (#140, PR #141) at `6f7e6bc`. Independent verifier, no source file changed (three files mutated for the checks, each restored; `git status`/`git diff HEAD` empty after each). **PASS WITH FLAGS.** All of AC-47 to AC-55 exit 0, each selecting one test (`1 passed \| 8 skipped`). `pnpm check` 0 errors (two declared pre-existing warnings, none from `@/lib/rate-limit`), `pnpm blocklist` pass (6 commits vs origin/master, `BASE` unset), `pnpm test:anchored` 65/65 across 9 files incl. `criteria-isolation`. Six adversarial checks hold. Discrimination by reverting both routes to `380eca6` while keeping `rate-limit.ts`: AC-52/AC-53/AC-55 FAIL, AC-47–51 and AC-54 pass (AC-54 tests the mode default, no route wiring). **Check 7 — both V2 mutations discriminate**: unset→enforce fails AC-54 (AC-50 green); `bookings/create` 429→400 fails AC-55 while AC-53 stays green. **F1/F2/F3 closed**; only F4/F5 cosmetic EVOLUTION remain. No unlimited twin, fail-open confirmed, guard before side effects both routes, no hallucinated dependency (`@upstash/ratelimit` absent). TC1/TC2 still **BLOCKED** (Upstash REST-only, no UC-7 Bruno case, production log-only week not started), so **#140 stays OPEN**. Report: V2 section of `docs/shaping/rate-limit-booking/verify.md`. |
+| 2026-10-26 | 1 | IMPLEMENT (V2) | one session | rate-limit-booking V2 (#140). Owner approved a test-only V2 to close VERIFY flags F1–F3. Added AC-54 (over-cap caller allowed with env unset AND a `[rate-limit] booking would-block` line with mode `log` — pins BR-4's log half and the unset `log` default) and AC-55 (drives the real `bookings/create` POST to 429 + `Retry-After` — the Stripe path F2 left untested). No source change; additive criteria only. Both verifier mutations (default→enforce; 429→400 on bookings/create) now fail a test, confirmed by reverting. Gates green, anchored 65/65. Re-VERIFY of AC-54/AC-55 owed. |
+| 2026-10-26 | 1 | DRIFT AUDIT + RETRO | — | rate-limit-booking (#140). 5 divergences: F1/F2 SHORTCUT at the PLAN layer (shipped test asserts less than the V1 plan's AC table — BR-4 log half untested, BR-7 driven on one route only), F3/F4/F5 EVOLUTION (unset default unpinned; `remaining` dropped; guard after validation not "at the top"). Shortcuts 40%, tying UC-6 — same cause, a plan AC table no gate can check against the shipped test. All behaviour verified correct. RETRO applied invariant 37 (booking routes pass through `checkBookingRateLimit`, fail-open) and `env-setup.md` `RATE_LIMIT_MODE`; added pattern `diff-shipped-tests-against-plan-ac-table`, reuse on `criterion-must-walk-the-defect-path`, and a LOOP friction copied to the vault. A test-only V2 to close F1–F3 is recommended, owner to rule. |
+| 2026-10-26 | 1 | VERIFY | fresh session | rate-limit-booking V1 (#140, PR #141). Independent verifier, no source file changed (three files mutated for the checks, each restored and md5-verified; suite re-run green after each). **PASS WITH FLAGS.** AC-47 to AC-53 all exit 0, each selecting one test (`1 passed \| 6 skipped`). `pnpm check` 0 errors (the two declared pre-existing warnings, none from `@/lib/rate-limit`), `pnpm blocklist` pass (2 commits vs origin/master, `BASE` unset), `pnpm test:anchored` 63/63 across 9 files. Six adversarial checks hold. Discrimination by reverting both routes to `380eca6` while keeping `rate-limit.ts`: AC-52 and AC-53 FAIL, AC-47 to AC-51 pass — exactly as the prompt predicted, neither wiring criterion vacuous. No unlimited twin (`slot-recovery`'s `acceptOffer`/`acceptSoonerAlert` create appointments but sit behind a Twilio signature, staff auth or a manage token, and are out of UC-7 scope). Fail-open confirmed, guard before every side effect in both routes, normalized phone as the key. No hallucinated dependency (`@upstash/ratelimit` absent from `package.json` and the lockfile). **Five flags, all coverage/drift, no business rule unmet:** F1 BR-4's would-block-log half has no criterion (the V1 plan promised it); F2 BR-7 executes only on `appointments` — mutating `bookings/create`'s refusal to a 400 with no header leaves all seven ACs green; F3 the unset-env default is unpinned — flipping it to `enforce` leaves all seven green; F4/F5 shape drift (`remaining` dropped, guard after validation rather than "at the top"). F1 and F3 behaviour-verified correct by a throwaway probe, not inferred. TC1/TC2 **BLOCKED** (no local Redis — Upstash is REST-only; TC1 on the preview would need `RATE_LIMIT_MODE=enforce` set on a deployed env plus five real bookings with real SMS/email, and no UC-7 Bruno case exists; TC2 awaits the production log-only week), so **#140 stays OPEN**. Report: `docs/shaping/rate-limit-booking/verify.md`. |
+| 2026-10-26 | 1 | IMPLEMENT | one session | rate-limit-booking V1 (#140), Shape A parts A1 to A4. New `src/lib/rate-limit.ts`: `getRateLimitMode()` (default `log`), `RATE_LIMIT_POLICY` (IP 5/min + 20/hour, phone 3/hour per D5), `rateLimit(key, max, windowSeconds)` on `getRedisClient()` `INCR`+`EXPIRE` with a fail-open `catch`, and `checkBookingRateLimit(req, phone)` keyed by `x-forwarded-for` first hop and the normalized phone. Guard added to both booking-create routes after validation and the shop lookup, before `createAppointment`; refusal is 429 + `Retry-After`. `tests/anchored/uc-7-rate-limit-booking.test.ts` covers AC-47 to AC-53 with `@/lib/redis` mocked. Registry rows added. Gates green. VERIFY owed. |
+| 2026-10-25 | 1 | SHAPE | one session | rate-limit-booking (#140, JSM audit B6). `/shaping` run. Two public booking-create routes (`bookings/create` + `appointments`), `appointments` sends SMS/email synchronously; the house limiter (`connect-prompt-event` INCR+EXPIRE, fail-open) is the precedent; `@upstash/ratelimit` not installed. Shapes A (house pattern), B (`@upstash/ratelimit`), C (middleware). Fit check: C fails R3 (can't key per-phone pre-handler) and R7; A and B both pass, owner chose A. D1–D7 answered: spec-anchored, both routes, IP+phone, loose policy, log-only then enforce, fail-open. UC-7 (BR-1 to BR-7, AC-47 to AC-53), V1 plan, registry rows. Issue #140 filed. No approval yet. |
+| 2026-10-25 | — | VERIFY | fresh session | UC-5 merchant welcome and activation (#101, PR #135). Independent verifier, no source file changed. AC-33 to AC-38 each exit 0 and select one test (`1 passed \| 5 skipped`); DB-backed AC-35 to AC-38 ran against the real test DB (AC-35 logged a real drip send), not skipped. `pnpm check` 0 errors (two pre-existing warnings), `pnpm blocklist` pass, `pnpm test:anchored` 55/55 across 8 files. Six adversarial checks pass. Discrimination: reverting `auth-emails.ts` + `onboarding-drips.ts` to `7764806e^` fails AC-33 and AC-38, current source passes — the welcome move walks the real change. No hallucinated dependency. **Verdict PASS WITH FLAGS**: production TC1/TC2 BLOCKED (a fresh-session code verify must not create a real production account or send real mail). #101 left OPEN. Report: `docs/shaping/signup-confirmation-email/verify.md`. |
+| 2026-10-23 | 1 | DRIFT AUDIT + RETRO | — | 5 divergences: 2 SHORTCUT at the PLAN layer (V1's un-reset flag; two `-t` commands that ran six tests), 1 SPEC EVOLUTION with owner re-approval (D4), 1 PLAN EVOLUTION (the chokepoint at four sites rather than D4's two), 1 DOC (the verify prompt's broken stash method). **Shortcuts 40%, the highest recorded here** — under rule 8's 50% threshold, and both from one cause: the V1 plan asserted two false things, and no gate can contradict a plan. RETRO applied invariant 36 and a `code-standards.md` §User-Facing Messages section, added pattern `criterion-must-walk-the-defect-path`, recorded reuse on `guard-by-construction`, and copied the LOOP friction signal to the vault as `proj-astro--verify-prompt-stash-method-on-committed-fix.md`. Ran before VERIFY at the owner's instruction. |
+| 2026-10-23 | 1 | IMPLEMENT | one session | booking-error-banner V2 (#84). V1's VERIFY failed on coverage: `submitAttempted` was set and reset nowhere, so the derived message survived a date change (flow 3a / R4) and opened a fresh book-again form (BR-7). D4 authorised resetting it in the date `onChange` and `handleBookAgain`; implemented as one `clearSlotSelection` useCallback used at all four sites that clear the selection, because patching two named sites leaves the latch that caused the defect — the same failure mode the fit check used to reject shape A on R3. Also renamed the describe block, which contained "AC-39 to AC-44" and made `-t "AC-39"` and `-t "AC-44"` run all six tests. AC-45 and AC-46 added; both fail against 4f8bc09 and pass against V2. Gates green, 47/47 anchored. |
+| 2026-10-23 | 1 | VERIFY | fresh session | **FAIL on coverage, not on a criterion.** AC-39 to AC-44 each exit 0, all gates green, adversarial checks 2 to 6 pass, and the discrimination claim was confirmed after the verifier replaced the prompt's broken `git stash` method with `git checkout 4f8bc09^ -- <path>`. The failure: `submitAttempted` never reset, so UC-6 flow 3a and R4 were unmet and no criterion covered the path (AC-43 selects a slot first, so the flag never latches). Also found the describe-block filter defect. Browser TC1 to TC3 BLOCKED — both resolving shops fail `isBookingBlocked`, and the verifier declined to write to live Neon. Report: `verify.md`. |
+| 2026-10-22 | 1 | SHAPE | one session | booking-error-banner (#84). `/shaping` run. Investigation disproved the issue's stated cause: the highlight is derived from the state the submit guard reads, so the two cannot disagree. Findings S1 to S6. The real defect is a stale banner plus a hard-coded second line that gives slot advice for every error. R0 to R7, CURRENT, shapes A/B/C, binary fit check; A fails R3 (message stays stored state), B fails R4 (date change leaves the previous attempt's error). Owner answered D1 spec-anchored, D2 yes (R4 must-have, so C selected), D3 keep all diagnostics. UC-6 (BR-1 to BR-6, AC-39 to AC-44), V1 plan, registry rows. No approval yet. |
+| 2026-10-23 | 1 | VERIFY | one session | booking-error-banner V1 (#84). Independent verifier, fresh session, no source file changed. AC-39 to AC-44 all exit 0; `pnpm check` 0 errors; `pnpm blocklist` pass; `pnpm test:anchored` 45/45. Six adversarial checks pass. The prompt's `git stash` discrimination method does not work on a committed fix, so the verifier reverted the component with `git checkout 4f8bc09^ --` instead: AC-39, AC-41 and AC-43 fail pre-fix, AC-40, AC-42 and AC-44 pass on both, exactly as claimed. No hallucinated dependency. **Verdict FAIL on coverage**: UC-6 flow 3a and R4 are unmet, because `submitAttempted` is never reset and the derived banner survives a date change; no criterion covers that path. Second finding: `handleBookAgain` leaves the flag set. D4 raised, logged to current-issues.md (High). TC1 to TC3 BLOCKED — both local shops refuse bookings on subscription state. Four trajectory flags, all process-level. |
 | 2026-07-06 | — | SHAPE | — | 9 specs + BUILD-ORDER written. Not implemented, not logged. |
 | 2026-09-13 | — | SHAPE | — | Specs refreshed (ShowUp rebrand, billing-email template, line refs, 1 h expiry). 2 design prototypes added and checked. Shape doc, slices doc, 2 slice plans. Shape B: handlers move to `src/lib/auth-emails.ts` for testability. No spikes. |
 | 2026-09-13 | 1 | IMPLEMENT | ~6 min agent time | 2 slices in parallel worktrees. auth-emails: `auth-emails.ts` + 9 tests, `auth.ts` +3/−10, 3 deviations, 3 friction signals. stale-copy: 2 files, 0 deviations. Merged to `feat/auth-emails`; typecheck + src lint clean. |
@@ -38,22 +116,40 @@ Audit drift with zero unresolved divergences. Log the retrospective.
 | 2026-09-13 | 1 | DRIFT AUDIT | — | 5 divergences: 4 evolution (D1 extraction decided at SHAPE, D3 named interfaces, D4 escape all inputs, D5 spec 08 env value), 1 shortcut (D2 unused renderer text). Ratio 20%. Specs 05/06 and plan annotated. |
 | 2026-09-13 | — | RETRO | — | 1 pattern (planned-divergence-in-slice-plan). Friction 5: 2 CODEBASE → refactoring issues (eslint ignores, typed mock helper), 2 SPEC → shaping heuristics, 1 AGENT → tech debt. Architecture context updated (§7 Auth Emails flow, §9 env row). Loop COMPLETE for code; #106 remains. |
 | 2026-09-13 | 1 | VERIFY | ~15 min agent time | Fresh session. 13/13 criteria PASS, 1 trajectory flag (unused renderer `text`), 1 CODEBASE friction (lint scans gitignored `tests/#*`). Specs 01/08 BLOCKED for human. Report: shape/wave-1/wave-1-verify.md |
+| 2026-09-24 | 1 | SHAPE | ~40 min | availability-save-feedback. A3 problem report, owner resolved Q1–Q7. Shaping doc with shapes A/B/C, C selected. UC-1 with BR-1 to BR-5 and AC-1 to AC-15. V1 and V2 plans. Design brief (4 states). Awaiting `shape:approved`. |
+| 2026-10-06 | 1 | IMPLEMENT | one session | `shape:approved` by owner. V1 (AC-1–11) then V2 (AC-12–15). New `src/lib/availability-hours.ts` (shared `validateDayHours`); `actions.ts` returns `AvailabilityActionResult`; form gains `useTransition` + status/serverErrors + controlled `days` state. 2 anchored test files, `pnpm test:anchored`. 1 CODEBASE friction (textDecoration shorthand). Gates green. |
+| 2026-10-07 | 1 | VERIFY | fresh session (owner) | 15/15 anchored PASS, AC-2 spot-check exit 0, check/blocklist clean. Manual browser checks: #57 live error + save block + persistence; #58 "Saved" + clears on edit. Verdict PASS. |
+| 2026-10-07 | 1 | DRIFT AUDIT | — | 2 divergences, both EVOLUTION at the PLAN layer (record-shaped `days` state; call-site rebuild of `DayHours[]`). 0 shortcuts (0%). No decision owed, no re-verification. `docs/signals/drift/availability-save-feedback-wave-1.md`. |
+| 2026-10-07 | 1 | RETRO | — | Applied both queued architecture updates (code-standards §API Routes ActionResult; architecture-context §10 invariant 31 shared client-safe validation). 0 new patterns. Friction already logged (root cause CODEBASE → no upstream copy). Staging TC1–TC6 + merge remain for owner. |
+| 2026-10-18 | 1 | SHAPE | one session | cron-execution (#118). Spike pass 1: `resolve-outcomes` and `expire-confirmations` scan all history and change money, so a first run would refund served appointments. Pass 2: `expire-offers` and `expire-pending-recoveries` call the offer loop, which never checks whether a slot has passed, so a backlog sends stale SMS offers. R0–R8 set, shapes A/B/C, C selected for R7. D1 and D2 answered; D2's schedule half needs a correction. UC-2 (AC-16 to AC-24), V1 and V2 plans, criteria registry created. No approval yet. |
+| 2026-10-18 | 1 | IMPLEMENT | one session | `shape:approved` by the owner. V1: new `src/lib/cron-route.ts` (`authorizeCronRequest`, `defineCronRoute`), applied to all 11 job routes. Each `POST` body became a local `run`, the inline secret block went to the factory, and both `GET` and `POST` now export through it. No job's selection or work changed. V2: `vercel.json` 9 schedules to 6. `tests/anchored/uc-2-cron-execution.test.ts` covers AC-16 to AC-24. 1 CODEBASE friction (recorder assets escaped the lint ignore). Gates green. VERIFY owed. |
+| 2026-10-18 | 1 | VERIFY | fresh session | PASS WITH FLAGS. 12/12 criteria at exit 0, 3 gates green. Decisive evidence: `vercel curl` on the PR #121 preview returned 401, not 405, for GET on three job paths, which unit tests cannot prove. BR-4 confirmed line by line across all 11 routes. 2 flags: `eslint.config.mjs` changed outside any plan (CODEBASE friction already logged), and the AC-22 template-literal import prints a Vite warning (AGENT friction logged). 1 BLOCKED: Vercel attack-challenge mode intercepts preview POST. TC2 to TC4 await production. |
+| 2026-10-18 | 1 | DRIFT AUDIT | — | 3 divergences, all EVOLUTION at the PLAN layer: test strategy exercises the factory rather than eleven route modules; the lint ignore changed unplanned; held-job docs became their own file. 0 shortcuts (0%). SPEC layer did not move, so the gate stays approved and no re-verification is owed. `docs/signals/drift/cron-execution-wave-1.md`. |
+| 2026-10-18 | 1 | RETRO | — | Applied the queued architecture updates: §4 Cron Schedule rewritten as 6 scheduled plus 5 held (the old table listed `connect-reengagement` at 05:00, a schedule that never existed), §7 Outcome Resolution and Slot Recovery Loop marked held, invariants 32 and 33 added, the authorization row corrected, and a code-standards rule for job routes. 1 new pattern (guard-by-construction); reuse recorded on 3 existing patterns. 2 friction signals, neither root cause LOOP, so no vault copy. |
 
 ## Dependency graph
 ```
-02, 03 (templates) ─┐
-04 (E2E guard) ─────┼─→ auth-emails slice
-05, 06 (wiring) ────┘
-07 (copy) ──────────→ stale-copy slice   (independent)
-01, 08 ─────────────→ VERIFY checks
+C1 submitAttempted ─┐
+C2 typed hint       ─┼─→ C3 derived bannerError ─→ V1
+C4 SLOT_REQUIRED    ─┘
+C5 clear on date change / slot click ─→ V1
 ```
 
 ## Critical path
-`auth-emails` → VERIFY (new session) → deploy → spec 08 smoke test.
+`shape:approved` → V1 (AC-47 to AC-53) → VERIFY (fresh session, mocked redis) → DRIFT AUDIT → RETRO → merge → operator flips `RATE_LIMIT_MODE=enforce` after the log-only week.
+
+_Previous loop (UC-6, #84): ✅ shape → ✅ V1 → ❌ VERIFY FAIL → ✅ D4 → ✅ V2 → ✅ DRIFT AUDIT → ✅ RETRO → ✅ VERIFY PASS WITH FLAGS → merged PR #137._
+
+Phases 4 and 5 ran before phase 3 at the owner's instruction. VERIFY found no further divergence, so the drift audit stands unamended.
 
 ## Architecture context updates needed (apply in RETRO)
-~~1. § Key Flows: Auth Emails flow~~ — applied 2026-09-13 (§7 "Auth Emails").
-~~2. § Environment & Config: Resend vars serve auth emails~~ — applied 2026-09-13 (§9 row).
+Queued by UC-6, applied 2026-10-23 (RETRO):
+1. ✅ `architecture-context.md` §10 invariant 36: a message shown to a user is derived from the condition it describes, never stored independently of it; where the derivation needs a flag, clearing the condition and resetting the flag are one function.
+2. ✅ `code-standards.md` §User-Facing Messages: four rules, including that per-message guidance travels with the message.
+
+Applied 2026-10-07 (RETRO):
+3. ✅ `code-standards.md` §API Routes: Server Actions return expected errors as `ActionResult` values, and throw only for unexpected failures.
+4. ✅ `architecture-context.md` §10 invariant 31: shared client-safe validation rules live in `src/lib/`.
 
 ## References
 - Architecture: docs/context/architecture-context.md

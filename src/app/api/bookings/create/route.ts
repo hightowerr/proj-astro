@@ -17,6 +17,7 @@ import {
 } from "@/lib/queries/appointments";
 import { getEventTypeById } from "@/lib/queries/event-types";
 import { getShopBySlug } from "@/lib/queries/shops";
+import { checkBookingRateLimit } from "@/lib/rate-limit";
 import { stripeIsMocked } from "@/lib/stripe";
 import { isBookingBlocked } from "@/lib/subscription";
 
@@ -113,6 +114,14 @@ export async function POST(req: Request) {
     return Response.json(
       { error: (error as Error).message ?? "Invalid customer details" },
       { status: 400 }
+    );
+  }
+
+  const rateLimit_ = await checkBookingRateLimit(req, phone);
+  if (!rateLimit_.ok) {
+    return Response.json(
+      { error: "Too many booking attempts. Please try again shortly." },
+      { status: 429, headers: { "Retry-After": String(rateLimit_.retryAfter) } }
     );
   }
 

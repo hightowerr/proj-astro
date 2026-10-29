@@ -1,0 +1,27 @@
+meta {
+  name: 04 Authorised GET recompute-no-show-stats (expect 200)
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/jobs/recompute-no-show-stats
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{cronSecret}}
+}
+
+assert {
+  res.status: eq 200
+}
+
+docs {
+  TC1 (#122): the bearer transport Vercel Cron itself uses. Authorised GET must return
+  200. cronSecret must be the Production value (vercel env pull --environment=production).
+  recompute-no-show-stats only recomputes derived aggregates — it sends nothing and is
+  safe to run repeatedly. Never swap this path for send-reminders or send-confirmations
+  with a valid secret: those mail and SMS real customers.
+}

@@ -6,23 +6,23 @@ Update this file whenever the current phase, active feature, or implementation s
 
 ## Current Phase
 
-Pipeline fix #109 (2026-09-22) — `checkEnv()` was never called at startup, so a missing production key only surfaced when the first request hit the feature that reads it (#97 was found three days after deploy). Added `src/instrumentation.ts` (`register()` → `checkEnv()` on the Node runtime); a missing hard-required key now fails the cold start with the variable name in the log. Warnings gate widened from `development` to `!== "test"` and prefixed `[env]`. 4 tests. P2 inventory: all 13 keys present in Vercel production and preview. Also: `tests/#*/**` added to eslint ignores so `pnpm check` passes repo-wide. Entry: `wiki/pipeline/daily/2026-09-22.md`. Verified on staging (`e07aaa6`) and production (`3393b9a`, www.showup.dev) 2026-09-22 — cold-start logs show only the `[env] BLOB_READ_WRITE_TOKEN` warning. #109 closed.
-
-Pipeline fix #59 (2026-09-18) — Appointments page 500 on any pipeline-migrated database. Root cause: `drizzle/0045_sooner_alerts.sql` and `0046_slot_offers_source_check.sql` (2026-08-10) were never added to `_journal.json`, so `drizzle-kit migrate` never created `sooner_alerts` / `slot_offers.source`; the page's `soonerSwapCount` query then fails for every shop. Re-sequenced as idempotent `0049`/`0050` with journal entries. Verified on a throwaway journal-only DB. Entry: `wiki/pipeline/daily/2026-09-18.md`. Deployed and confirmed on staging and production 2026-09-18.
-
-Pipeline fix #92 (2026-09-17) — dedup key claimed before send was never released on failure, so one provider error permanently blocked confirmations/reminders for that appointment. Added `releaseDedupKey()` in `src/lib/messages.ts`, called from the four failure branches (SMS catch, email `!success`, email catch, reminder-email failure). 4 tests (fail → retry sends → third blocked) for SMS, email, reminder. Entry: `wiki/pipeline/daily/2026-09-17.md`.
-
-Pipeline fix #99 (2026-09-17) — env validation blast radius. `getServerEnv()` was called on 4 hot paths and validated the whole schema, so two missing Resend keys took down SMS, the Connect webhook and the inbound STOP/YES handler (#97). Added per-feature slices `getEmailEnv` / `getTwilioEnv` / `getStripeConnectEnv` in `src/lib/env.ts`; callers switched; 5 slice tests. Entry: `wiki/pipeline/daily/2026-09-17.md`.
-
-Auth Emails (resend-emails, #100) — LOOP COMPLETE (2026-09-13). VERIFY 13/13 PASS WITH FLAGS; Preview smoke test PASS (#103); Resend domain and env confirmed (#104, #105 closed). Drift 4 evolution / 1 shortcut (20%). Retro logged. Remaining: merge `feat/auth-emails`, deploy, production smoke test (#106).
-
-Previous: Booking Confirmation Email — IMPLEMENT COMPLETE. 4 specs implemented (01-04), 21 tests passing. Awaiting VERIFY (spec 05 staging verification): TC4–TC7 PASS on staging (#80–#83, Bruno folders under `bruno/`); TC1–TC3 (#77–#79) open.
-
----
+Booking error banner (#84, UC-6) — **LOOP COMPLETE, clear to merge 2026-10-24.** Issue #84 reported that selecting a slot after a date change did not register in form state. SHAPE disproved that: `booking-form.tsx` derives the slot highlight from the same value the submit guard reads, so the two cannot disagree. The real defect was a stale error banner — nothing cleared the error when the customer did what it asked — plus a hard-coded second line that gave slot advice for payment, resume and creation failures. The September reproduction attempts all passed because `handleSubmit` clears the error before checking the slot, making the bug visible but never blocking. Shape C: derive the banner from `error ?? (submitAttempted && !selectedSlot ? SLOT_REQUIRED : null)`, move the second line into an optional `hint` set only at the 409 conflict, and clear a stored error on slot click and date change. **V1 FAILED VERIFY on coverage**: `submitAttempted` was set and reset nowhere, so the derived message survived a date change (flow 3a, R4) and opened a fresh book-again form (BR-7) — and the V1 plan had argued for that in writing, which is why every gate passed over it. V2 closed it with one `clearSlotSelection` chokepoint at all four sites that clear the selection, and fixed two `-t` commands that were running six tests each. **VERIFY PASS WITH FLAGS 2026-10-24** (independent fresh session): 8/8 criteria at exit 0 each isolated to one test, 4/4 gates, 7/7 adversarial checks, 4/4 browser checks including TC1 against the real form, 0 behaviour deviations, 4 non-blocking flags. DRIFT AUDITED (3 evolution / 2 shortcut, 40% — the highest recorded here) and RETRO applied: invariant 36, `code-standards.md` §User-Facing Messages, pattern `criterion-must-walk-the-defect-path`, two friction signals (one LOOP, copied to the vault). Branch `fix/84-booking-error-banner` pushed 2026-10-24 as **PR #137** against master; merge remains for the owner, and #84 closes with it.
 
 ## Current Goal
 
-Deploy booking confirmation email to staging. Run spec 05 manual verification (7 test cases).
+Rate-limit the public booking-create routes (#140, UC-7). SHAPE complete 2026-10-25, Shape A selected,
+`shape:approved` by the owner, V1 implemented 2026-10-26 (PR #141). **VERIFY 2026-10-26 (independent fresh
+session): PASS WITH FLAGS** — AC-47 to AC-53 all exit 0 each isolated to one test, three gates green, six
+adversarial checks hold, and the discrimination check behaved exactly as predicted (reverting both routes
+while keeping `rate-limit.ts` fails AC-52 and AC-53, passes AC-47 to AC-51). Five flags, all coverage or
+drift, no business rule unmet: BR-4's would-block-log half and BR-7 on `bookings/create` have no criterion,
+and the unset-env default of `log` is unpinned — each gap proved by a mutation that leaves all seven ACs
+green, and each behaviour proved correct by probe rather than inferred. TC1 and TC2 are BLOCKED (Upstash is
+REST-only, no UC-7 Bruno case exists, and the production log-only week has not started), so **#140 stays
+OPEN**. DRIFT AUDITED (3 evolution / 2 shortcut, 40%) and RETRO applied 2026-10-26: invariant 37, `env-setup.md`
+`RATE_LIMIT_MODE`, pattern `diff-shipped-tests-against-plan-ac-table`, LOOP friction to the vault. **V2 (test-only) implemented 2026-10-26: AC-54 and AC-55 close F1–F3; both verifier mutations now fail a
+test. Re-VERIFY of the two new criteria owed in a fresh session, then #141 merges. #140 stays OPEN for
+TC1/TC2.** Reports: `docs/shaping/rate-limit-booking/verify.md`, `docs/signals/drift/rate-limit-booking-wave-1.md`.
 
 ---
 
@@ -237,9 +237,20 @@ Deploy booking confirmation email to staging. Run spec 05 manual verification (7
 
 ## Next Up
 
-- Stripe Connect pre-ship fixes (15 issues from design review — see current-issues.md)
-- Stripe Connect transfer safety net (refund fallback, detection guard, suspension sweep — see current-issues.md "In-flight payments during Connect suspension")
-- Remaining booking page specs: confirm-booking-CTA (08), footer (09)
+Production is live. The next wave is the owner's pick; recommended first:
+
+1. **Rate limit on public write routes (JSM audit B6)** — *recommended.* The only repo item marked "needs its
+   own shaped slice". Pre-launch cost exposure on `bookings/create` (SMS/email per call); Upstash already
+   present. Small, spec-anchored, one use case.
+2. **Code health** — the 0048 migration snapshot (blocks the next schema change) plus the three failing unit
+   tests (messages, connect-webhook, twilio inbound). Chore-sized.
+3. **Launch-readiness pass** (#39, #40 to #47) against production — diagnostic; finds what blocks the first
+   paying merchant and feeds the following SHAPE.
+4. **Customer-facing bugs** — #90 (pay-again error context), #56 (slug auto-generate), #88/#89 (calendar
+   invite / confirmation email landing in spam).
+
+Carried, independent of the next wave: #122 TC2 to TC4 (cron production verification over a nightly cycle);
+UC-5 (#101) VERIFY in a fresh session (prompt written to `docs/shaping/signup-confirmation-email/`).
 
 ---
 

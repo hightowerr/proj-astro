@@ -1,5 +1,6 @@
 import { eq, sql } from "drizzle-orm";
 import { invalidateCacheKey } from "@/lib/cache";
+import { defineCronRoute } from "@/lib/cron-route";
 import { db } from "@/lib/db";
 import { getTierDistributionCacheKey } from "@/lib/queries/dashboard";
 import { aggregateAppointmentCounts, upsertCustomerScore } from "@/lib/queries/scoring";
@@ -8,7 +9,6 @@ import { calculateScore, assignTier, flattenRecencyData } from "@/lib/scoring";
 
 export const runtime = "nodejs";
 
-const CRON_HEADER = "x-cron-secret";
 const BATCH_SIZE = 50;
 const DEFAULT_LOCK_ID = 482175;
 
@@ -38,17 +38,7 @@ const parseShopId = (req: Request) => {
   return shopId && shopId.trim().length > 0 ? shopId : null;
 };
 
-export async function POST(req: Request) {
-  const cronSecret = process.env.CRON_SECRET;
-  if (!cronSecret) {
-    return Response.json({ error: "CRON_SECRET not configured" }, { status: 500 });
-  }
-
-  const provided = req.headers.get(CRON_HEADER);
-  if (!provided || provided !== cronSecret) {
-    return Response.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
+async function run(req: Request) {
   const lockId = parseLockId(req);
   const shopIdFilter = parseShopId(req);
   const lockResult = await db.execute(sql`select pg_try_advisory_lock(${lockId}) as locked`);
@@ -145,3 +135,7 @@ export async function computeScoreAndTier(
     throw error;
   }
 }
+
+const route = defineCronRoute(run);
+export const GET = route.GET;
+export const POST = route.POST;

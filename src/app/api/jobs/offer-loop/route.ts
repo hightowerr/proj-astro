@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { slotOpenings } from "@/lib/schema";
-import { getEligibleCustomers, sendOffer } from "@/lib/slot-recovery";
+import { getEligibleCustomers, sendOffer, slotHasPassed } from "@/lib/slot-recovery";
 
 export const runtime = "nodejs";
 
@@ -83,6 +83,27 @@ export async function POST(req: Request) {
       success: true,
       skipped: true,
       reason: "priority_window_active",
+    });
+  }
+
+  // Past-slot guard (UC-3 BR-2/BR-3, #120): never offer a slot whose start time has passed.
+  // Every trigger funnels through this route, so one guard covers them all. Expire the
+  // opening so it stops being re-selected, and report a distinct slot_passed reason (BR-4).
+  if (slotHasPassed(slotOpening.startsAt)) {
+    await db
+      .update(slotOpenings)
+      .set({
+        status: "expired",
+        updatedAt: new Date(),
+      })
+      .where(
+        and(eq(slotOpenings.id, body.slotOpeningId), eq(slotOpenings.status, "open"))
+      );
+
+    return Response.json({
+      success: true,
+      skipped: true,
+      reason: "slot_passed",
     });
   }
 

@@ -33,12 +33,46 @@
 - Reference tokens through their Tailwind utility names: `bg-base`, `text-copy-primary`, `border-surface-border`, `text-brand`, etc.
 - Maintain the border radius scale: `rounded-xl` for small elements/controls, `rounded-3xl` for cards/sheets, `rounded-full` for pills.
 
+## User-Facing Messages
+
+- Derive a message from the condition it describes. Do not store it in state that a later action must
+  remember to clear. A stored message outlives its condition the first time a code path forgets it (#84).
+- Where a derivation needs a flag, make clearing the condition and resetting the flag **one function**. Two
+  separate calls become one call the next author forgets.
+- Guidance beneath a message travels with the message, as an optional field on the error value. Do not
+  hard-code a second line into the component that renders the banner, or every error inherits advice written
+  for one of them (#84: a payment failure told the customer to pick a different time slot).
+- A message that names a corrective action must disappear when the user performs that action.
+
 ## API Routes
 
 - Validate and parse request input before any logic runs.
 - Enforce auth and project ownership checks before any mutation.
 - Return consistent, predictable response shapes.
 - Keep route handlers thin — push complexity into shared modules or background tasks.
+- Server Actions return expected errors as `ActionResult` values, not thrown errors. Model the result as a discriminated union, for example `{ ok: true } | { ok: false; fieldErrors } | { ok: false; error }`, so the client can render the outcome. Throw only for unexpected failures. Auth and ownership failures keep throwing. Example: `AvailabilityActionResult` in `src/app/app/settings/availability/actions.ts`.
+
+### Background job routes
+
+A background job route is defined through `defineCronRoute` from `src/lib/cron-route.ts`:
+
+```ts
+async function run(req: Request) { /* the job's work */ }
+
+const route = defineCronRoute(run);
+export const GET = route.GET;
+export const POST = route.POST;
+```
+
+Never export a bare `POST` from a job route. Vercel Cron requests a cron path with `GET`, so a
+`POST`-only route is never invoked and answers 405. That defect hid every scheduled job for months
+(#118). Assign the two exports separately, rather than destructuring inside the export statement, so the
+framework's static analysis sees two named exports.
+
+Do not write an inline secret check. `defineCronRoute` owns authorization for both transports.
+
+A new job also needs a decision about its schedule. A job whose selection reaches rows older than today
+stays out of `vercel.json` until an operator clears its backlog (architecture invariant 33).
 
 ## Domain Rules
 
@@ -62,14 +96,22 @@
 
 ## Blocklist Grep
 
-Run this check after every slice (CLAUDE.md rule 7). Exit 0 is a pass. Exit 1 is a failure, and the command prints each blocked line.
+Run this check after every slice (CLAUDE.md rule 7). Run it from the slice branch, before merge.
 
 ```bash
-git fetch -q origin && git rev-parse -q --verify origin/master >/dev/null && ! git diff origin/master...HEAD -- src | grep '^+' | grep -E -- '--color-|var\(--color-'
+pnpm blocklist
 ```
 
+- Exit 0 is a pass. Exit 1 is a failure, and the script prints each blocked line.
+- Exit 2 means the script has nothing to check. HEAD has no commits beyond the base.
+- After merge, set the base to the commit before the merge: `BASE=<merge-commit>~1 pnpm blocklist`.
 - The check blocks Deep Ledger `--color-*` tokens. Atelier Light `--al-*` tokens are the only permitted tokens.
-- Add a pattern here when the team forbids a new pattern.
+- Add a pattern to `scripts/blocklist-grep.sh` when the team forbids a new pattern.
+
+## Orphan Check
+
+- A deletion must not leave a feature component, hook or route with no caller. VERIFY fails an orphan.
+- Primitives in `src/components/ui/` are exempt. Keep an unused primitive until the team decides to remove it.
 
 ## File Organization
 

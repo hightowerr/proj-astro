@@ -5,8 +5,9 @@ Copy `env.example` to `.env` and populate the following values.
 ## Core Database & Auth
 * `POSTGRES_URL`: PostgreSQL connection string (e.g., `postgresql://dev_user:dev_password@localhost:5432/postgres_dev`).
 * `BETTER_AUTH_SECRET`: Secret for securing user sessions.
-* `CRON_SECRET`: Used to authenticate automated background requests.
+* `CRON_SECRET`: Authenticates automated background job requests. You generate this value yourself (Vercel does not create it) with `openssl rand -base64 32`, then store it as a Vercel environment variable. The running app and every caller must share the exact same value. When a `CRON_SECRET` variable exists, Vercel Cron automatically sends `Authorization: Bearer <CRON_SECRET>` on each scheduled GET; an operator sends the same value as an `x-cron-secret` header. To run jobs locally or against production, retrieve the value with `vercel env pull` rather than minting a new one. See `src/lib/cron-route.ts`.
 * `NEXT_PUBLIC_APP_URL`: Public app URL for generating links and redirects.
+* `JOBS_HISTORY_FLOOR`: ISO date (for example `2026-10-20`). The lower bound for the backlog-sensitive jobs `resolve-outcomes` and `expire-confirmations` — neither acts on an appointment dated before it. **Required in production before those jobs are scheduled**: each run fails closed with a 500 when it is unset (UC-4, #128). Set it to the scheduler's go-live date.
 
 ## Third-Party Integrations
 * **Stripe:** * `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET`
@@ -15,9 +16,47 @@ Copy `env.example` to `.env` and populate the following values.
 * **Resend (Email):** * `RESEND_API_KEY`, `EMAIL_FROM_ADDRESS`
 * **Upstash Redis:** * `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`
 
+## Rate limiting (public booking routes)
+
+* **`RATE_LIMIT_MODE`** — `log` (default when unset) or `enforce`. In `log` the limiter records a would-block
+  event and refuses nobody; in `enforce` it returns HTTP 429 to an over-cap caller. Ship a new deploy with it
+  **unset**, watch the `[rate-limit] booking would-block` logs for a week, then set `enforce` and redeploy.
+* The policy (per-IP and per-phone caps) lives in `RATE_LIMIT_POLICY` in `src/lib/rate-limit.ts`; it reuses
+  the existing Upstash Redis credentials above. The limiter is fail-open, so a missing credential or a Redis
+  outage allows bookings rather than blocking them (invariant 37).
+
 ## Optional Features
 * **Storage:** `BLOB_READ_WRITE_TOKEN` (Falls back to local storage if unset).
 * **Google Calendar:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `CALENDAR_ENCRYPTION_KEY`.
+
+## Test database (required for DB-backed tests)
+
+* `TEST_POSTGRES_URL`: connection string for a **disposable** database. DB-backed suites require it and **never** fall back to `POSTGRES_URL`.
+
+**Why it is separate.** `.env.local` holds the production `POSTGRES_URL` so `next dev` works, and vitest loads `.env.local` too. Until 2026-10-22 the test guard read `POSTGRES_URL`, so every DB-backed suite silently read and wrote **production** — including suites that run the real `resolve-outcomes` job and insert `messageDedup` rows. `src/test/db-test-guard.ts` now demands `TEST_POSTGRES_URL`, and `src/test/setup-db-env.ts` copies it over `POSTGRES_URL` before any module imports `src/lib/db.ts`.
+
+### Set it up with a Neon branch
+
+1. Neon Console → your project → **Branches** → **Create branch**. Name it `test`, parent = production, current point in time. Leave any expiry or auto-delete option **off**: this branch is long-lived and `.env.test.local` points at it.
+2. Copy the branch connection string. Use the **plain connection string**, not the `psql` snippet — the `psql '…'` form breaks `postgres()` with `TypeError: Invalid URL`.
+3. Use the **direct** endpoint, not the pooled one. Remove `-pooler` from the host. Advisory locks (`pg_try_advisory_lock`) are session-scoped, and transaction pooling breaks them, which fails every job route's "skipped when the lock is held" test.
+4. Write it to `.env.test.local`, which vitest loads before `.env.local`:
+
+```bash
+printf 'TEST_POSTGRES_URL=%s\n' 'postgresql://...' > .env.test.local
+```
+
+5. Verify: `pnpm test:anchored` passes, and the host differs from production.
+
+### Keeping the branch usable
+
+A long-lived branch drifts from production's schema. After adding a Drizzle migration, run it against the branch:
+
+```bash
+POSTGRES_URL="$(grep ^TEST_POSTGRES_URL= .env.test.local | cut -d= -f2-)" pnpm db:migrate
+```
+
+Alternatively use Neon's **Reset from parent** to re-snapshot production, which also clears accumulated test rows. A branch starts as a copy of production data, so treat its contents as real customer data.
 
 ## Boot validation
 
