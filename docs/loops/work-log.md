@@ -1987,3 +1987,16 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: the agent was denied production DB access, so the owner ran the `trimz` re-block.
   TC2 (production log-only week), the enforce flip and the #140 close remain. #140 OPEN.
 - **Shaping minutes**: 0. **Ambiguity stops**: 1 (`trimz` blocked; owner chose to extend its trial).
+
+---
+
+## [2026-10-29] production-checks (enforce) | UC-7 (#140) TC2 redefined, production set to enforce
+
+- **Picked up**: TC2 (production log-only week) after TC1 PASS.
+- **Decision (owner)**: ShowUp has no customers, so a log-only week observes no real traffic and cannot show
+  a false positive. TC2 is redefined: N/A at launch; re-check the would-block logs after the first ~2 weeks of
+  real bookings. The would-block line logs in both modes, so enforcing now loses no visibility and closes the
+  script-abuse gap today. Recorded in UC-7 Human Checks.
+- **Did**: `RATE_LIMIT_MODE=enforce` added for Production; production redeployed (`www.showup.dev`, Ready).
+  Dropped the planned daily log-check routine (no Vercel access in the cloud sandbox, and no traffic to watch).
+- **Shaping minutes**: 0. **Ambiguity stops**: 1 (TC2 meaning with no customers; owner ruled).

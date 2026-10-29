@@ -1,7 +1,7 @@
 # UC-7 — Rate Limit on Public Booking Writes
 
 **Rigor:** spec-anchored. **Issue:** #140. **Shaping:** [rate-limit-booking-shape.md](../shaping/rate-limit-booking/rate-limit-booking-shape.md).
-**Status:** **shape:approved 2026-10-25 (owner).** Shape A. V1 implemented 2026-10-26; V2 (AC-54, AC-55) implemented 2026-10-26 to close coverage flags F1–F3. **VERIFY V2 2026-10-27 (fresh session): PASS WITH FLAGS** — all of AC-47 to AC-55 exit 0, three gates green (anchored 65/65), six adversarial checks hold, and both V2 mutations now turn a test red (F1–F3 closed; AC-54 and AC-55 discriminate). Only F4/F5 cosmetic EVOLUTION remain. TC1/TC2 BLOCKED, so #140 stays OPEN. Report at [verify.md](../shaping/rate-limit-booking/verify.md). (V1 VERIFY 2026-10-26: PASS WITH FLAGS, AC-47 to AC-53.) **TC1 artifact built 2026-10-27** — `bruno/TC1 Rate limit booking/` (six `bookings/create` POSTs; 01–05 not-429, 06 → 429 + `Retry-After`; cost-free). **TC1 PASS 2026-10-29** on the staging preview in enforce mode (01–05 → 400, 06 → 429 + `Retry-After`, `breached: ['ip:60s']`, no sends; evidence on #140). TC2 awaits the production log-only week; enforce flip and #140 close follow TC2.
+**Status:** **shape:approved 2026-10-25 (owner).** Shape A. V1 implemented 2026-10-26; V2 (AC-54, AC-55) implemented 2026-10-26 to close coverage flags F1–F3. **VERIFY V2 2026-10-27 (fresh session): PASS WITH FLAGS** — all of AC-47 to AC-55 exit 0, three gates green (anchored 65/65), six adversarial checks hold, and both V2 mutations now turn a test red (F1–F3 closed; AC-54 and AC-55 discriminate). Only F4/F5 cosmetic EVOLUTION remain. TC1/TC2 BLOCKED, so #140 stays OPEN. Report at [verify.md](../shaping/rate-limit-booking/verify.md). (V1 VERIFY 2026-10-26: PASS WITH FLAGS, AC-47 to AC-53.) **TC1 artifact built 2026-10-27** — `bruno/TC1 Rate limit booking/` (six `bookings/create` POSTs; 01–05 not-429, 06 → 429 + `Retry-After`; cost-free). **TC1 PASS 2026-10-29** on the staging preview in enforce mode (01–05 → 400, 06 → 429 + `Retry-After`, `breached: ['ip:60s']`, no sends; evidence on #140). TC2 redefined 2026-10-29 (owner): no customers yet, so the log-only week is N/A; **production set to `RATE_LIMIT_MODE=enforce` 2026-10-29**. Post-launch would-block re-check tracked as a follow-up issue.
 
 ## Actors
 
@@ -78,7 +78,7 @@ The suite mocks `getRedisClient()`, so no live Redis is needed. AC-54 and AC-55 
 | # | Check |
 |---|-------|
 | TC1 | A Bruno case: six rapid `bookings/create` POSTs from one IP in a minute, mode `enforce`, returns one 429 with `Retry-After` after the fifth. |
-| TC2 | During the log-only week on production, the logs show would-block events but no customer is refused. |
+| TC2 | ~~During the log-only week on production, the logs show would-block events but no customer is refused.~~ **Redefined 2026-10-29 (owner): N/A at launch — no customers, so a log-only week observes nothing.** Production enforces from 2026-10-29. Re-check the would-block logs after the first ~2 weeks of real bookings; raise a cap in `RATE_LIMIT_POLICY` if a real customer appears near one. |
 
 ## Architecture Context Updates Needed (apply in RETRO)
 
