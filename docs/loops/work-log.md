@@ -1942,3 +1942,92 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   the production log-only week has not started). **#140 stays OPEN** until the owner confirms them. The code
   is clear to merge.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-27] production-checks (TC1 artifact) | UC-7 (#140) build the TC1 Bruno case
+
+- **Picked up**: the UC-7 production-checks prompt (TC1 + TC2). The code is merged (PR #141, VERIFY V2 PASS
+  WITH FLAGS); this is not a code verify. Goal: build the TC1 Bruno case, then run it, watch TC2, flip
+  enforce, close #140.
+- **Did**: built `bruno/TC1 Rate limit booking/` — six numbered `bookings/create` POSTs following the cron
+  collection format. 01–05 assert `res.status: neq 429`; 06 asserts `res.status: eq 429` and
+  `res.headers['retry-after']: isDefined`. Cost-free: disposable shop + past `startsAt` (createAppointment
+  rejects with InvalidSlotError at queries/appointments.ts:767, before any SMS/email/Stripe), and
+  `smsOptIn`/`emailOptIn` false as a second guard. Added `pastStartsAt` to the staging env. Updated the loop
+  contract phase line and the UC-7 status line.
+- **Decision (noted, not silent)**: used six DISTINCT phones, not the prompt's "same body". Policy is per-IP
+  5/min AND per-phone 3/hour; one phone trips the phone cap at request 04 in enforce mode, so TC1 ("one 429
+  after the fifth" = the per-IP cap) would fail. Distinct phones keep each phone at count 1 so only the IP cap
+  fires, at 06. This is test construction, not a code or policy change.
+- **Could not resolve (owner / live-infra)**: no Bruno CLI here and no enforce preview, so TC1 is not yet RUN.
+  TC1 needs an enforce-mode preview (`RATE_LIMIT_MODE=enforce`) + a seeded disposable shop + the bypass
+  secret. TC2 needs the production log-only week. The enforce flip and the #140 close both follow TC2.
+  **#140 stays OPEN.**
+- **Scope**: did not touch `src/lib/rate-limit.ts` or the routes. No TS/source changed, so no `pnpm check`
+  slice gate applies (Bruno `.bru` + markdown only).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0 (the distinct-phones call was forced by the TC1 criterion,
+  not an open question).
+
+---
+
+## [2026-10-29] production-checks (TC1 run) | UC-7 (#140) TC1 PASS on the staging preview
+
+- **Picked up**: run the TC1 Bruno case (PR #142), walked step by step with the owner.
+- **Did**: `RATE_LIMIT_MODE=enforce` added for Preview / `staging` only. `staging` lacked #141 (64 commits
+  behind), so master was merged into `staging` and pushed (`08c325b`); the preview rebuilt Ready. Ran the
+  folder in the Bruno runner: 01–05 → 400 (`Cannot book appointments in the past.`), 06 → 429 with
+  `Retry-After`. Logs: one `would-block` line `mode: 'enforce'`, `breached: ['ip:60s']`, `retryAfter: 53`; no
+  `success` line, no SMS/email. Posted the evidence on #140. Fixed request 01's docs: a 404/403 shop returns
+  before the guard, so it fails TC1 (the old note said it passed).
+- **Finding**: the staging preview reads the PRODUCTION database. The `trimz` trial update in a Neon copy did
+  nothing; the same update on production unblocked the staging page. Logged to `current-issues.md` (Medium).
+- **Side effects**: production `trimz` got a 7-day trial for TC1; the owner re-blocked it after the run.
+  Request 01 refreshed a real Google Calendar access token in the conflict check.
+- **Could not resolve**: the agent was denied production DB access, so the owner ran the `trimz` re-block.
+  TC2 (production log-only week), the enforce flip and the #140 close remain. #140 OPEN.
+- **Shaping minutes**: 0. **Ambiguity stops**: 1 (`trimz` blocked; owner chose to extend its trial).
+
+---
+
+## [2026-10-29] production-checks (enforce) | UC-7 (#140) TC2 redefined, production set to enforce
+
+- **Picked up**: TC2 (production log-only week) after TC1 PASS.
+- **Decision (owner)**: ShowUp has no customers, so a log-only week observes no real traffic and cannot show
+  a false positive. TC2 is redefined: N/A at launch; re-check the would-block logs after the first ~2 weeks of
+  real bookings. The would-block line logs in both modes, so enforcing now loses no visibility and closes the
+  script-abuse gap today. Recorded in UC-7 Human Checks.
+- **Did**: `RATE_LIMIT_MODE=enforce` added for Production; production redeployed (`www.showup.dev`, Ready).
+  Dropped the planned daily log-check routine (no Vercel access in the cloud sandbox, and no traffic to watch).
+- **Shaping minutes**: 0. **Ambiguity stops**: 1 (TC2 meaning with no customers; owner ruled).
+
+---
+
+## [2026-10-29] production-checks (close) | UC-7 (#140) production check PASS, #140 closed
+
+- **Did**: owner unblocked production `trimz` for 1 hour; ran the TC1 collection against `www.showup.dev` with
+  the production env: 01–05 → 400, 06 → 429 with `retry-after: 53`, both assertions passed. Closed #140 with
+  the evidence. Opened #143 (would-block re-check after first real bookings, replaces TC2) and #144 (staging
+  preview reads the production DB). UC-7 marked production-complete in the UC, loop contract, current-issues.
+- **Side effect**: production `trimz` trial ends 1 hour after the unblock, so it re-blocks itself.
+- **Could not resolve**: none. RETRO architecture updates were applied 2026-10-26 (invariant 37, env-setup).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-30] staging-db-isolation | #144 staging preview reads production DB — RESOLVED
+
+- **Picked up**: #144, opened during UC-7 TC1 (staging preview writes reached production).
+- **Did**: confirmed `astro/main` is production — endpoint `ep-jolly-sun-ab0x2lpf` matches the production
+  string in `.env.local`, and it holds the 7 live shops. Added a branch-scoped Preview env var `POSTGRES_URL`
+  for the `staging` git branch, pointing at `astro/test`. The first `test` branch was empty, so reset it from
+  parent `main` to clone the 7 shops. Redeployed staging (`proj-astro-fx46zgj4x`).
+- **Proof**: unblocked `trimz` in `test` only (`subscription_status=active`, future `trial_ends_at`). Staging
+  `/book/trimz` then showed bookable times while `www.showup.dev/book/trimz` stayed TEMPORARILY UNAVAILABLE.
+  A `test` write does not reach production — the inverse of the probe that found #144.
+- **Scope**: only `staging` is isolated. Other preview branches still use the env-wide Preview `POSTGRES_URL`
+  and read production. Local `.env.local` also still reads production (documented; `TEST_POSTGRES_URL` guards
+  the test suite). Both are out of #144's scope.
+- **Not touched**: `src/lib/rate-limit.ts`, routes, app code. Config (Vercel env) and Neon branch only.
+- **Could not resolve**: agent production DB access is denied, so the owner ran every Neon and Vercel action.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
