@@ -2031,3 +2031,27 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Not touched**: `src/lib/rate-limit.ts`, routes, app code. Config (Vercel env) and Neon branch only.
 - **Could not resolve**: agent production DB access is denied, so the owner ran every Neon and Vercel action.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-30] shape | error-tracking (launch gate 01) SHAPED, shape:approved
+
+- **Picked up**: launch-readiness gate 01 (error tracking) as the next feature, owner's pick after #144.
+- **Did**: ran `/shaping` and the Vercel `marketplace` skill. Surveyed the codebase — no tracking today,
+  `instrumentation.ts` checks env only, `error.tsx` logs nothing durable, 96 `console.error` sites, Next
+  16.1.6. Marketplace observability discover: Sentry, Rollbar, Dash0, Checkly, Statsig, Braintrust. Wrote
+  the shaping doc: frame, R0–R8, shapes A (Sentry via Marketplace), B (Vercel log drain), C (Postgres
+  self-contained). Dropped B (no client capture, no grouping, raw PII, needs a paid destination). Fit check:
+  A passes all R, C fails only R4 (alerting). Wrote `V1-plan.md`.
+- **Decisions (owner)**: D1 lightweight rigor (two anchored tests: R5 fail-open, R6 PII scrub). D2 Shape A
+  (Sentry free tier). D3 alerting is must-have and the Sentry free tier includes email alerts, so R4 is free
+  — this chose A over C. D4 client capture in scope for V1. Both shapes are free; verified Sentry free tier
+  = 5k errors/mo, 30-day retention, 1 seat, email alerts (Slack paid).
+- **Spike resolved**: `onRequestError = Sentry.captureRequestError` needs `@sentry/nextjs` >= 8.28.0 and
+  Next 15+ (project 16.1.6). Merge into the existing `register()` keeping `checkEnv`; DSN-guarded init so a
+  missing DSN never crashes boot. Source: Sentry Next.js manual-setup docs (the shipped Next docs dir is
+  absent locally; re-confirm the installed SDK API at IMPLEMENT).
+- **Could not resolve (owner)**: provisioning is a connectable Marketplace step — `vercel integration add
+  sentry` connects the project in a browser and sets the DSN. IMPLEMENT is blocked until the owner runs it.
+- **Filed**: #145 (error tracking, gate 01, part of #39).
+- **Shaping minutes**: ~50. **Ambiguity stops**: 1 (A vs C; owner ruled A after the free-tier clarification).

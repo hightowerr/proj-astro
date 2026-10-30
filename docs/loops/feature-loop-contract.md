@@ -1,9 +1,13 @@
 # Feature Loop Contract
 
 ## Goal
-Rate-limit the public booking-create routes (#140, UC-7) so one caller cannot run up SMS, email and Stripe
-cost or spam a customer's phone, without ever blocking a real booking. Implement, verify independently,
-audit drift, log the retrospective.
+Add error tracking (#145, launch-readiness gate 01) so unhandled server and client errors in production are
+captured durably, survive Vercel log retention, and alert the owner, without breaking a request or leaking
+customer personal data. SHAPE complete 2026-10-30, Shape A (Sentry free tier), lightweight rigor,
+**shape:approved** by the owner. IMPLEMENT pending owner provisioning (`vercel integration add sentry`).
+
+Previous goal — rate-limit the public booking-create routes (#140, UC-7): PRODUCTION-COMPLETE, #140 closed
+2026-10-29. Staging DB isolation (#144) resolved 2026-10-30. Both merged to master (PR #141, PR #142).
 
 UC-5 (merchant welcome and activation, #101, PR #135) — the VERIFY owed in a fresh session ran 2026-10-25:
 **PASS WITH FLAGS** (AC-33 to AC-38 exit 0, three gates green, six adversarial checks pass, welcome move
@@ -60,9 +64,11 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 
 ## Backlog
 - Waves remaining: 0. booking-error-banner V1 implemented 2026-10-22 (VERIFIED FAIL 2026-10-23); V2 implemented, drift audited and RETRO'd 2026-10-23; VERIFIED PASS WITH FLAGS 2026-10-24 across AC-39 to AC-46.
-- **Next action: shape the next wave (owner's pick).** The UC-6 slice merged as PR #137 and #84 is closed;
-  the criteria-isolation follow-on merged as PR #138. No wave is shaped. The candidates and the recommendation
-  (rate limit on public write routes, JSM audit B6, first) are in `docs/context/progress-tracker.md` (Next Up).
+- **Next action: IMPLEMENT error-tracking V1** (#145, shape:approved 2026-10-30). Blocked on owner provisioning:
+  `vercel integration add sentry` (connectable, browser) sets the DSN, then the V1 wiring lands. Shaping:
+  `docs/shaping/error-tracking/error-tracking-shape.md`; plan: `docs/shaping/error-tracking/V1-plan.md`.
+  Decisions D1–D4 resolved (lightweight rigor; Shape A Sentry; alerting must-have via free-tier email;
+  client capture in scope). Two anchored tests owed: R5 fail-open boot, R6 PII scrub.
 - **The test-filter defect is fixed**: the describe block carries no AC identifier, and all eight commands
   were checked to report `1 passed | 7 skipped`. **The same defect was live in UC-1 and is now fixed** —
   `(AC-1 to AC-7)`, `(AC-8 to AC-11)` and `(AC-12 to AC-15)` meant AC-1, AC-7, AC-8, AC-11, AC-12 and AC-15
@@ -98,6 +104,8 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 ## Timeline
 | Date | Wave | Phase | Duration | Notes |
 |------|------|-------|----------|-------|
+| 2026-10-30 | — | SHAPE | one session | error-tracking (#145, launch gate 01). `/shaping` + `marketplace` run. Marketplace observability: Sentry, Rollbar, Dash0, Checkly. Shapes A (Sentry via Marketplace), B (Vercel log drain), C (Postgres self-contained); B dropped (no client capture, no grouping, raw PII, needs a paid destination). Fit check R0–R8: A passes all, C fails only R4 (alerting). Owner chose A + lightweight rigor; both are free, but Sentry's free tier includes email alerting (5k errors/mo, 30-day retention, 1 seat), so R4 costs nothing. Spike resolved: `onRequestError` needs `@sentry/nextjs` >= 8.28.0 on Next 15+ (project is 16.1.6); merge into the existing `register()` keeping `checkEnv`, DSN-guarded init. Shaping doc + V1 plan written. **shape:approved**. IMPLEMENT blocked on owner provisioning. |
+| 2026-10-30 | 1 | INFRA | one session | #144 staging DB isolation RESOLVED (not a loop phase; recorded for continuity). Branch-scoped Preview `POSTGRES_URL` for `staging` → Neon branch `astro/test`, reset from `main` to clone 7 shops. Proven by a `test`-only `trimz` unblock showing on staging but not production. PR #142 merged (also carried the UC-7 #140 close-out). Only `staging` is isolated; other previews and local still read production. |
 | 2026-10-27 | 1 | VERIFY (V2) | fresh session | rate-limit-booking V2 (#140, PR #141) at `6f7e6bc`. Independent verifier, no source file changed (three files mutated for the checks, each restored; `git status`/`git diff HEAD` empty after each). **PASS WITH FLAGS.** All of AC-47 to AC-55 exit 0, each selecting one test (`1 passed \| 8 skipped`). `pnpm check` 0 errors (two declared pre-existing warnings, none from `@/lib/rate-limit`), `pnpm blocklist` pass (6 commits vs origin/master, `BASE` unset), `pnpm test:anchored` 65/65 across 9 files incl. `criteria-isolation`. Six adversarial checks hold. Discrimination by reverting both routes to `380eca6` while keeping `rate-limit.ts`: AC-52/AC-53/AC-55 FAIL, AC-47–51 and AC-54 pass (AC-54 tests the mode default, no route wiring). **Check 7 — both V2 mutations discriminate**: unset→enforce fails AC-54 (AC-50 green); `bookings/create` 429→400 fails AC-55 while AC-53 stays green. **F1/F2/F3 closed**; only F4/F5 cosmetic EVOLUTION remain. No unlimited twin, fail-open confirmed, guard before side effects both routes, no hallucinated dependency (`@upstash/ratelimit` absent). TC1/TC2 still **BLOCKED** (Upstash REST-only, no UC-7 Bruno case, production log-only week not started), so **#140 stays OPEN**. Report: V2 section of `docs/shaping/rate-limit-booking/verify.md`. |
 | 2026-10-26 | 1 | IMPLEMENT (V2) | one session | rate-limit-booking V2 (#140). Owner approved a test-only V2 to close VERIFY flags F1–F3. Added AC-54 (over-cap caller allowed with env unset AND a `[rate-limit] booking would-block` line with mode `log` — pins BR-4's log half and the unset `log` default) and AC-55 (drives the real `bookings/create` POST to 429 + `Retry-After` — the Stripe path F2 left untested). No source change; additive criteria only. Both verifier mutations (default→enforce; 429→400 on bookings/create) now fail a test, confirmed by reverting. Gates green, anchored 65/65. Re-VERIFY of AC-54/AC-55 owed. |
 | 2026-10-26 | 1 | DRIFT AUDIT + RETRO | — | rate-limit-booking (#140). 5 divergences: F1/F2 SHORTCUT at the PLAN layer (shipped test asserts less than the V1 plan's AC table — BR-4 log half untested, BR-7 driven on one route only), F3/F4/F5 EVOLUTION (unset default unpinned; `remaining` dropped; guard after validation not "at the top"). Shortcuts 40%, tying UC-6 — same cause, a plan AC table no gate can check against the shipped test. All behaviour verified correct. RETRO applied invariant 37 (booking routes pass through `checkBookingRateLimit`, fail-open) and `env-setup.md` `RATE_LIMIT_MODE`; added pattern `diff-shipped-tests-against-plan-ac-table`, reuse on `criterion-must-walk-the-defect-path`, and a LOOP friction copied to the vault. A test-only V2 to close F1–F3 is recommended, owner to rule. |
