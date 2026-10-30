@@ -26,6 +26,17 @@ TC1/TC2.** Reports: `docs/shaping/rate-limit-booking/verify.md`, `docs/signals/d
 
 ---
 
+## Infra note — staging DB isolated (2026-10-30)
+
+#144 resolved. The `staging` preview now reads an isolated Neon branch (`astro/test`), not production
+(`astro/main`, endpoint `ep-jolly-sun-ab0x2lpf`). Fix: a branch-scoped Preview `POSTGRES_URL` for the
+`staging` git branch, plus a reset of `test` from `main` to clone the 7 production shops. Proven by a
+`test`-only `trimz` unblock that showed on staging but not on `www.showup.dev`. Only `staging` is isolated;
+other preview branches still read production via the env-wide Preview var. See `docs/context/current-issues.md`
+and the 2026-10-30 work-log entry.
+
+---
+
 ## Completed
 
 - **Auth Emails (resend-emails, #100)** — 9 specs, 1 code wave, 2 slices. Password reset and email verification now send through Resend instead of logging to the console. Feature loop COMPLETE (2026-09-13): VERIFY 13/13 PASS WITH FLAGS (1 flag: unused renderer `text`), Preview smoke test PASS, drift 4 evolution / 1 shortcut (20%), 1 pattern extracted (planned-divergence-in-slice-plan), 5 friction signals. Production smoke test #106 pending deploy. Shaping: `docs/shaping/resend-emails/`.

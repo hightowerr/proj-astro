@@ -2012,3 +2012,22 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Side effect**: production `trimz` trial ends 1 hour after the unblock, so it re-blocks itself.
 - **Could not resolve**: none. RETRO architecture updates were applied 2026-10-26 (invariant 37, env-setup).
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-30] staging-db-isolation | #144 staging preview reads production DB — RESOLVED
+
+- **Picked up**: #144, opened during UC-7 TC1 (staging preview writes reached production).
+- **Did**: confirmed `astro/main` is production — endpoint `ep-jolly-sun-ab0x2lpf` matches the production
+  string in `.env.local`, and it holds the 7 live shops. Added a branch-scoped Preview env var `POSTGRES_URL`
+  for the `staging` git branch, pointing at `astro/test`. The first `test` branch was empty, so reset it from
+  parent `main` to clone the 7 shops. Redeployed staging (`proj-astro-fx46zgj4x`).
+- **Proof**: unblocked `trimz` in `test` only (`subscription_status=active`, future `trial_ends_at`). Staging
+  `/book/trimz` then showed bookable times while `www.showup.dev/book/trimz` stayed TEMPORARILY UNAVAILABLE.
+  A `test` write does not reach production — the inverse of the probe that found #144.
+- **Scope**: only `staging` is isolated. Other preview branches still use the env-wide Preview `POSTGRES_URL`
+  and read production. Local `.env.local` also still reads production (documented; `TEST_POSTGRES_URL` guards
+  the test suite). Both are out of #144's scope.
+- **Not touched**: `src/lib/rate-limit.ts`, routes, app code. Config (Vercel env) and Neon branch only.
+- **Could not resolve**: agent production DB access is denied, so the owner ran every Neon and Vercel action.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
