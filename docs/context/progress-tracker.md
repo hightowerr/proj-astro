@@ -15,9 +15,13 @@ lightweight rigor, **shape:approved** by the owner. Sentry via the Vercel Market
 server errors (`onRequestError`) and client errors (`global-error.tsx`, `instrumentation-client.ts`), with a
 DSN-guarded fail-open init that keeps `checkEnv` as the only fail-closed boot check, and a `beforeSend` scrub
 that strips phone and email before any event leaves. Free tier covers pre-launch (5k errors/mo, 30-day
-retention, email alerts). IMPLEMENT is blocked on owner provisioning (`vercel integration add sentry`), then
-V1 wiring plus two anchored tests (R5 fail-open, R6 PII scrub). Shaping:
-`docs/shaping/error-tracking/error-tracking-shape.md`; plan: `docs/shaping/error-tracking/V1-plan.md`.
+retention, email alerts). **IMPLEMENTED 2026-10-30** on `feat/145-error-tracking` (`@sentry/nextjs@11.10.0`):
+guarded fail-open init, `onRequestError`, client capture, `global-error.tsx`, and a `beforeSend` PII scrub,
+with two anchored tests (R5 fail-open, R6 scrub). Gates green (`pnpm check` 0 errors, `pnpm test:anchored`
+69/69, `pnpm blocklist` pass). **VERIFY owed in a fresh session**; the live TC1–TC3 need the owner to set the
+DSN on Vercel (`vercel integration add sentry`), so #145 stays OPEN until then. Shaping:
+`docs/shaping/error-tracking/error-tracking-shape.md`; plan: `docs/shaping/error-tracking/V1-plan.md` (see
+"As built"); verify prompt: `docs/shaping/error-tracking/verify-prompt.md`.
 
 ## Previous Goal
 

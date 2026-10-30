@@ -143,6 +143,26 @@ Describe block carries **no** identifier (criteria-isolation guard). Two tests:
 | Free-tier quota (5k/mo, 30-day retention) | `tracesSampleRate: 0` keeps to errors; pre-launch volume is far under. Revisit at real traffic (ties to #143). |
 | `withSentryConfig` breaks the Next 16 build | Confirm against the installed SDK; `silent: true`, sourcemap upload gated on the auth token. |
 
+## As built (IMPLEMENT 2026-10-30) — deviations from the plan above
+
+All PLAN-layer EVOLUTION, no behaviour change. For the DRIFT AUDIT:
+
+1. **Init inlined, no separate config files.** `sentry.server.config.ts` and `sentry.edge.config.ts` were
+   not created. `register()` in `src/instrumentation.ts` holds the guarded `initSentry()` for both the
+   nodejs and edge runtimes. Fewer files, same behaviour.
+2. **`instrumentation.test.ts` untouched.** The existing boot tests pass as-is: with no DSN the guarded init
+   is skipped, so the real SDK import has no side effect. No mock was needed there.
+3. **`sendDefaultPii` dropped.** It is not in v11's `Sentry.init` option types. PII is off by default, and the
+   `beforeSend` scrub is the real R6 guarantee, so nothing is lost.
+4. **`withSentryConfig` from `@sentry/nextjs/config`.** v11 moved it off the package root to that subpath.
+   `disableLogger` was dropped (not a v11 build option); `org`/`project` are spread only when set, for
+   `exactOptionalPropertyTypes`.
+5. **Installed `@sentry/nextjs@11.10.0`** (above the 8.28.0 floor for `onRequestError`).
+
+Gates after the slice: `pnpm check` 0 errors (2 pre-existing warnings, none in the new files),
+`pnpm test:anchored` 69/69 across 10 files (the 4 new tests pass, criteria-isolation green),
+`pnpm blocklist` pass (2 commits vs origin/master).
+
 ## Architecture context updates needed (apply in RETRO)
 
 1. `env-setup.md`: add `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`, optional `SENTRY_AUTH_TOKEN`, `SENTRY_ORG`,

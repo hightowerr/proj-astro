@@ -2055,3 +2055,31 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   sentry` connects the project in a browser and sets the DSN. IMPLEMENT is blocked until the owner runs it.
 - **Filed**: #145 (error tracking, gate 01, part of #39).
 - **Shaping minutes**: ~50. **Ambiguity stops**: 1 (A vs C; owner ruled A after the free-tier clarification).
+
+---
+
+## [2026-10-30] implement | error-tracking V1 (#145) Sentry wired, gates green, VERIFY owed
+
+- **Picked up**: IMPLEMENT of error-tracking V1 after the owner said the Sentry plugin was installed.
+- **Found**: what was installed is the Sentry Claude Code plugin (agent tooling), not the app integration.
+  The app had no `@sentry/nextjs`, no config, and no DSN on Vercel or in `.env.local`. The V1 wiring is
+  DSN-independent (guarded init, mocked tests), so IMPLEMENT proceeded; the live check stays owner-gated.
+- **Did**: `pnpm add @sentry/nextjs` (11.10.0). `register()` keeps `checkEnv` and adds a DSN-guarded
+  fail-open init; `onRequestError` exported. `instrumentation-client.ts` client init + `onRouterTransitionStart`.
+  `global-error.tsx` root boundary (inline Atelier Light, renders without app CSS). `error.tsx` captures too.
+  `error-scrub.ts` pure `beforeSend` redactor for phone/email. `next.config.ts` wraps `withSentryConfig`.
+  `tests/anchored/error-tracking.test.ts`: R5 fail-open boot, R6 scrub.
+- **v11 API reconciliation (verified against the installed SDK, AGENTS.md)**: `withSentryConfig` moved to
+  `@sentry/nextjs/config`; `sendDefaultPii` and `disableLogger` are gone from the v11 types (dropped both;
+  PII is off by default and `beforeSend` is the real scrub); `org`/`project` spread only when set
+  (`exactOptionalPropertyTypes`).
+- **Deviations (5, all PLAN-layer EVOLUTION, no behaviour change)**: inlined init (no separate
+  `sentry.server.config`/`sentry.edge.config`); `instrumentation.test.ts` untouched (existing tests pass with
+  the guarded init); plus the three v11 API adjustments. Recorded in V1-plan "As built" for the DRIFT AUDIT.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings, none in the new files), `pnpm test:anchored`
+  69/69 across 10 files (4 new pass, criteria-isolation green), `pnpm blocklist` pass (2 commits vs
+  origin/master). Did NOT self-verify behaviour (rule 1); wrote `verify-prompt.md` for a fresh session.
+- **Could not resolve (owner)**: the DSN is not set on Vercel, so TC1–TC3 (error reaches the dashboard,
+  client error, email alert) are blocked. `vercel integration add sentry` + `vercel env pull` remain. #145
+  stays OPEN.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
