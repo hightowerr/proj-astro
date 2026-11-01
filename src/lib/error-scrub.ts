@@ -22,13 +22,36 @@ export function redact(text: string): string {
     )
 }
 
+/**
+ * Recursively redact every string leaf of an arbitrary value, in place for
+ * arrays and objects. Sentry attaches unstructured data to breadcrumbs and
+ * requests — a console breadcrumb keeps the logged `Error` (its `message` and
+ * `stack`) under `data.arguments`, and a JSON request body is an object — so
+ * scrubbing only the top-level string fields leaves personal data in those
+ * nested copies (error-tracking R6). The event is JSON-serialisable, so there
+ * are no cycles to guard against.
+ */
+export function deepRedact(value: unknown): unknown {
+  if (typeof value === "string") return redact(value)
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) value[i] = deepRedact(value[i])
+    return value
+  }
+  if (value && typeof value === "object") {
+    const obj = value as Record<string, unknown>
+    for (const key of Object.keys(obj)) obj[key] = deepRedact(obj[key])
+    return obj
+  }
+  return value
+}
+
 /** The subset of a Sentry event the scrub reads. Leaf fields are `unknown` so a
  *  real `ErrorEvent` is assignable without importing the SDK type. */
 export interface ScrubbableEvent {
   message?: unknown
   exception?: { values?: Array<{ value?: unknown } | null> | null }
   request?: { query_string?: unknown; data?: unknown }
-  breadcrumbs?: Array<{ message?: unknown } | null> | null
+  breadcrumbs?: Array<{ message?: unknown; data?: unknown } | null> | null
 }
 
 /** Redact phone and email in place across the event's text-bearing fields. */
@@ -42,13 +65,16 @@ export function scrubEvent(event: ScrubbableEvent): ScrubbableEvent {
   if (event.request && typeof event.request.query_string === "string") {
     event.request.query_string = redact(event.request.query_string)
   }
-  if (event.request && typeof event.request.data === "string") {
-    event.request.data = redact(event.request.data)
+  if (event.request && event.request.data != null) {
+    // A request body is a string on urlencoded/text posts and an object on
+    // JSON posts; redact both shapes.
+    event.request.data = deepRedact(event.request.data)
   }
   for (const crumb of event.breadcrumbs ?? []) {
-    if (crumb && typeof crumb.message === "string") {
-      crumb.message = redact(crumb.message)
-    }
+    if (!crumb) continue
+    if (typeof crumb.message === "string") crumb.message = redact(crumb.message)
+    // A console breadcrumb carries the logged value (often an `Error`) here.
+    if (crumb.data != null) crumb.data = deepRedact(crumb.data)
   }
   return event
 }

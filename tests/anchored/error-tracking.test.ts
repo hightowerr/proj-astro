@@ -69,4 +69,31 @@ describe("error tracking — personal-data scrub (R6)", () => {
     expect(event.breadcrumbs[0]?.message).toBe("sent SMS to [phone]")
     expect(JSON.stringify(event)).not.toMatch(/jane@example\.com|447911123456/)
   })
+
+  it("scrubs nested breadcrumb data and an object request body", () => {
+    // A console breadcrumb keeps the logged Error under data.arguments, and a
+    // JSON request body is an object — both carry personal data below the
+    // top-level string fields the shallow scrub reached.
+    const loggedError = {
+      message: "Twilio rejected +44 7911 123456 for jane@example.com",
+      stack: "Error: Twilio rejected +44 7911 123456\n    at send (sms.ts:9)",
+    }
+    const body = { to: "jane@example.com", phone: "+447911123456", note: "ok" }
+    const event = {
+      breadcrumbs: [
+        { category: "console", data: { arguments: ["Error:", loggedError] } },
+        null,
+      ],
+      request: { data: body },
+    }
+
+    scrubEvent(event)
+
+    expect(loggedError.message).toBe("Twilio rejected [phone] for [email]")
+    expect(loggedError.stack).toBe("Error: Twilio rejected [phone]\n    at send (sms.ts:9)")
+    expect(body.to).toBe("[email]")
+    expect(body.phone).toBe("[phone]")
+    expect(body.note).toBe("ok") // untouched
+    expect(JSON.stringify(event)).not.toMatch(/jane@example\.com|447911123456/)
+  })
 })
