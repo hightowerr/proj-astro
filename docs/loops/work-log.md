@@ -2110,3 +2110,57 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   client error, email alert) are blocked. `vercel integration add sentry` + `vercel env pull` remain. #145
   stays OPEN.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-01] re-verify | error-tracking amended R6 (#145) — fresh session, PASS WITH FLAGS
+
+- **Picked up**: the owed independent re-verify of the amended R6 scrub (`deepRedact`, commit `384299e`).
+  The fix was written in an assist session by the agent that proved it, so a fresh session owed the check.
+- **Scope**: branch `feat/145-error-tracking` at `edcd9a9`, base `origin/master` at `265649b`. Re-ran the
+  three V1 gates and checks 4 to 7 from `verify-prompt.md`, plus the new owed discrimination on `deepRedact`.
+- **Gates**: `pnpm check` exit 0 (2 pre-existing warnings, none in the new files). `pnpm test:anchored`
+  exit 0, 70/70 across 10 files (`error-tracking.test.ts` 5 tests, `criteria-isolation` 9/9).
+  `BASE=origin/master pnpm blocklist` exit 0 (5 commits).
+- **Discrimination (3 mutations, each restored with `git checkout`)**: removing the DSN guard failed the
+  no-DSN boot test; a pass-through `redact` failed three scrub tests; a pass-through `deepRedact` failed the
+  fifth test "scrubs nested breadcrumb data and an object request body" and the shallow scrub test, whose
+  string `request.data` routes through `deepRedact`. The `redact` unit test and both boot tests stayed
+  green, so the fifth test walks the deep recursion rather than a shallow path.
+- **Checks 6 to 8**: `onRequestError = Sentry.captureRequestError` exported. `@sentry/nextjs@11.10.0` in
+  `package.json`, lockfile and installed; `withSentryConfig` resolves from `@sentry/nextjs/config`. Build
+  tolerance carries from `52ac798` — the build inputs are byte-identical and the R6 fix touches only a
+  runtime lib, so no destructive build probe ran this session.
+- **Verdict**: PASS WITH FLAGS. F3 (string-only `request.data`) CLOSED by the fix. F2 (client scrub wiring
+  unpinned) carries. Code clear to merge. TC2 (#148) and TC3 (#149) stay BLOCKED on the Vercel DSN.
+- **Tree discipline**: no source file changed. `git status --short` empty, `HEAD` at `edcd9a9` after.
+- **Could not resolve (owner)**: TC2 and TC3 need a deployed env with the DSN set. **#145 stays OPEN.**
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-01] assist | error-tracking TCs executed (#145) — TC1 re-run + TC2 + TC3 PASS, prod DSN confirmed
+
+- **Picked up**: run the owner runtime TCs for error-tracking after the independent code re-verify passed.
+  Recreate the throwaway triggers locally, env-injected and uncommitted, and drive each TC against the live
+  Sentry project `showup-19/sentry-carmine-plank`.
+- **TC1 (server, #147) re-run — PASS**: a throwaway `GET /api/debug/sentry-check` threw an error carrying
+  the owner's real email and phone, injected at runtime (no PII in source). The event scrubbed both to
+  `[email]` / `[phone]` in the issue title, the exception value and the console breadcrumb data. A
+  full-event scan found zero raw PII. This re-confirms TC1 against real data, not placeholders.
+- **TC2 (client, #148) — PASS**: a throwaway `"use client"` page at `/debug/client-error` threw on render.
+  `src/app/error.tsx` reported it through `Sentry.captureException`, so the event ran through the client
+  `beforeSend` scrub (`instrumentation-client.ts`). Platform `javascript`; PII scrubbed in the exception
+  value and the breadcrumb data. Placeholder PII (`test@example.com` / `+44 7911 123456`) via
+  `NEXT_PUBLIC_TC2_*`.
+- **TC3 (email alert, #149) — PASS**: the new server issue fired the project alert rule, and the email
+  reached the owner inbox.
+- **Production DSN confirmed (F1 resolved)**: `vercel env ls` shows `NEXT_PUBLIC_SENTRY_DSN` set on
+  Production, Preview and Development (added ~4h ago). No standalone `SENTRY_DSN`, but `instrumentation.ts`
+  resolves `SENTRY_DSN ?? NEXT_PUBLIC_SENTRY_DSN`, so the server init falls back. Both paths carry a DSN
+  in production.
+- **Did not self-verify code (rule 1)**: the independent code re-verify ran earlier in a fresh session.
+  This session ran the owner runtime TCs and recorded outcomes.
+- **Cleanup**: deleted both throwaway routes (`src/app/api/debug`, `src/app/debug`). Never committed. The
+  working tree holds only the four loop docs.
+- **Could not resolve**: nothing blocking. A live production-error smoke is optional and was not run —
+  deploying a PII-throwing trigger to production is unnecessary once the DSN is confirmed and the code path
+  is proven. **Remaining for #145**: DRIFT AUDIT + RETRO, then merge; **#145 stays OPEN** until the loop
+  completes.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

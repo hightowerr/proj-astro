@@ -91,8 +91,8 @@ the tree confirmed clean.
 | TC | Check | Status |
 |----|-------|--------|
 | TC1 | A triggered server error reaches Sentry within a minute, carrying no raw phone or email | **EXECUTED 2026-11-01 — initially FAIL, now PASS after a scrub fix (see below)** |
-| TC2 | A client error on the booking page reaches Sentry | Not yet run (#148) |
-| TC3 | A Sentry email alert rule reaches the owner on the new issue | Not yet run (#149) |
+| TC2 | A client error on the booking page reaches Sentry | **EXECUTED 2026-11-01 — PASS (see "TC2 + TC3 executed" below)** |
+| TC3 | A Sentry email alert rule reaches the owner on the new issue | **EXECUTED 2026-11-01 — PASS (see below)** |
 
 ## TC1 executed 2026-11-01 — R6 breadcrumb-data leak found and fixed
 
@@ -126,3 +126,119 @@ green: `pnpm check` 0 errors, `pnpm test:anchored` 70/70, `BASE=origin/master pn
 that proved it — so a **fresh-session independent re-verify of amended R6 is owed before merge**
 (new discrimination: neuter `deepRedact`, confirm the fifth test fails). TC2 (#148) and TC3 (#149)
 remain unrun. **#145 stays OPEN.**
+
+---
+
+# RE-VERIFY — Amended R6 (#145), fresh session 2026-11-01
+
+**Verdict: PASS WITH FLAGS.** The amended R6 scrub is independently re-verified. The code is
+mergeable. All three gates run clean, checks 4 to 7 hold, and all three discrimination mutations
+fail a test — including the new one the loop owed: neutering `deepRedact` fails the fifth anchored
+test. TC2 and TC3 stay BLOCKED on the owner setting the DSN on Vercel, so **#145 stays OPEN**.
+
+- **Session:** fresh, independent re-verifier. Did not implement the slice or the R6 fix.
+- **Branch:** `feat/145-error-tracking` at `edcd9a9`. **Base:** `origin/master` at `265649b`.
+- **Scope:** the amended R6 (`deepRedact`, commit `384299e`), plus a full re-run of the V1 gates
+  and checks 4 to 7. The only source change since the build-PASS commit `52ac798` is
+  `src/lib/error-scrub.ts` and its test.
+- **Tree discipline:** three source mutations drove the discrimination checks (`instrumentation.ts`
+  once, `error-scrub.ts` twice), each restored with `git checkout` and re-confirmed. No destructive
+  build probe ran this session. `git status --short` is empty and `HEAD` stays at `edcd9a9`.
+
+## Gates
+
+| # | Command | Exit | Result |
+|---|---------|------|--------|
+| 1 | `pnpm check` | 0 | PASS. Two warnings only (`services/actions.ts`, `messages.ts`), both pre-existing. The new files add none. |
+| 2 | `pnpm test:anchored` | 0 | PASS. 70/70 across 10 files. `error-tracking.test.ts` runs 5 tests. `criteria-isolation` 9/9 green. |
+| 3 | `BASE=origin/master pnpm blocklist` | 0 | PASS. "pass (5 commits checked against origin/master)". No `--color-` added under `src`. |
+
+## Behaviour checks
+
+**Check 4 — R5 fail-open boot. PASS, discriminates.**
+`register()` calls `checkEnv()` on the nodejs runtime before `initSentry()` (`instrumentation.ts:28-31`),
+so the boot check stays fail-closed. `initSentry()` returns early when neither `SENTRY_DSN` nor
+`NEXT_PUBLIC_SENTRY_DSN` is set (`:14-15`). Discrimination: removing the DSN guard made the test
+"resolves without initializing Sentry when no DSN is set" FAIL (`Sentry.init` called once;
+`1 failed | 4 passed`, exit 1). Restored.
+
+**Check 5 — R6 PII scrub. PASS, discriminates.**
+`scrubEvent` (`error-scrub.ts:58-80`) redacts phone and email across `message`, each
+`exception.values[].value`, `request.query_string`, `request.data`, each `breadcrumbs[].message`, and
+now `breadcrumbs[].data`. Discrimination: weakening `redact` to a pass-through made three tests FAIL
+(`3 failed | 2 passed`, exit 1). Restored.
+
+**Check 5b — amended R6 deep scrub. PASS, discriminates (the new owed check).**
+`deepRedact` (`error-scrub.ts:34-46`) recurses every string leaf of `breadcrumbs[].data` and an object
+`request.data`, in place. Discrimination: neutering `deepRedact` to a pass-through failed "scrubs
+nested breadcrumb data and an object request body" and the shallow scrub test, whose string
+`request.data` also routes through `deepRedact` (`2 failed | 3 passed`, exit 1). The `redact` unit
+test and both boot tests stayed green, so the fifth test exercises the deep recursion and not a
+shallow path. Restored.
+
+**Check 6 — onRequestError exported. PASS.**
+`instrumentation.ts:38` exports `onRequestError = Sentry.captureRequestError`; the boot test asserts
+the identity.
+
+**Check 7 — No hallucinated dependency. PASS.**
+`@sentry/nextjs@^11.10.0` in `package.json`, `11.10.0` in `pnpm-lock.yaml` and installed.
+`withSentryConfig` imports from `@sentry/nextjs/config` and resolves as a function.
+
+**Check 8 — Build tolerance. PASS (carried, not re-run).**
+Every build input (`next.config.ts`, `package.json`, `pnpm-lock.yaml`, both instrumentation files) is
+byte-identical to `52ac798`, the commit where the V1 verify ran `next build` to exit 0. The R6 fix
+changed only `error-scrub.ts`, a runtime library with no build-time effect, already clean under
+`pnpm check`. So the prior build PASS carries. The destructive probe did not re-run this session (F4).
+
+## Adversarial checks
+
+- **Client capture is scrubbed too.** `instrumentation-client.ts` wires the same `scrubEvent` through
+  `beforeSend`, and `global-error.tsx` reports through `Sentry.captureException`, which passes through
+  that client `beforeSend`. The TC2 client path does not leak raw PII.
+- **The deep recursion is safe.** `deepRedact` mutates arrays and objects in place and returns the
+  value. The event is JSON-serialisable, so no cycle can trap the recursion.
+
+## Flags
+
+- **F1 — TC2 and TC3 BLOCKED (human, runtime).** Both need a deployed environment with the DSN set.
+  A code re-verifier cannot run them. TC1 already EXECUTED PASS after the R6 fix. **#145 stays OPEN**
+  until the owner confirms TC2 (#148) and TC3 (#149).
+- **F2 — scrub wiring is unpinned (coverage, low risk, carried).** No anchored test asserts that the
+  two client-side inits wire `beforeSend` to `scrubEvent`. A grep confirms both reference it today.
+- **F3 — CLOSED.** The amended scrub now redacts an object `request.data` and nested `breadcrumbs[].data`
+  through `deepRedact`, so the V1 "string-only" gap no longer stands.
+
+**Conclusion.** The amended R6 re-verifies independently and introduces no regression. Clear to merge
+on the code. TC2 and TC3 remain owed, so **#145 stays OPEN**.
+
+---
+
+# TC2 + TC3 executed 2026-11-01 — PASS; production DSN confirmed
+
+The owner ran the three TCs against the live project (`showup-19/sentry-carmine-plank`), assisted by a
+throwaway-trigger session. Both remaining TCs PASS, so F1 is resolved.
+
+- **TC1 (server, #147) re-run — PASS.** A throwaway `GET /api/debug/sentry-check` threw an error holding
+  the owner's real email and phone, injected at runtime so no personal data sat in source. The event
+  scrubbed both to `[email]` / `[phone]` in the issue title, the exception value and the console breadcrumb
+  data. A full-event scan found zero raw PII. This re-confirms TC1 against real data, not placeholders.
+- **TC2 (client, #148) — PASS.** A throwaway `"use client"` page at `/debug/client-error` threw on render.
+  `src/app/error.tsx` reported it through `Sentry.captureException`, so the event ran through the client
+  `beforeSend` scrub (`instrumentation-client.ts`). The event platform was `javascript`, and the PII was
+  scrubbed in the exception value and the breadcrumb data. Placeholder PII (`test@example.com` /
+  `+44 7911 123456`), injected at runtime via `NEXT_PUBLIC_TC2_*`.
+- **TC3 (email alert, #149) — PASS.** The new server issue fired the project alert rule, and the email
+  reached the owner inbox.
+- **F1 resolved — production DSN confirmed.** `vercel env ls` shows `NEXT_PUBLIC_SENTRY_DSN` set on
+  Production, Preview and Development. There is no standalone `SENTRY_DSN`, but `instrumentation.ts`
+  resolves `SENTRY_DSN ?? NEXT_PUBLIC_SENTRY_DSN`, so the server init falls back to the public var. Both
+  the server and client paths carry a DSN in production.
+- **Scaffolding cleaned.** Both throwaway routes were env-injected, never committed, and deleted after the
+  runs. The working tree holds only the loop docs.
+- **Scope note.** The TCs ran against a local dev server, with the production DSN confirmed present
+  separately. A live production-error smoke was not run and is optional — deploying a PII-throwing trigger
+  to production is unnecessary and risky once the DSN is confirmed and the code path is proven.
+
+**Remaining for #145.** DRIFT AUDIT + RETRO for error-tracking V1, then merge. F2 (client scrub wiring
+unpinned) carries as a low-risk coverage flag. #145 stays OPEN until the loop completes and the branch
+merges.
