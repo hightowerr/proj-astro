@@ -2164,3 +2164,29 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   is proven. **Remaining for #145**: DRIFT AUDIT + RETRO, then merge; **#145 stays OPEN** until the loop
   completes.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-01] drift audit + retro | error-tracking (#145) — shortcuts 20%, invariant 38 applied, loop code-complete
+
+- **Picked up**: Phase 4 (DRIFT AUDIT) and Phase 5 (RETRO) for error-tracking V1, after the TCs passed.
+- **DRIFT AUDIT — 5 divergences, 1 shortcut (20%)**: D1 init inlined, the two config files never created
+  (PLAN/EVOLUTION); D2 `instrumentation.test.ts` untouched, the plan's config-mock moot (PLAN/EVOLUTION);
+  D3 v11 API reconciliation — `sendDefaultPii`/`disableLogger` dropped, `withSentryConfig` subpath,
+  conditional `org`/`project` (PLAN/EVOLUTION); D4 two anchored tests planned, five shipped
+  (PLAN/EVOLUTION); D5 the R6 scrub was narrower than R6's "no PII" guarantee and leaked
+  `breadcrumbs[].data`, caught by TC1 on the live project, fixed via `deepRedact`, re-verified
+  (PLAN/SHORTCUT, corrected). Shortcuts 20%, under the 50% threshold and back to baseline after UC-6/UC-7
+  (40%). Drift doc: `docs/signals/drift/error-tracking-wave-1.md`.
+- **D5 is a new shape**: the plan enumerated the scrub's fields and the R6 unit test probed those same
+  fields, so plan, code and test agreed while all three fell short of the universal R6 spec. This is the
+  limit case `diff-shipped-tests-against-plan-ac-table` names but cannot catch (there the test is weaker
+  than the plan; here the plan is weaker than the spec). A runtime TC, not a gate, caught it.
+- **RETRO — applied both queued architecture updates (rule 11)**: `env-setup.md` gained an "Error tracking
+  (Sentry)" section (`NEXT_PUBLIC_SENTRY_DSN` and the optional vars, all fail-open); `architecture-context.md`
+  gained invariant 38 (DSN-guarded fail-open capture, `beforeSend` scrub on every init, `deepRedact` for
+  nested data). Added pattern `pin-the-guarantee-not-the-fields` (complement of
+  `diff-shipped-tests-against-plan-ac-table`). Logged friction `field-list-scrub-under-covers-no-pii`, root
+  cause LOOP, copied to the vault as `proj-astro--field-list-scrub-under-covers-no-pii.md`.
+- **Hub budget**: CLAUDE.md is 72 lines, under the 150-line limit — no prune needed.
+- **Could not resolve (owner)**: merge `feat/145-error-tracking` to master and close #145. The loop is
+  COMPLETE for code; only the merge and the GitHub close remain. **#145 stays OPEN** until merged.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
