@@ -25,6 +25,19 @@ Copy `env.example` to `.env` and populate the following values.
   the existing Upstash Redis credentials above. The limiter is fail-open, so a missing credential or a Redis
   outage allows bookings rather than blocking them (invariant 37).
 
+## Error tracking (Sentry)
+
+* **`NEXT_PUBLIC_SENTRY_DSN`** — the Sentry DSN. The client SDK reads it, and the server init reads
+  `SENTRY_DSN ?? NEXT_PUBLIC_SENTRY_DSN`, so this one key wires both the server and client paths. Absence
+  disables tracking and never breaks the boot (fail-open, invariant 38).
+* **`SENTRY_DSN`** — optional server-only override; the server init prefers it over the public DSN.
+* **`SENTRY_AUTH_TOKEN`** — optional; gates source-map upload in `withSentryConfig`. A build without it still
+  succeeds.
+* **`SENTRY_ORG`, `SENTRY_PROJECT`** — optional; spread into `withSentryConfig` only when set.
+* All are optional: absence disables error tracking, never the boot. The Sentry Vercel Marketplace
+  integration provisions these plus `SENTRY_PUBLIC_KEY`, `SENTRY_OTLP_TRACES_URL` and
+  `SENTRY_VERCEL_LOG_DRAIN_URL` on Production, Preview and Development; those three are integration-managed.
+
 ## Optional Features
 * **Storage:** `BLOB_READ_WRITE_TOKEN` (Falls back to local storage if unset).
 * **Google Calendar:** `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `CALENDAR_ENCRYPTION_KEY`.

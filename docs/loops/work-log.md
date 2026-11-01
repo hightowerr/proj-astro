@@ -4,6 +4,33 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-11-01] fix | error-tracking R6 breadcrumb-data scrub (#145)
+
+- **Picked up**: same-session follow-on after the VERIFY below. The owner provisioned the Sentry project (`showup-19/sentry-carmine-plank`, EU) and asked to run the TC1 manual check, then chose to fix a gap it surfaced.
+- **What happened**: TC1 (#147) run against a local dev server sent a real event to Sentry. The exception value scrubbed correctly, but a full-event scan found raw phone/email in the **console breadcrumb's `data.arguments`** (the logged `Error`'s `message` + `stack`) — `scrubEvent` redacted `breadcrumbs[].message` but did not recurse into `breadcrumbs[].data`. Real production vector (Next logs server errors to console; Sentry's console-breadcrumb integration captures them). A second leak was a test artifact (PII hardcoded in the throwaway route's source → source-context frame); the route was redesigned to inject PII at runtime via env.
+- **Decision (owner)**: fix the scrub. Added `deepRedact` (recursive string-leaf redactor) to `src/lib/error-scrub.ts`, applied to `breadcrumbs[].data` and object `request.data` (also closes F3's structured-body case). Added a fifth anchored test in `tests/anchored/error-tracking.test.ts` pinning the nested-breadcrumb + object-body scrub; it fails when `deepRedact` is neutered (discrimination shown). TC1 re-run **PASS** — the new event carries `[email]`/`[phone]` in both the exception value and the breadcrumb data, zero raw PII in the full payload (only `@playwright+test` dependency-path hits). Gates green: `pnpm check` 0 errors, `pnpm test:anchored` 70/70, `BASE=origin/master pnpm blocklist` pass. Throwaway route removed.
+- **Unresolved / owed**: the fix was written by the agent that proved it, so an **independent fresh-session re-verify of amended R6 is owed before merge** (new discrimination: neuter `deepRedact`, confirm the fifth test fails). TC2 (#148) and TC3 (#149) remain unrun. **#145 stays OPEN.** Logged to `current-issues.md` (High, fix applied). Confirms verify flags F2/F3.
+- **Shaping minutes**: 0. **Ambiguity stops**: 1 (how to handle the TC1 leak — owner chose "fix the scrub").
+
+---
+
+## [2026-11-01] verify | error-tracking V1 (#145)
+
+- **Picked up**: Phase 3 VERIFY for error-tracking V1 (#145), lightweight rigor (R5 fail-open boot, R6 PII scrub), on `feat/145-error-tracking` at `52ac798`, base `origin/master` at `265649b`. Independent verifier, fresh session. Did not implement the slice. Followed `docs/shaping/error-tracking/verify-prompt.md`.
+- **Result**: **PASS WITH FLAGS** — written up in `docs/shaping/error-tracking/verify.md`. The slice captures server and client errors fail-open with customer PII scrubbed, wired through Next 16 native hooks. The code is mergeable.
+  - **Gates**: `pnpm check` exit 0 (two pre-existing warnings only, `services/actions.ts` and `messages.ts`; the new files add none). `pnpm test:anchored` exit 0, 69/69 across 10 files (`error-tracking.test.ts` 4 tests, `criteria-isolation` 9/9). `BASE=origin/master pnpm blocklist` exit 0 (3 commits, no `--color-` under `src`).
+  - **Behaviour checks 4 to 7**: all hold. R5 — `register()` keeps `checkEnv()` on the nodejs runtime (fail-closed boot) and `initSentry()` returns early with no DSN (fail-open). R6 — `scrubEvent` redacts phone and email across message, exception values, request, and breadcrumbs. `onRequestError = Sentry.captureRequestError` exported. No hallucinated dependency: `@sentry/nextjs@11.10.0` in `package.json`, lockfile, and installed; `withSentryConfig` resolves from `@sentry/nextjs/config`.
+  - **Discrimination (both mutations fail a test)**: removing the DSN guard so `Sentry.init` always runs failed the "no DSN" test (`1 failed | 3 skipped`); weakening `redact` to a pass-through failed both R6 scrub tests (`2 failed | 2 skipped`). Each file restored byte-identical (hash re-matched).
+  - **Check 8 build tolerance — upgraded from flag to PASS**: `next build` with `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`, and `SENTRY_AUTH_TOKEN` forced empty exited 0, compiled, and prerendered 58/58 static pages with no Sentry or source-map error. `withSentryConfig` is build-tolerant without the DSN or the auth token.
+  - **Adversarial (beyond the prompt)**: client capture is scrubbed too — `instrumentation-client.ts` wires the same `scrubEvent` through `beforeSend` (DSN-guarded, exports `onRouterTransitionStart`), and `global-error.tsx` reports through `Sentry.captureException` into that client config. Redaction order replaces email before phone, so email digits cannot re-match as a phone. Both inits return the scrubbed event, so the scrub never drops a report.
+  - **Flags (4, none a behaviour defect)**: F1 TC1 to TC3 BLOCKED on the owner setting the DSN on Vercel (local `.env.local` carries a DSN, but that is not the Vercel preview or production) — #145 stays OPEN. F2 the scrub is pinned as a pure function, but its wiring into the two client-side inits is unpinned by any anchored test (low risk, grep confirms both reference it). F3 the scrub handles only string `request.data`; a structured body would pass through, low risk because `sendDefaultPii` is off. F4 trajectory — `next build` rewrites `tsconfig.json` and writes output into the repo when `NEXT_DIST_DIR` is absolute; a future prompt should name a gitignored output path.
+- **Tree discipline**: two source files mutated for the discrimination checks, each backed up and restored byte-identical. The build probe rewrote `tsconfig.json` and dropped a 307M output tree under the repo root; both cleaned. `git status --short` empty, `HEAD` unchanged at `52ac798`. No source file is changed by this verification.
+- **Next**: DRIFT AUDIT (the five PLAN-layer EVOLUTIONs the plan lists under "As built" are the candidates), then RETRO (apply any queued architecture-context updates). #145 stays OPEN until the owner confirms TC1 to TC3 with the DSN set on Vercel.
+- **Shaping minutes**: 0 — VERIFY phase, no shaping.
+- **Ambiguity stops**: 0.
+
+---
+
 ## [2026-10-26] verify | rate-limit-booking V1 (#140)
 
 - **Picked up**: Phase 3 VERIFY for UC-7 rate-limit-booking, V1 (AC-47 to AC-53), on `feat/140-rate-limit-booking` at `b52e2c4` (implementation commit `2a0d464`, base `380eca6` = master, PR #141 OPEN). Independent verifier, fresh session. Did not implement the slice.
@@ -2030,4 +2057,136 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   the test suite). Both are out of #144's scope.
 - **Not touched**: `src/lib/rate-limit.ts`, routes, app code. Config (Vercel env) and Neon branch only.
 - **Could not resolve**: agent production DB access is denied, so the owner ran every Neon and Vercel action.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-30] shape | error-tracking (launch gate 01) SHAPED, shape:approved
+
+- **Picked up**: launch-readiness gate 01 (error tracking) as the next feature, owner's pick after #144.
+- **Did**: ran `/shaping` and the Vercel `marketplace` skill. Surveyed the codebase — no tracking today,
+  `instrumentation.ts` checks env only, `error.tsx` logs nothing durable, 96 `console.error` sites, Next
+  16.1.6. Marketplace observability discover: Sentry, Rollbar, Dash0, Checkly, Statsig, Braintrust. Wrote
+  the shaping doc: frame, R0–R8, shapes A (Sentry via Marketplace), B (Vercel log drain), C (Postgres
+  self-contained). Dropped B (no client capture, no grouping, raw PII, needs a paid destination). Fit check:
+  A passes all R, C fails only R4 (alerting). Wrote `V1-plan.md`.
+- **Decisions (owner)**: D1 lightweight rigor (two anchored tests: R5 fail-open, R6 PII scrub). D2 Shape A
+  (Sentry free tier). D3 alerting is must-have and the Sentry free tier includes email alerts, so R4 is free
+  — this chose A over C. D4 client capture in scope for V1. Both shapes are free; verified Sentry free tier
+  = 5k errors/mo, 30-day retention, 1 seat, email alerts (Slack paid).
+- **Spike resolved**: `onRequestError = Sentry.captureRequestError` needs `@sentry/nextjs` >= 8.28.0 and
+  Next 15+ (project 16.1.6). Merge into the existing `register()` keeping `checkEnv`; DSN-guarded init so a
+  missing DSN never crashes boot. Source: Sentry Next.js manual-setup docs (the shipped Next docs dir is
+  absent locally; re-confirm the installed SDK API at IMPLEMENT).
+- **Could not resolve (owner)**: provisioning is a connectable Marketplace step — `vercel integration add
+  sentry` connects the project in a browser and sets the DSN. IMPLEMENT is blocked until the owner runs it.
+- **Filed**: #145 (error tracking, gate 01, part of #39).
+- **Shaping minutes**: ~50. **Ambiguity stops**: 1 (A vs C; owner ruled A after the free-tier clarification).
+
+---
+
+## [2026-10-30] implement | error-tracking V1 (#145) Sentry wired, gates green, VERIFY owed
+
+- **Picked up**: IMPLEMENT of error-tracking V1 after the owner said the Sentry plugin was installed.
+- **Found**: what was installed is the Sentry Claude Code plugin (agent tooling), not the app integration.
+  The app had no `@sentry/nextjs`, no config, and no DSN on Vercel or in `.env.local`. The V1 wiring is
+  DSN-independent (guarded init, mocked tests), so IMPLEMENT proceeded; the live check stays owner-gated.
+- **Did**: `pnpm add @sentry/nextjs` (11.10.0). `register()` keeps `checkEnv` and adds a DSN-guarded
+  fail-open init; `onRequestError` exported. `instrumentation-client.ts` client init + `onRouterTransitionStart`.
+  `global-error.tsx` root boundary (inline Atelier Light, renders without app CSS). `error.tsx` captures too.
+  `error-scrub.ts` pure `beforeSend` redactor for phone/email. `next.config.ts` wraps `withSentryConfig`.
+  `tests/anchored/error-tracking.test.ts`: R5 fail-open boot, R6 scrub.
+- **v11 API reconciliation (verified against the installed SDK, AGENTS.md)**: `withSentryConfig` moved to
+  `@sentry/nextjs/config`; `sendDefaultPii` and `disableLogger` are gone from the v11 types (dropped both;
+  PII is off by default and `beforeSend` is the real scrub); `org`/`project` spread only when set
+  (`exactOptionalPropertyTypes`).
+- **Deviations (5, all PLAN-layer EVOLUTION, no behaviour change)**: inlined init (no separate
+  `sentry.server.config`/`sentry.edge.config`); `instrumentation.test.ts` untouched (existing tests pass with
+  the guarded init); plus the three v11 API adjustments. Recorded in V1-plan "As built" for the DRIFT AUDIT.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings, none in the new files), `pnpm test:anchored`
+  69/69 across 10 files (4 new pass, criteria-isolation green), `pnpm blocklist` pass (2 commits vs
+  origin/master). Did NOT self-verify behaviour (rule 1); wrote `verify-prompt.md` for a fresh session.
+- **Could not resolve (owner)**: the DSN is not set on Vercel, so TC1–TC3 (error reaches the dashboard,
+  client error, email alert) are blocked. `vercel integration add sentry` + `vercel env pull` remain. #145
+  stays OPEN.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-01] re-verify | error-tracking amended R6 (#145) — fresh session, PASS WITH FLAGS
+
+- **Picked up**: the owed independent re-verify of the amended R6 scrub (`deepRedact`, commit `384299e`).
+  The fix was written in an assist session by the agent that proved it, so a fresh session owed the check.
+- **Scope**: branch `feat/145-error-tracking` at `edcd9a9`, base `origin/master` at `265649b`. Re-ran the
+  three V1 gates and checks 4 to 7 from `verify-prompt.md`, plus the new owed discrimination on `deepRedact`.
+- **Gates**: `pnpm check` exit 0 (2 pre-existing warnings, none in the new files). `pnpm test:anchored`
+  exit 0, 70/70 across 10 files (`error-tracking.test.ts` 5 tests, `criteria-isolation` 9/9).
+  `BASE=origin/master pnpm blocklist` exit 0 (5 commits).
+- **Discrimination (3 mutations, each restored with `git checkout`)**: removing the DSN guard failed the
+  no-DSN boot test; a pass-through `redact` failed three scrub tests; a pass-through `deepRedact` failed the
+  fifth test "scrubs nested breadcrumb data and an object request body" and the shallow scrub test, whose
+  string `request.data` routes through `deepRedact`. The `redact` unit test and both boot tests stayed
+  green, so the fifth test walks the deep recursion rather than a shallow path.
+- **Checks 6 to 8**: `onRequestError = Sentry.captureRequestError` exported. `@sentry/nextjs@11.10.0` in
+  `package.json`, lockfile and installed; `withSentryConfig` resolves from `@sentry/nextjs/config`. Build
+  tolerance carries from `52ac798` — the build inputs are byte-identical and the R6 fix touches only a
+  runtime lib, so no destructive build probe ran this session.
+- **Verdict**: PASS WITH FLAGS. F3 (string-only `request.data`) CLOSED by the fix. F2 (client scrub wiring
+  unpinned) carries. Code clear to merge. TC2 (#148) and TC3 (#149) stay BLOCKED on the Vercel DSN.
+- **Tree discipline**: no source file changed. `git status --short` empty, `HEAD` at `edcd9a9` after.
+- **Could not resolve (owner)**: TC2 and TC3 need a deployed env with the DSN set. **#145 stays OPEN.**
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-01] assist | error-tracking TCs executed (#145) — TC1 re-run + TC2 + TC3 PASS, prod DSN confirmed
+
+- **Picked up**: run the owner runtime TCs for error-tracking after the independent code re-verify passed.
+  Recreate the throwaway triggers locally, env-injected and uncommitted, and drive each TC against the live
+  Sentry project `showup-19/sentry-carmine-plank`.
+- **TC1 (server, #147) re-run — PASS**: a throwaway `GET /api/debug/sentry-check` threw an error carrying
+  the owner's real email and phone, injected at runtime (no PII in source). The event scrubbed both to
+  `[email]` / `[phone]` in the issue title, the exception value and the console breadcrumb data. A
+  full-event scan found zero raw PII. This re-confirms TC1 against real data, not placeholders.
+- **TC2 (client, #148) — PASS**: a throwaway `"use client"` page at `/debug/client-error` threw on render.
+  `src/app/error.tsx` reported it through `Sentry.captureException`, so the event ran through the client
+  `beforeSend` scrub (`instrumentation-client.ts`). Platform `javascript`; PII scrubbed in the exception
+  value and the breadcrumb data. Placeholder PII (`test@example.com` / `+44 7911 123456`) via
+  `NEXT_PUBLIC_TC2_*`.
+- **TC3 (email alert, #149) — PASS**: the new server issue fired the project alert rule, and the email
+  reached the owner inbox.
+- **Production DSN confirmed (F1 resolved)**: `vercel env ls` shows `NEXT_PUBLIC_SENTRY_DSN` set on
+  Production, Preview and Development (added ~4h ago). No standalone `SENTRY_DSN`, but `instrumentation.ts`
+  resolves `SENTRY_DSN ?? NEXT_PUBLIC_SENTRY_DSN`, so the server init falls back. Both paths carry a DSN
+  in production.
+- **Did not self-verify code (rule 1)**: the independent code re-verify ran earlier in a fresh session.
+  This session ran the owner runtime TCs and recorded outcomes.
+- **Cleanup**: deleted both throwaway routes (`src/app/api/debug`, `src/app/debug`). Never committed. The
+  working tree holds only the four loop docs.
+- **Could not resolve**: nothing blocking. A live production-error smoke is optional and was not run —
+  deploying a PII-throwing trigger to production is unnecessary once the DSN is confirmed and the code path
+  is proven. **Remaining for #145**: DRIFT AUDIT + RETRO, then merge; **#145 stays OPEN** until the loop
+  completes.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-01] drift audit + retro | error-tracking (#145) — shortcuts 20%, invariant 38 applied, loop code-complete
+
+- **Picked up**: Phase 4 (DRIFT AUDIT) and Phase 5 (RETRO) for error-tracking V1, after the TCs passed.
+- **DRIFT AUDIT — 5 divergences, 1 shortcut (20%)**: D1 init inlined, the two config files never created
+  (PLAN/EVOLUTION); D2 `instrumentation.test.ts` untouched, the plan's config-mock moot (PLAN/EVOLUTION);
+  D3 v11 API reconciliation — `sendDefaultPii`/`disableLogger` dropped, `withSentryConfig` subpath,
+  conditional `org`/`project` (PLAN/EVOLUTION); D4 two anchored tests planned, five shipped
+  (PLAN/EVOLUTION); D5 the R6 scrub was narrower than R6's "no PII" guarantee and leaked
+  `breadcrumbs[].data`, caught by TC1 on the live project, fixed via `deepRedact`, re-verified
+  (PLAN/SHORTCUT, corrected). Shortcuts 20%, under the 50% threshold and back to baseline after UC-6/UC-7
+  (40%). Drift doc: `docs/signals/drift/error-tracking-wave-1.md`.
+- **D5 is a new shape**: the plan enumerated the scrub's fields and the R6 unit test probed those same
+  fields, so plan, code and test agreed while all three fell short of the universal R6 spec. This is the
+  limit case `diff-shipped-tests-against-plan-ac-table` names but cannot catch (there the test is weaker
+  than the plan; here the plan is weaker than the spec). A runtime TC, not a gate, caught it.
+- **RETRO — applied both queued architecture updates (rule 11)**: `env-setup.md` gained an "Error tracking
+  (Sentry)" section (`NEXT_PUBLIC_SENTRY_DSN` and the optional vars, all fail-open); `architecture-context.md`
+  gained invariant 38 (DSN-guarded fail-open capture, `beforeSend` scrub on every init, `deepRedact` for
+  nested data). Added pattern `pin-the-guarantee-not-the-fields` (complement of
+  `diff-shipped-tests-against-plan-ac-table`). Logged friction `field-list-scrub-under-covers-no-pii`, root
+  cause LOOP, copied to the vault as `proj-astro--field-list-scrub-under-covers-no-pii.md`.
+- **Hub budget**: CLAUDE.md is 72 lines, under the 150-line limit — no prune needed.
+- **Could not resolve (owner)**: merge `feat/145-error-tracking` to master and close #145. The loop is
+  COMPLETE for code; only the merge and the GitHub close remain. **#145 stays OPEN** until merged.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
