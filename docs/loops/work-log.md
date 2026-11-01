@@ -2190,3 +2190,15 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve (owner)**: merge `feat/145-error-tracking` to master and close #145. The loop is
   COMPLETE for code; only the merge and the GitHub close remain. **#145 stays OPEN** until merged.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-01] merge | error-tracking (#145) landed on master
+
+- **Did**: `--no-ff` merge of `feat/145-error-tracking` into master (`45151bc`), pushed to `origin/master`
+  (`265649b..45151bc`). The owner chose a direct local merge over a PR. Branch protection did not block the
+  push. The merged tree equals the re-verified branch tip (branch was 7 ahead, 0 behind origin/master; no
+  conflicts), so the green gate state at `edcd9a9` carries — no code changed in the merge.
+- **State**: all loop phases complete (SHAPE → IMPLEMENT → VERIFY → RE-VERIFY → TCs → DRIFT AUDIT → RETRO →
+  MERGE). Sentry error tracking is live on master.
+- **Could not resolve (owner)**: close #145 on GitHub. An optional production-error smoke was not run — the
+  DSN is confirmed set on Vercel and the code path is proven, so it is not needed.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
