@@ -64,12 +64,25 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 
 ## Backlog
 - Waves remaining: 0. booking-error-banner V1 implemented 2026-10-22 (VERIFIED FAIL 2026-10-23); V2 implemented, drift audited and RETRO'd 2026-10-23; VERIFIED PASS WITH FLAGS 2026-10-24 across AC-39 to AC-46.
-- **Next action: VERIFY error-tracking V1** (#145) in a fresh session. IMPLEMENTED 2026-10-30 on
-  `feat/145-error-tracking` (`@sentry/nextjs@11.10.0`, PII scrub, fail-open guarded init). Gates green:
-  `pnpm check` 0 errors, `pnpm test:anchored` 69/69, `pnpm blocklist` pass. Verify prompt:
-  `docs/shaping/error-tracking/verify-prompt.md` (R5, R6, discrimination, build-tolerance flag). TC1–TC3 are
-  human checks blocked on the owner setting the DSN on Vercel. #145 stays OPEN until TC1–TC3 confirm.
-  Shaping: `error-tracking-shape.md`; plan: `V1-plan.md` (see "As built" for the five PLAN-layer EVOLUTIONs).
+- **error-tracking V1 (#145): VERIFIED 2026-11-01 (fresh session): PASS WITH FLAGS.** All three gates
+  exit 0 (`pnpm check` 2 pre-existing warnings, `pnpm test:anchored` 69/69, `BASE=origin/master pnpm
+  blocklist` pass). Checks 4 to 7 hold; both discrimination mutations (DSN guard removed; `redact`
+  neutered) fail a test. Check 8 build tolerance upgraded to PASS — `next build` with DSN and auth token
+  empty exits 0 and prerenders 58/58. Client capture scrubbed too (`instrumentation-client.ts` and
+  `global-error.tsx`). Four flags, none a behaviour defect: TC1–TC3 BLOCKED on the DSN (F1), scrub wiring
+  unpinned (F2), string-only `request.data` (F3), build probe mutates the tree (F4). Report:
+  `docs/shaping/error-tracking/verify.md`.
+- **error-tracking R6 scrub fix (#145), 2026-11-01 — un-reverified change in the working tree.** Running
+  TC1 (#147) against the live Sentry project found the scrub missed personal data in a console
+  breadcrumb's `data` (and left a source-context artifact). Owner chose to fix: `deepRedact` added to
+  `src/lib/error-scrub.ts` (recurses `breadcrumbs[].data` + object `request.data`), plus a fifth anchored
+  test. TC1 re-run PASS, gates green (anchored 70/70). The fix was written by the agent that proved it, so
+  an **independent fresh-session re-verify of amended R6 is owed before merge** (discrimination: neuter
+  `deepRedact` → fifth test fails). Logged in `current-issues.md` (High, fix applied).
+- **Next action: fresh-session re-verify of amended R6** (#145), then TC2 (#148) + TC3 (#149) on an env
+  with the DSN set, then DRIFT AUDIT + RETRO for error-tracking V1. DRIFT candidates: the five PLAN-layer
+  EVOLUTIONs the plan lists under "As built", plus this R6 scrub change. **#145 stays OPEN** until TC1–TC3
+  confirm and the amended R6 re-verifies. Shaping: `error-tracking-shape.md`; plan: `V1-plan.md`.
 - **The test-filter defect is fixed**: the describe block carries no AC identifier, and all eight commands
   were checked to report `1 passed | 7 skipped`. **The same defect was live in UC-1 and is now fixed** —
   `(AC-1 to AC-7)`, `(AC-8 to AC-11)` and `(AC-12 to AC-15)` meant AC-1, AC-7, AC-8, AC-11, AC-12 and AC-15
@@ -105,6 +118,7 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 ## Timeline
 | Date | Wave | Phase | Duration | Notes |
 |------|------|-------|----------|-------|
+| 2026-11-01 | — | VERIFY | fresh session | error-tracking V1 (#145) at `52ac798`, base `origin/master` `265649b`. Independent verifier, no source file changed (two files mutated for discrimination, each restored byte-identical; the build probe rewrote `tsconfig.json` and dropped a 307M tree under the repo, both cleaned; `git status` empty after). **PASS WITH FLAGS.** Gates: `pnpm check` 0 errors (2 pre-existing warnings), `pnpm test:anchored` 69/69 across 10 files, `BASE=origin/master pnpm blocklist` pass (3 commits). Checks 4–7 hold; R5 DSN-guard removal fails the no-DSN test, R6 `redact` pass-through fails both scrub tests. Check 8 build tolerance **PASS** — `next build` with DSN + auth token empty exits 0, prerenders 58/58, no Sentry/source-map error. Adversarial: client init and `global-error.tsx` wire the same `scrubEvent`, so client capture is scrubbed; redaction order replaces email before phone. Flags (4, none a behaviour defect): F1 TC1–TC3 BLOCKED on the Vercel DSN (#145 stays OPEN), F2 scrub wiring unpinned, F3 string-only `request.data`, F4 build probe mutates the tree. Report: `docs/shaping/error-tracking/verify.md`. |
 | 2026-10-30 | — | IMPLEMENT | one session | error-tracking V1 (#145). `@sentry/nextjs@11.10.0`. `register()` keeps `checkEnv` (fail-closed boot) and adds a DSN-guarded fail-open Sentry init; `onRequestError` exported; client init + `onRouterTransitionStart` in `instrumentation-client.ts`; `global-error.tsx` root boundary (inline Atelier Light); `error.tsx` captures too; `error-scrub.ts` `beforeSend` strips phone/email; `next.config.ts` wraps `withSentryConfig` from `@sentry/nextjs/config`. Two anchored tests (R5 fail-open, R6 scrub). **5 PLAN-layer EVOLUTIONs** (inlined init, no separate config files; `instrumentation.test.ts` untouched; dropped `sendDefaultPii` and `disableLogger` per v11 types; `withSentryConfig` subpath). Gates: `pnpm check` 0 errors (2 pre-existing warnings), `pnpm test:anchored` 69/69 across 10 files, `pnpm blocklist` pass (2 commits). VERIFY owed in a fresh session. Live TC1–TC3 blocked on the owner setting the DSN. |
 | 2026-10-30 | — | SHAPE | one session | error-tracking (#145, launch gate 01). `/shaping` + `marketplace` run. Marketplace observability: Sentry, Rollbar, Dash0, Checkly. Shapes A (Sentry via Marketplace), B (Vercel log drain), C (Postgres self-contained); B dropped (no client capture, no grouping, raw PII, needs a paid destination). Fit check R0–R8: A passes all, C fails only R4 (alerting). Owner chose A + lightweight rigor; both are free, but Sentry's free tier includes email alerting (5k errors/mo, 30-day retention, 1 seat), so R4 costs nothing. Spike resolved: `onRequestError` needs `@sentry/nextjs` >= 8.28.0 on Next 15+ (project is 16.1.6); merge into the existing `register()` keeping `checkEnv`, DSN-guarded init. Shaping doc + V1 plan written. **shape:approved**. IMPLEMENT blocked on owner provisioning. |
 | 2026-10-30 | 1 | INFRA | one session | #144 staging DB isolation RESOLVED (not a loop phase; recorded for continuity). Branch-scoped Preview `POSTGRES_URL` for `staging` → Neon branch `astro/test`, reset from `main` to clone 7 shops. Proven by a `test`-only `trimz` unblock showing on staging but not production. PR #142 merged (also carried the UC-7 #140 close-out). Only `staging` is isolated; other previews and local still read production. |
