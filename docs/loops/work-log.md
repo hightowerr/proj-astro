@@ -2202,3 +2202,24 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve (owner)**: close #145 on GitHub. An optional production-error smoke was not run — the
   DSN is confirmed set on Vercel and the code path is proven, so it is not needed.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-03] decision | test mode for the #40–#47 sweep — staging-scoped, not production
+
+- **Picked up**: settle the test-mode decision the launch-readiness sweep (gate 03) is blocked on, per the
+  dashboard's recommended next move. Branch `docs/test-mode-decision` off master.
+- **Decision (owner, 2026-11-03)**: run the money-path sweep in **Stripe test mode + Polar sandbox scoped to
+  the `staging` preview**, leaving production on live keys. The `staging` preview already reads the isolated
+  `astro/test` database (#144), so test writes never reach production, and production needs no swap-back —
+  which removes a second production config change right before launch.
+- **Found**: the `POLAR_SANDBOX` toggle `docs/test-mode-setup.md` called a "required code change" already
+  exists in `src/lib/polar.ts` (since `6e82f254`, 2026-08-13). No code change is needed — only
+  `POLAR_SANDBOX=true` on the Preview environment. The doc was stale; corrected it.
+- **Carved out of test mode** (cannot be covered by it): real Connect KYC onboarding (#40) → one deliberate
+  live run; email/SMS deliverability (#45, #88/#89) → a real inbox regardless of mode.
+- **Did**: rewrote `docs/test-mode-setup.md` — a decision block at the top, the staging-scoped recommended
+  sequence, and corrected the two stale Polar snippets and the "alternative" note. No source change
+  (`polar.ts` already correct). Docs-only branch; `pnpm check` unaffected, blocklist clean.
+- **Could not resolve (owner, dashboard work)**: set the Stripe test keys + Polar sandbox vars on the
+  Preview environment (scoped to `staging`), create test webhooks pointing at the staging URL, redeploy the
+  preview. Then run the sweep.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
