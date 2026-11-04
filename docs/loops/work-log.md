@@ -4,6 +4,33 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-11-01] fix | error-tracking R6 breadcrumb-data scrub (#145)
+
+- **Picked up**: same-session follow-on after the VERIFY below. The owner provisioned the Sentry project (`showup-19/sentry-carmine-plank`, EU) and asked to run the TC1 manual check, then chose to fix a gap it surfaced.
+- **What happened**: TC1 (#147) run against a local dev server sent a real event to Sentry. The exception value scrubbed correctly, but a full-event scan found raw phone/email in the **console breadcrumb's `data.arguments`** (the logged `Error`'s `message` + `stack`) — `scrubEvent` redacted `breadcrumbs[].message` but did not recurse into `breadcrumbs[].data`. Real production vector (Next logs server errors to console; Sentry's console-breadcrumb integration captures them). A second leak was a test artifact (PII hardcoded in the throwaway route's source → source-context frame); the route was redesigned to inject PII at runtime via env.
+- **Decision (owner)**: fix the scrub. Added `deepRedact` (recursive string-leaf redactor) to `src/lib/error-scrub.ts`, applied to `breadcrumbs[].data` and object `request.data` (also closes F3's structured-body case). Added a fifth anchored test in `tests/anchored/error-tracking.test.ts` pinning the nested-breadcrumb + object-body scrub; it fails when `deepRedact` is neutered (discrimination shown). TC1 re-run **PASS** — the new event carries `[email]`/`[phone]` in both the exception value and the breadcrumb data, zero raw PII in the full payload (only `@playwright+test` dependency-path hits). Gates green: `pnpm check` 0 errors, `pnpm test:anchored` 70/70, `BASE=origin/master pnpm blocklist` pass. Throwaway route removed.
+- **Unresolved / owed**: the fix was written by the agent that proved it, so an **independent fresh-session re-verify of amended R6 is owed before merge** (new discrimination: neuter `deepRedact`, confirm the fifth test fails). TC2 (#148) and TC3 (#149) remain unrun. **#145 stays OPEN.** Logged to `current-issues.md` (High, fix applied). Confirms verify flags F2/F3.
+- **Shaping minutes**: 0. **Ambiguity stops**: 1 (how to handle the TC1 leak — owner chose "fix the scrub").
+
+---
+
+## [2026-11-01] verify | error-tracking V1 (#145)
+
+- **Picked up**: Phase 3 VERIFY for error-tracking V1 (#145), lightweight rigor (R5 fail-open boot, R6 PII scrub), on `feat/145-error-tracking` at `52ac798`, base `origin/master` at `265649b`. Independent verifier, fresh session. Did not implement the slice. Followed `docs/shaping/error-tracking/verify-prompt.md`.
+- **Result**: **PASS WITH FLAGS** — written up in `docs/shaping/error-tracking/verify.md`. The slice captures server and client errors fail-open with customer PII scrubbed, wired through Next 16 native hooks. The code is mergeable.
+  - **Gates**: `pnpm check` exit 0 (two pre-existing warnings only, `services/actions.ts` and `messages.ts`; the new files add none). `pnpm test:anchored` exit 0, 69/69 across 10 files (`error-tracking.test.ts` 4 tests, `criteria-isolation` 9/9). `BASE=origin/master pnpm blocklist` exit 0 (3 commits, no `--color-` under `src`).
+  - **Behaviour checks 4 to 7**: all hold. R5 — `register()` keeps `checkEnv()` on the nodejs runtime (fail-closed boot) and `initSentry()` returns early with no DSN (fail-open). R6 — `scrubEvent` redacts phone and email across message, exception values, request, and breadcrumbs. `onRequestError = Sentry.captureRequestError` exported. No hallucinated dependency: `@sentry/nextjs@11.10.0` in `package.json`, lockfile, and installed; `withSentryConfig` resolves from `@sentry/nextjs/config`.
+  - **Discrimination (both mutations fail a test)**: removing the DSN guard so `Sentry.init` always runs failed the "no DSN" test (`1 failed | 3 skipped`); weakening `redact` to a pass-through failed both R6 scrub tests (`2 failed | 2 skipped`). Each file restored byte-identical (hash re-matched).
+  - **Check 8 build tolerance — upgraded from flag to PASS**: `next build` with `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN`, and `SENTRY_AUTH_TOKEN` forced empty exited 0, compiled, and prerendered 58/58 static pages with no Sentry or source-map error. `withSentryConfig` is build-tolerant without the DSN or the auth token.
+  - **Adversarial (beyond the prompt)**: client capture is scrubbed too — `instrumentation-client.ts` wires the same `scrubEvent` through `beforeSend` (DSN-guarded, exports `onRouterTransitionStart`), and `global-error.tsx` reports through `Sentry.captureException` into that client config. Redaction order replaces email before phone, so email digits cannot re-match as a phone. Both inits return the scrubbed event, so the scrub never drops a report.
+  - **Flags (4, none a behaviour defect)**: F1 TC1 to TC3 BLOCKED on the owner setting the DSN on Vercel (local `.env.local` carries a DSN, but that is not the Vercel preview or production) — #145 stays OPEN. F2 the scrub is pinned as a pure function, but its wiring into the two client-side inits is unpinned by any anchored test (low risk, grep confirms both reference it). F3 the scrub handles only string `request.data`; a structured body would pass through, low risk because `sendDefaultPii` is off. F4 trajectory — `next build` rewrites `tsconfig.json` and writes output into the repo when `NEXT_DIST_DIR` is absolute; a future prompt should name a gitignored output path.
+- **Tree discipline**: two source files mutated for the discrimination checks, each backed up and restored byte-identical. The build probe rewrote `tsconfig.json` and dropped a 307M output tree under the repo root; both cleaned. `git status --short` empty, `HEAD` unchanged at `52ac798`. No source file is changed by this verification.
+- **Next**: DRIFT AUDIT (the five PLAN-layer EVOLUTIONs the plan lists under "As built" are the candidates), then RETRO (apply any queued architecture-context updates). #145 stays OPEN until the owner confirms TC1 to TC3 with the DSN set on Vercel.
+- **Shaping minutes**: 0 — VERIFY phase, no shaping.
+- **Ambiguity stops**: 0.
+
+---
+
 ## [2026-10-26] verify | rate-limit-booking V1 (#140)
 
 - **Picked up**: Phase 3 VERIFY for UC-7 rate-limit-booking, V1 (AC-47 to AC-53), on `feat/140-rate-limit-booking` at `b52e2c4` (implementation commit `2a0d464`, base `380eca6` = master, PR #141 OPEN). Independent verifier, fresh session. Did not implement the slice.
@@ -1941,4 +1968,258 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: TC1/TC2 remain BLOCKED (Upstash is REST-only so no local Redis; no UC-7 Bruno case;
   the production log-only week has not started). **#140 stays OPEN** until the owner confirms them. The code
   is clear to merge.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-27] production-checks (TC1 artifact) | UC-7 (#140) build the TC1 Bruno case
+
+- **Picked up**: the UC-7 production-checks prompt (TC1 + TC2). The code is merged (PR #141, VERIFY V2 PASS
+  WITH FLAGS); this is not a code verify. Goal: build the TC1 Bruno case, then run it, watch TC2, flip
+  enforce, close #140.
+- **Did**: built `bruno/TC1 Rate limit booking/` — six numbered `bookings/create` POSTs following the cron
+  collection format. 01–05 assert `res.status: neq 429`; 06 asserts `res.status: eq 429` and
+  `res.headers['retry-after']: isDefined`. Cost-free: disposable shop + past `startsAt` (createAppointment
+  rejects with InvalidSlotError at queries/appointments.ts:767, before any SMS/email/Stripe), and
+  `smsOptIn`/`emailOptIn` false as a second guard. Added `pastStartsAt` to the staging env. Updated the loop
+  contract phase line and the UC-7 status line.
+- **Decision (noted, not silent)**: used six DISTINCT phones, not the prompt's "same body". Policy is per-IP
+  5/min AND per-phone 3/hour; one phone trips the phone cap at request 04 in enforce mode, so TC1 ("one 429
+  after the fifth" = the per-IP cap) would fail. Distinct phones keep each phone at count 1 so only the IP cap
+  fires, at 06. This is test construction, not a code or policy change.
+- **Could not resolve (owner / live-infra)**: no Bruno CLI here and no enforce preview, so TC1 is not yet RUN.
+  TC1 needs an enforce-mode preview (`RATE_LIMIT_MODE=enforce`) + a seeded disposable shop + the bypass
+  secret. TC2 needs the production log-only week. The enforce flip and the #140 close both follow TC2.
+  **#140 stays OPEN.**
+- **Scope**: did not touch `src/lib/rate-limit.ts` or the routes. No TS/source changed, so no `pnpm check`
+  slice gate applies (Bruno `.bru` + markdown only).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0 (the distinct-phones call was forced by the TC1 criterion,
+  not an open question).
+
+---
+
+## [2026-10-29] production-checks (TC1 run) | UC-7 (#140) TC1 PASS on the staging preview
+
+- **Picked up**: run the TC1 Bruno case (PR #142), walked step by step with the owner.
+- **Did**: `RATE_LIMIT_MODE=enforce` added for Preview / `staging` only. `staging` lacked #141 (64 commits
+  behind), so master was merged into `staging` and pushed (`08c325b`); the preview rebuilt Ready. Ran the
+  folder in the Bruno runner: 01–05 → 400 (`Cannot book appointments in the past.`), 06 → 429 with
+  `Retry-After`. Logs: one `would-block` line `mode: 'enforce'`, `breached: ['ip:60s']`, `retryAfter: 53`; no
+  `success` line, no SMS/email. Posted the evidence on #140. Fixed request 01's docs: a 404/403 shop returns
+  before the guard, so it fails TC1 (the old note said it passed).
+- **Finding**: the staging preview reads the PRODUCTION database. The `trimz` trial update in a Neon copy did
+  nothing; the same update on production unblocked the staging page. Logged to `current-issues.md` (Medium).
+- **Side effects**: production `trimz` got a 7-day trial for TC1; the owner re-blocked it after the run.
+  Request 01 refreshed a real Google Calendar access token in the conflict check.
+- **Could not resolve**: the agent was denied production DB access, so the owner ran the `trimz` re-block.
+  TC2 (production log-only week), the enforce flip and the #140 close remain. #140 OPEN.
+- **Shaping minutes**: 0. **Ambiguity stops**: 1 (`trimz` blocked; owner chose to extend its trial).
+
+---
+
+## [2026-10-29] production-checks (enforce) | UC-7 (#140) TC2 redefined, production set to enforce
+
+- **Picked up**: TC2 (production log-only week) after TC1 PASS.
+- **Decision (owner)**: ShowUp has no customers, so a log-only week observes no real traffic and cannot show
+  a false positive. TC2 is redefined: N/A at launch; re-check the would-block logs after the first ~2 weeks of
+  real bookings. The would-block line logs in both modes, so enforcing now loses no visibility and closes the
+  script-abuse gap today. Recorded in UC-7 Human Checks.
+- **Did**: `RATE_LIMIT_MODE=enforce` added for Production; production redeployed (`www.showup.dev`, Ready).
+  Dropped the planned daily log-check routine (no Vercel access in the cloud sandbox, and no traffic to watch).
+- **Shaping minutes**: 0. **Ambiguity stops**: 1 (TC2 meaning with no customers; owner ruled).
+
+---
+
+## [2026-10-29] production-checks (close) | UC-7 (#140) production check PASS, #140 closed
+
+- **Did**: owner unblocked production `trimz` for 1 hour; ran the TC1 collection against `www.showup.dev` with
+  the production env: 01–05 → 400, 06 → 429 with `retry-after: 53`, both assertions passed. Closed #140 with
+  the evidence. Opened #143 (would-block re-check after first real bookings, replaces TC2) and #144 (staging
+  preview reads the production DB). UC-7 marked production-complete in the UC, loop contract, current-issues.
+- **Side effect**: production `trimz` trial ends 1 hour after the unblock, so it re-blocks itself.
+- **Could not resolve**: none. RETRO architecture updates were applied 2026-10-26 (invariant 37, env-setup).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-30] staging-db-isolation | #144 staging preview reads production DB — RESOLVED
+
+- **Picked up**: #144, opened during UC-7 TC1 (staging preview writes reached production).
+- **Did**: confirmed `astro/main` is production — endpoint `ep-jolly-sun-ab0x2lpf` matches the production
+  string in `.env.local`, and it holds the 7 live shops. Added a branch-scoped Preview env var `POSTGRES_URL`
+  for the `staging` git branch, pointing at `astro/test`. The first `test` branch was empty, so reset it from
+  parent `main` to clone the 7 shops. Redeployed staging (`proj-astro-fx46zgj4x`).
+- **Proof**: unblocked `trimz` in `test` only (`subscription_status=active`, future `trial_ends_at`). Staging
+  `/book/trimz` then showed bookable times while `www.showup.dev/book/trimz` stayed TEMPORARILY UNAVAILABLE.
+  A `test` write does not reach production — the inverse of the probe that found #144.
+- **Scope**: only `staging` is isolated. Other preview branches still use the env-wide Preview `POSTGRES_URL`
+  and read production. Local `.env.local` also still reads production (documented; `TEST_POSTGRES_URL` guards
+  the test suite). Both are out of #144's scope.
+- **Not touched**: `src/lib/rate-limit.ts`, routes, app code. Config (Vercel env) and Neon branch only.
+- **Could not resolve**: agent production DB access is denied, so the owner ran every Neon and Vercel action.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+---
+
+## [2026-10-30] shape | error-tracking (launch gate 01) SHAPED, shape:approved
+
+- **Picked up**: launch-readiness gate 01 (error tracking) as the next feature, owner's pick after #144.
+- **Did**: ran `/shaping` and the Vercel `marketplace` skill. Surveyed the codebase — no tracking today,
+  `instrumentation.ts` checks env only, `error.tsx` logs nothing durable, 96 `console.error` sites, Next
+  16.1.6. Marketplace observability discover: Sentry, Rollbar, Dash0, Checkly, Statsig, Braintrust. Wrote
+  the shaping doc: frame, R0–R8, shapes A (Sentry via Marketplace), B (Vercel log drain), C (Postgres
+  self-contained). Dropped B (no client capture, no grouping, raw PII, needs a paid destination). Fit check:
+  A passes all R, C fails only R4 (alerting). Wrote `V1-plan.md`.
+- **Decisions (owner)**: D1 lightweight rigor (two anchored tests: R5 fail-open, R6 PII scrub). D2 Shape A
+  (Sentry free tier). D3 alerting is must-have and the Sentry free tier includes email alerts, so R4 is free
+  — this chose A over C. D4 client capture in scope for V1. Both shapes are free; verified Sentry free tier
+  = 5k errors/mo, 30-day retention, 1 seat, email alerts (Slack paid).
+- **Spike resolved**: `onRequestError = Sentry.captureRequestError` needs `@sentry/nextjs` >= 8.28.0 and
+  Next 15+ (project 16.1.6). Merge into the existing `register()` keeping `checkEnv`; DSN-guarded init so a
+  missing DSN never crashes boot. Source: Sentry Next.js manual-setup docs (the shipped Next docs dir is
+  absent locally; re-confirm the installed SDK API at IMPLEMENT).
+- **Could not resolve (owner)**: provisioning is a connectable Marketplace step — `vercel integration add
+  sentry` connects the project in a browser and sets the DSN. IMPLEMENT is blocked until the owner runs it.
+- **Filed**: #145 (error tracking, gate 01, part of #39).
+- **Shaping minutes**: ~50. **Ambiguity stops**: 1 (A vs C; owner ruled A after the free-tier clarification).
+
+---
+
+## [2026-10-30] implement | error-tracking V1 (#145) Sentry wired, gates green, VERIFY owed
+
+- **Picked up**: IMPLEMENT of error-tracking V1 after the owner said the Sentry plugin was installed.
+- **Found**: what was installed is the Sentry Claude Code plugin (agent tooling), not the app integration.
+  The app had no `@sentry/nextjs`, no config, and no DSN on Vercel or in `.env.local`. The V1 wiring is
+  DSN-independent (guarded init, mocked tests), so IMPLEMENT proceeded; the live check stays owner-gated.
+- **Did**: `pnpm add @sentry/nextjs` (11.10.0). `register()` keeps `checkEnv` and adds a DSN-guarded
+  fail-open init; `onRequestError` exported. `instrumentation-client.ts` client init + `onRouterTransitionStart`.
+  `global-error.tsx` root boundary (inline Atelier Light, renders without app CSS). `error.tsx` captures too.
+  `error-scrub.ts` pure `beforeSend` redactor for phone/email. `next.config.ts` wraps `withSentryConfig`.
+  `tests/anchored/error-tracking.test.ts`: R5 fail-open boot, R6 scrub.
+- **v11 API reconciliation (verified against the installed SDK, AGENTS.md)**: `withSentryConfig` moved to
+  `@sentry/nextjs/config`; `sendDefaultPii` and `disableLogger` are gone from the v11 types (dropped both;
+  PII is off by default and `beforeSend` is the real scrub); `org`/`project` spread only when set
+  (`exactOptionalPropertyTypes`).
+- **Deviations (5, all PLAN-layer EVOLUTION, no behaviour change)**: inlined init (no separate
+  `sentry.server.config`/`sentry.edge.config`); `instrumentation.test.ts` untouched (existing tests pass with
+  the guarded init); plus the three v11 API adjustments. Recorded in V1-plan "As built" for the DRIFT AUDIT.
+- **Gates**: `pnpm check` 0 errors (2 pre-existing warnings, none in the new files), `pnpm test:anchored`
+  69/69 across 10 files (4 new pass, criteria-isolation green), `pnpm blocklist` pass (2 commits vs
+  origin/master). Did NOT self-verify behaviour (rule 1); wrote `verify-prompt.md` for a fresh session.
+- **Could not resolve (owner)**: the DSN is not set on Vercel, so TC1–TC3 (error reaches the dashboard,
+  client error, email alert) are blocked. `vercel integration add sentry` + `vercel env pull` remain. #145
+  stays OPEN.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-01] re-verify | error-tracking amended R6 (#145) — fresh session, PASS WITH FLAGS
+
+- **Picked up**: the owed independent re-verify of the amended R6 scrub (`deepRedact`, commit `384299e`).
+  The fix was written in an assist session by the agent that proved it, so a fresh session owed the check.
+- **Scope**: branch `feat/145-error-tracking` at `edcd9a9`, base `origin/master` at `265649b`. Re-ran the
+  three V1 gates and checks 4 to 7 from `verify-prompt.md`, plus the new owed discrimination on `deepRedact`.
+- **Gates**: `pnpm check` exit 0 (2 pre-existing warnings, none in the new files). `pnpm test:anchored`
+  exit 0, 70/70 across 10 files (`error-tracking.test.ts` 5 tests, `criteria-isolation` 9/9).
+  `BASE=origin/master pnpm blocklist` exit 0 (5 commits).
+- **Discrimination (3 mutations, each restored with `git checkout`)**: removing the DSN guard failed the
+  no-DSN boot test; a pass-through `redact` failed three scrub tests; a pass-through `deepRedact` failed the
+  fifth test "scrubs nested breadcrumb data and an object request body" and the shallow scrub test, whose
+  string `request.data` routes through `deepRedact`. The `redact` unit test and both boot tests stayed
+  green, so the fifth test walks the deep recursion rather than a shallow path.
+- **Checks 6 to 8**: `onRequestError = Sentry.captureRequestError` exported. `@sentry/nextjs@11.10.0` in
+  `package.json`, lockfile and installed; `withSentryConfig` resolves from `@sentry/nextjs/config`. Build
+  tolerance carries from `52ac798` — the build inputs are byte-identical and the R6 fix touches only a
+  runtime lib, so no destructive build probe ran this session.
+- **Verdict**: PASS WITH FLAGS. F3 (string-only `request.data`) CLOSED by the fix. F2 (client scrub wiring
+  unpinned) carries. Code clear to merge. TC2 (#148) and TC3 (#149) stay BLOCKED on the Vercel DSN.
+- **Tree discipline**: no source file changed. `git status --short` empty, `HEAD` at `edcd9a9` after.
+- **Could not resolve (owner)**: TC2 and TC3 need a deployed env with the DSN set. **#145 stays OPEN.**
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-01] assist | error-tracking TCs executed (#145) — TC1 re-run + TC2 + TC3 PASS, prod DSN confirmed
+
+- **Picked up**: run the owner runtime TCs for error-tracking after the independent code re-verify passed.
+  Recreate the throwaway triggers locally, env-injected and uncommitted, and drive each TC against the live
+  Sentry project `showup-19/sentry-carmine-plank`.
+- **TC1 (server, #147) re-run — PASS**: a throwaway `GET /api/debug/sentry-check` threw an error carrying
+  the owner's real email and phone, injected at runtime (no PII in source). The event scrubbed both to
+  `[email]` / `[phone]` in the issue title, the exception value and the console breadcrumb data. A
+  full-event scan found zero raw PII. This re-confirms TC1 against real data, not placeholders.
+- **TC2 (client, #148) — PASS**: a throwaway `"use client"` page at `/debug/client-error` threw on render.
+  `src/app/error.tsx` reported it through `Sentry.captureException`, so the event ran through the client
+  `beforeSend` scrub (`instrumentation-client.ts`). Platform `javascript`; PII scrubbed in the exception
+  value and the breadcrumb data. Placeholder PII (`test@example.com` / `+44 7911 123456`) via
+  `NEXT_PUBLIC_TC2_*`.
+- **TC3 (email alert, #149) — PASS**: the new server issue fired the project alert rule, and the email
+  reached the owner inbox.
+- **Production DSN confirmed (F1 resolved)**: `vercel env ls` shows `NEXT_PUBLIC_SENTRY_DSN` set on
+  Production, Preview and Development (added ~4h ago). No standalone `SENTRY_DSN`, but `instrumentation.ts`
+  resolves `SENTRY_DSN ?? NEXT_PUBLIC_SENTRY_DSN`, so the server init falls back. Both paths carry a DSN
+  in production.
+- **Did not self-verify code (rule 1)**: the independent code re-verify ran earlier in a fresh session.
+  This session ran the owner runtime TCs and recorded outcomes.
+- **Cleanup**: deleted both throwaway routes (`src/app/api/debug`, `src/app/debug`). Never committed. The
+  working tree holds only the four loop docs.
+- **Could not resolve**: nothing blocking. A live production-error smoke is optional and was not run —
+  deploying a PII-throwing trigger to production is unnecessary once the DSN is confirmed and the code path
+  is proven. **Remaining for #145**: DRIFT AUDIT + RETRO, then merge; **#145 stays OPEN** until the loop
+  completes.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-01] drift audit + retro | error-tracking (#145) — shortcuts 20%, invariant 38 applied, loop code-complete
+
+- **Picked up**: Phase 4 (DRIFT AUDIT) and Phase 5 (RETRO) for error-tracking V1, after the TCs passed.
+- **DRIFT AUDIT — 5 divergences, 1 shortcut (20%)**: D1 init inlined, the two config files never created
+  (PLAN/EVOLUTION); D2 `instrumentation.test.ts` untouched, the plan's config-mock moot (PLAN/EVOLUTION);
+  D3 v11 API reconciliation — `sendDefaultPii`/`disableLogger` dropped, `withSentryConfig` subpath,
+  conditional `org`/`project` (PLAN/EVOLUTION); D4 two anchored tests planned, five shipped
+  (PLAN/EVOLUTION); D5 the R6 scrub was narrower than R6's "no PII" guarantee and leaked
+  `breadcrumbs[].data`, caught by TC1 on the live project, fixed via `deepRedact`, re-verified
+  (PLAN/SHORTCUT, corrected). Shortcuts 20%, under the 50% threshold and back to baseline after UC-6/UC-7
+  (40%). Drift doc: `docs/signals/drift/error-tracking-wave-1.md`.
+- **D5 is a new shape**: the plan enumerated the scrub's fields and the R6 unit test probed those same
+  fields, so plan, code and test agreed while all three fell short of the universal R6 spec. This is the
+  limit case `diff-shipped-tests-against-plan-ac-table` names but cannot catch (there the test is weaker
+  than the plan; here the plan is weaker than the spec). A runtime TC, not a gate, caught it.
+- **RETRO — applied both queued architecture updates (rule 11)**: `env-setup.md` gained an "Error tracking
+  (Sentry)" section (`NEXT_PUBLIC_SENTRY_DSN` and the optional vars, all fail-open); `architecture-context.md`
+  gained invariant 38 (DSN-guarded fail-open capture, `beforeSend` scrub on every init, `deepRedact` for
+  nested data). Added pattern `pin-the-guarantee-not-the-fields` (complement of
+  `diff-shipped-tests-against-plan-ac-table`). Logged friction `field-list-scrub-under-covers-no-pii`, root
+  cause LOOP, copied to the vault as `proj-astro--field-list-scrub-under-covers-no-pii.md`.
+- **Hub budget**: CLAUDE.md is 72 lines, under the 150-line limit — no prune needed.
+- **Could not resolve (owner)**: merge `feat/145-error-tracking` to master and close #145. The loop is
+  COMPLETE for code; only the merge and the GitHub close remain. **#145 stays OPEN** until merged.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-01] merge | error-tracking (#145) landed on master
+
+- **Did**: `--no-ff` merge of `feat/145-error-tracking` into master (`45151bc`), pushed to `origin/master`
+  (`265649b..45151bc`). The owner chose a direct local merge over a PR. Branch protection did not block the
+  push. The merged tree equals the re-verified branch tip (branch was 7 ahead, 0 behind origin/master; no
+  conflicts), so the green gate state at `edcd9a9` carries — no code changed in the merge.
+- **State**: all loop phases complete (SHAPE → IMPLEMENT → VERIFY → RE-VERIFY → TCs → DRIFT AUDIT → RETRO →
+  MERGE). Sentry error tracking is live on master.
+- **Could not resolve (owner)**: close #145 on GitHub. An optional production-error smoke was not run — the
+  DSN is confirmed set on Vercel and the code path is proven, so it is not needed.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-03] decision | test mode for the #40–#47 sweep — staging-scoped, not production
+
+- **Picked up**: settle the test-mode decision the launch-readiness sweep (gate 03) is blocked on, per the
+  dashboard's recommended next move. Branch `docs/test-mode-decision` off master.
+- **Decision (owner, 2026-11-03)**: run the money-path sweep in **Stripe test mode + Polar sandbox scoped to
+  the `staging` preview**, leaving production on live keys. The `staging` preview already reads the isolated
+  `astro/test` database (#144), so test writes never reach production, and production needs no swap-back —
+  which removes a second production config change right before launch.
+- **Found**: the `POLAR_SANDBOX` toggle `docs/test-mode-setup.md` called a "required code change" already
+  exists in `src/lib/polar.ts` (since `6e82f254`, 2026-08-13). No code change is needed — only
+  `POLAR_SANDBOX=true` on the Preview environment. The doc was stale; corrected it.
+- **Carved out of test mode** (cannot be covered by it): real Connect KYC onboarding (#40) → one deliberate
+  live run; email/SMS deliverability (#45, #88/#89) → a real inbox regardless of mode.
+- **Did**: rewrote `docs/test-mode-setup.md` — a decision block at the top, the staging-scoped recommended
+  sequence, and corrected the two stale Polar snippets and the "alternative" note. No source change
+  (`polar.ts` already correct). Docs-only branch; `pnpm check` unaffected, blocklist clean.
+- **Could not resolve (owner, dashboard work)**: set the Stripe test keys + Polar sandbox vars on the
+  Preview environment (scoped to `staging`), create test webhooks pointing at the staging URL, redeploy the
+  preview. Then run the sweep.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.

@@ -1,8 +1,45 @@
 # Test Mode Setup — Stripe & Polar
 
-Instructions for switching production (showup.dev) to test/sandbox mode for manual E2E testing.
+Instructions for running the manual E2E sweep in Stripe test mode and Polar sandbox. Per the decision below
+(2026-11-03), scope the test credentials to the `staging` preview — do **not** switch production.
 
 Related: [Launch readiness map](https://github.com/hightowerr/proj-astro/issues/39)
+
+---
+
+## Decision (2026-11-03): scope test mode to the `staging` preview, not production
+
+Run the money-path sweep (#41, #42, #47) in **test mode on the `staging` preview**, and leave production on
+live keys, untouched. The `staging` preview already reads its own isolated database (Neon `astro/test`, #144),
+so test bookings and subscriptions never reach production.
+
+**Why not switch production** (the original "swap and swap back" sequence this doc first described): flipping
+production to test keys and back is a second production config change right before launch, and this project
+has a history of environment-misconfiguration incidents. Scoping the test credentials to the Preview
+environment removes that risk.
+
+**What the owner sets up (dashboard work):**
+
+- Set the Stripe test keys and the Polar sandbox vars on the **Preview** environment, scoped to the `staging`
+  branch (the same way the Preview `POSTGRES_URL` is scoped — #144). Do **not** overwrite the Production
+  values.
+- Point the test-mode Stripe webhook endpoints, and the Polar sandbox webhook, at the **staging preview URL**
+  (`https://proj-astro-git-staging-…vercel.app/...`), not `showup.dev`.
+- Redeploy only the `staging` preview. Production is never redeployed and never swapped back.
+- The `POLAR_SANDBOX` code toggle this doc used to call for **already exists** in `src/lib/polar.ts` (since
+  `6e82f254`, 2026-08-13), so no code change is needed — just set `POLAR_SANDBOX=true` on the Preview
+  environment.
+
+**Two things test mode cannot cover — handled separately:**
+
+1. **Real Connect KYC onboarding (#40).** Test mode uses synthetic verification, so it never exercises the
+   real onboarding path. Do one deliberate **live** run on production: onboard yourself as a single real
+   merchant, take one real deposit, then refund it (the platform absorbs the ~34p processing fee).
+2. **Email and SMS deliverability (#45, bugs #88/#89).** Resend sends for real in any mode, and the
+   spam-folder bugs only reproduce with real delivery, so run #45 against a real inbox regardless of mode.
+
+The step-by-step sections below still apply; read "production (showup.dev)" as "the `staging` preview" and
+scope every env var to **Preview**, not Production.
 
 ---
 
@@ -63,14 +100,15 @@ Polar has a separate sandbox environment at `sandbox.polar.sh`.
 
 ```typescript
 // src/lib/polar.ts
-...(process.env.NODE_ENV !== "production" ? { server: "sandbox" } : {})
+...(process.env.POLAR_SANDBOX === "true" || process.env.NODE_ENV !== "production"
+  ? { server: "sandbox" } : {})
 ```
 
-In production (`NODE_ENV=production`), this always uses the live Polar API. Locally (`NODE_ENV=development`), it uses sandbox automatically.
+The client uses the Polar sandbox when `POLAR_SANDBOX=true` **or** when not running in production. So production (`NODE_ENV=production`, flag unset) uses the live API, local dev uses sandbox automatically, and a deployed Preview opts into sandbox by setting `POLAR_SANDBOX=true`.
 
-### Enabling sandbox in production
+### Enabling sandbox in a deployed environment
 
-**Code change required** — add a `POLAR_SANDBOX` env var override to `src/lib/polar.ts`:
+**No code change needed** — the `POLAR_SANDBOX` override already lives in `src/lib/polar.ts` (since `6e82f254`, 2026-08-13):
 
 ```typescript
 export const polarClient = new Polar({
@@ -79,6 +117,8 @@ export const polarClient = new Polar({
     ? { server: "sandbox" } : {}),
 })
 ```
+
+Set `POLAR_SANDBOX=true` on the target environment (the `staging` Preview, per the decision above). Production leaves the flag unset and stays live.
 
 ### Polar sandbox setup steps
 
@@ -100,9 +140,9 @@ export const polarClient = new Polar({
 | `POLAR_PRODUCT_ID_MONTHLY` | (sandbox monthly product ID) |
 | `POLAR_PRODUCT_ID_ANNUAL` | (sandbox annual product ID) |
 
-### Alternative: skip the code change
+### Alternative: skip the sandbox entirely
 
-If you don't want to modify `polar.ts`, you can test the real Polar flow and cancel within the 14-day trial window — no charge.
+If you would rather not set up the Polar sandbox at all, test the real Polar flow and cancel within the 14-day trial window — no charge. (No code change is involved either way; the `POLAR_SANDBOX` toggle already exists.)
 
 ### Switching back to live
 
@@ -110,13 +150,14 @@ Remove `POLAR_SANDBOX` env var (or set to `false`). Restore live Polar credentia
 
 ---
 
-## Recommended sequence
+## Recommended sequence (staging-scoped, decided 2026-11-03)
 
-1. Swap Stripe to test keys in Vercel + create test webhook endpoints
-2. Make the 1-line `POLAR_SANDBOX` code change + set up Polar sandbox
-3. Redeploy
-4. Start [#40 — Merchant sign-up & onboarding](https://github.com/hightowerr/proj-astro/issues/40)
-5. After all testing: swap everything back to live keys and redeploy
+1. On the **Preview** environment, scoped to the `staging` branch, set the Stripe test keys and the Polar sandbox vars (`POLAR_SANDBOX=true` + sandbox token, webhook secret, product IDs). Leave Production on live keys.
+2. Create **test-mode** Stripe webhook endpoints and a Polar sandbox webhook, all pointing at the **staging preview URL** rather than `showup.dev`.
+3. Redeploy the `staging` preview only. The `POLAR_SANDBOX` toggle already exists, so no code change ships.
+4. Run the money-path flows on the `staging` preview: [#41](https://github.com/hightowerr/proj-astro/issues/41) booking + deposit, [#42](https://github.com/hightowerr/proj-astro/issues/42) cancel + refund, [#47](https://github.com/hightowerr/proj-astro/issues/47) subscription lifecycle — plus the non-money flows #43, #44, #46.
+5. Separately, independent of test mode: one deliberate **live** run for real Connect KYC ([#40](https://github.com/hightowerr/proj-astro/issues/40)), and email/SMS deliverability ([#45](https://github.com/hightowerr/proj-astro/issues/45)) against a real inbox.
+6. When finished, remove the test vars from Preview. Production was never touched, so there is no live swap-back.
 
 ---
 

@@ -10,6 +10,21 @@ Booking error banner (#84, UC-6) — **LOOP COMPLETE, clear to merge 2026-10-24.
 
 ## Current Goal
 
+Add error tracking (#145, launch-readiness gate 01). SHAPE complete 2026-10-30: Shape A (Sentry free tier) selected,
+lightweight rigor, **shape:approved** by the owner. Sentry via the Vercel Marketplace captures unhandled
+server errors (`onRequestError`) and client errors (`global-error.tsx`, `instrumentation-client.ts`), with a
+DSN-guarded fail-open init that keeps `checkEnv` as the only fail-closed boot check, and a `beforeSend` scrub
+that strips phone and email before any event leaves. Free tier covers pre-launch (5k errors/mo, 30-day
+retention, email alerts). **IMPLEMENTED 2026-10-30** on `feat/145-error-tracking` (`@sentry/nextjs@11.10.0`):
+guarded fail-open init, `onRequestError`, client capture, `global-error.tsx`, and a `beforeSend` PII scrub,
+with two anchored tests (R5 fail-open, R6 scrub). Gates green (`pnpm check` 0 errors, `pnpm test:anchored`
+69/69, `pnpm blocklist` pass). **VERIFY owed in a fresh session**; the live TC1–TC3 need the owner to set the
+DSN on Vercel (`vercel integration add sentry`), so #145 stays OPEN until then. Shaping:
+`docs/shaping/error-tracking/error-tracking-shape.md`; plan: `docs/shaping/error-tracking/V1-plan.md` (see
+"As built"); verify prompt: `docs/shaping/error-tracking/verify-prompt.md`.
+
+## Previous Goal
+
 Rate-limit the public booking-create routes (#140, UC-7). SHAPE complete 2026-10-25, Shape A selected,
 `shape:approved` by the owner, V1 implemented 2026-10-26 (PR #141). **VERIFY 2026-10-26 (independent fresh
 session): PASS WITH FLAGS** — AC-47 to AC-53 all exit 0 each isolated to one test, three gates green, six
@@ -23,6 +38,17 @@ OPEN**. DRIFT AUDITED (3 evolution / 2 shortcut, 40%) and RETRO applied 2026-10-
 `RATE_LIMIT_MODE`, pattern `diff-shipped-tests-against-plan-ac-table`, LOOP friction to the vault. **V2 (test-only) implemented 2026-10-26: AC-54 and AC-55 close F1–F3; both verifier mutations now fail a
 test. Re-VERIFY of the two new criteria owed in a fresh session, then #141 merges. #140 stays OPEN for
 TC1/TC2.** Reports: `docs/shaping/rate-limit-booking/verify.md`, `docs/signals/drift/rate-limit-booking-wave-1.md`.
+
+---
+
+## Infra note — staging DB isolated (2026-10-30)
+
+#144 resolved. The `staging` preview now reads an isolated Neon branch (`astro/test`), not production
+(`astro/main`, endpoint `ep-jolly-sun-ab0x2lpf`). Fix: a branch-scoped Preview `POSTGRES_URL` for the
+`staging` git branch, plus a reset of `test` from `main` to clone the 7 production shops. Proven by a
+`test`-only `trimz` unblock that showed on staging but not on `www.showup.dev`. Only `staging` is isolated;
+other preview branches still read production via the env-wide Preview var. See `docs/context/current-issues.md`
+and the 2026-10-30 work-log entry.
 
 ---
 
@@ -237,17 +263,22 @@ TC1/TC2.** Reports: `docs/shaping/rate-limit-booking/verify.md`, `docs/signals/d
 
 ## Next Up
 
-Production is live. The next wave is the owner's pick; recommended first:
+Production is live. Error tracking (#145, gate 01) is shaped and shape:approved; IMPLEMENT is blocked on owner
+provisioning (`vercel integration add sentry`). After it lands, from the launch-readiness artifact:
 
-1. **Rate limit on public write routes (JSM audit B6)** — *recommended.* The only repo item marked "needs its
-   own shaped slice". Pre-launch cost exposure on `bookings/create` (SMS/email per call); Upstash already
-   present. Small, spec-anchored, one use case.
-2. **Code health** — the 0048 migration snapshot (blocks the next schema change) plus the three failing unit
+1. **Settle test mode** — Stripe test keys and the Polar sandbox (`docs/test-mode-setup.md`), or live keys and
+   real refunds. Owner decision; it gates the sweep.
+2. **Launch-readiness sweep** (#39, #40 to #47) against the `staging` preview, now that #144 isolated it — the
+   long pole; finds what blocks the first paying merchant and feeds the following SHAPE.
+3. **Legal pages** — `/privacy` and `/terms` 404 on every production footer (gate 04). Small; can run in
+   parallel. The Sentry sub-processor belongs in the privacy policy.
+4. **Code health** — the 0048 migration snapshot (blocks the next schema change) plus the three failing unit
    tests (messages, connect-webhook, twilio inbound). Chore-sized.
-3. **Launch-readiness pass** (#39, #40 to #47) against production — diagnostic; finds what blocks the first
-   paying merchant and feeds the following SHAPE.
-4. **Customer-facing bugs** — #90 (pay-again error context), #56 (slug auto-generate), #88/#89 (calendar
+5. **Customer-facing bugs** — #90 (pay-again error context), #56 (slug auto-generate), #88/#89 (calendar
    invite / confirmation email landing in spam).
+
+**Done since this list was recommended:** rate limit on public write routes shipped as UC-7 (#140, closed
+2026-10-29); staging DB isolation (#144) resolved 2026-10-30.
 
 Carried, independent of the next wave: #122 TC2 to TC4 (cron production verification over a nightly cycle);
 UC-5 (#101) VERIFY in a fresh session (prompt written to `docs/shaping/signup-confirmation-email/`).

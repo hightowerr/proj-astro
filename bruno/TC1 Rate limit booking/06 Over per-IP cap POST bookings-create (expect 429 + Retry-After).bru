@@ -1,0 +1,43 @@
+meta {
+  name: 06 Over per-IP cap POST bookings-create (expect 429 + Retry-After)
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/bookings/create
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "shop": "{{shopSlug}}",
+    "startsAt": "{{pastStartsAt}}",
+    "customer": {
+      "fullName": "TC1 Rate Limit",
+      "phone": "+447700900206",
+      "email": "tc1-ratelimit@example.com",
+      "smsOptIn": false,
+      "emailOptIn": false
+    }
+  }
+}
+
+assert {
+  res.status: eq 429
+  res.headers['retry-after']: isDefined
+}
+
+docs {
+  TC1 (UC-7 #140): per-IP request 6 of 6 — the sixth hit from one IP inside the 60s
+  window, so the per-IP 5/min cap is breached. In enforce mode the guard refuses this
+  request with HTTP 429 and a Retry-After header, before createAppointment runs, so no
+  booking is attempted. A distinct phone proves the refusal is the IP cap, not the phone
+  cap. TC1 passes when this request is 429 with Retry-After and 01 to 05 are not 429.
+
+  If this request is not 429, check that RATE_LIMIT_MODE=enforce is set on the preview
+  and that all six requests ran within one minute (the fixed window resets every 60s).
+  A 429 here that is NOT a policy-number issue is a behaviour finding — log it to
+  docs/context/current-issues.md and raise it; do not change src/lib/rate-limit.ts.
+}

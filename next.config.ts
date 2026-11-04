@@ -1,3 +1,4 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
@@ -66,4 +67,12 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Sentry (#145). Without SENTRY_ORG/PROJECT/AUTH_TOKEN this still builds — it
+// just skips source-map upload. Error capture itself is wired in the
+// instrumentation files, not here.
+export default withSentryConfig(nextConfig, {
+  ...(process.env.SENTRY_ORG ? { org: process.env.SENTRY_ORG } : {}),
+  ...(process.env.SENTRY_PROJECT ? { project: process.env.SENTRY_PROJECT } : {}),
+  silent: !process.env.CI,
+  widenClientFileUpload: true,
+});
