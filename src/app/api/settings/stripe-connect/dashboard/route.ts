@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getShopByOwnerId } from "@/lib/queries/shops";
 import { requireAuth } from "@/lib/session";
-import { getStripeClient } from "@/lib/stripe";
+import { STRIPE_DASHBOARD_URL } from "@/lib/stripe";
 
 export async function GET() {
   try {
@@ -26,12 +26,7 @@ export async function GET() {
       );
     }
 
-    const stripe = getStripeClient();
-    const loginLink = await stripe.accounts.createLoginLink(
-      shop.stripeAccountId
-    );
-
-    return NextResponse.json({ url: loginLink.url });
+    return NextResponse.json({ url: STRIPE_DASHBOARD_URL });
   } catch (error) {
     console.error("[stripe-connect/dashboard] Failed", {
       message: error instanceof Error ? error.message : "Unknown error",

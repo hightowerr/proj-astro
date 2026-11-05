@@ -67,6 +67,9 @@ export const normalizeStripePaymentStatus = (
   }
 };
 
+// A full-dashboard connected account signs in here directly. It cannot use a login link.
+export const STRIPE_DASHBOARD_URL = "https://dashboard.stripe.com";
+
 export function stripeDashboardLink(stripePaymentIntentId: string): string {
   const isTest =
     stripePaymentIntentId.startsWith("pi_test_") ||

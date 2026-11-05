@@ -57,7 +57,8 @@ function StartView({ onConnect }: { onConnect: () => void }) {
         className="mt-2 text-xs"
         style={{ color: "var(--al-on-surface-variant)", opacity: 0.7 }}
       >
-        A 50p platform fee applies per booking deposit.
+        A 50p platform fee applies per booking deposit. Stripe&apos;s processing
+        fee also applies.
       </p>
 
       <Button
@@ -485,7 +486,7 @@ function ConnectedView({
             className="text-sm font-semibold"
             style={{ color: "var(--al-on-surface)" }}
           >
-            50p per booking deposit
+            50p per booking deposit, plus Stripe&apos;s processing fee
           </span>
         </div>
       </div>
