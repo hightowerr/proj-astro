@@ -261,6 +261,7 @@ export async function POST(req: Request) {
       currency: result.currency,
       paymentRequired: result.paymentRequired,
       clientSecret: result.clientSecret,
+      stripeAccountId: result.stripeAccountId,
       usePaymentSimulator: Boolean(result.clientSecret && stripeIsMocked()),
       bookingUrl: result.bookingUrl,
       manageToken,

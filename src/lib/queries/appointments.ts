@@ -25,6 +25,7 @@ import {
   calculateNoShowScore,
   countNoShowsLast90Days,
 } from "@/lib/no-show-scoring";
+import { paymentStripeOptions } from "@/lib/payment-stripe-options";
 import { getNoShowStats, scanAppointmentsByOutcome } from "@/lib/queries/no-show-scoring";
 import { loadCustomerScoreTx } from "@/lib/queries/scoring";
 import {
@@ -717,15 +718,10 @@ export const updateNoShowScoreAtBooking = async (input: {
  * Returns the spread-ready object: either `{ metadata: {...} }` or `{}`.
  */
 export function buildConnectPaymentMetadata(
-  transferData: { destination?: string | { id: string } | null } | null | undefined,
+  connectedAccountId: string | null | undefined,
   applicationFeeAmount: number | null | undefined,
   existingMetadata: Record<string, string> | null | undefined,
 ): { metadata: Record<string, string> } | Record<string, never> {
-  const connectedAccountId =
-    typeof transferData?.destination === "string"
-      ? transferData.destination
-      : (transferData?.destination as { id: string } | undefined)?.id ?? null;
-
   if (!connectedAccountId) return {};
 
   return {
@@ -1159,6 +1155,7 @@ export const createAppointment = async (input: {
       return {
         ...created,
         clientSecret: null,
+        stripeAccountId: null,
       };
     }
 
@@ -1182,17 +1179,19 @@ export const createAppointment = async (input: {
           status: "requires_payment_method",
         },
         clientSecret: mockSecret,
+        stripeAccountId: null,
       };
     }
 
     const stripe = getStripeClient();
     let paymentIntent;
+    let connectedAccountId: string | null = null;
     try {
       if (!created.payment) {
         throw new Error("Payment record not found");
       }
 
-      // Look up the shop's Stripe Connect status for destination charges
+      // Look up the shop's Stripe Connect status for the direct charge
       const connectAccount = await db.query.shops.findFirst({
         where: (table, { eq }) => eq(table.id, created.appointment.shopId),
         columns: { stripeAccountId: true, stripeOnboardingStatus: true },
@@ -1212,9 +1211,8 @@ export const createAppointment = async (input: {
       };
 
       if (connectAccount?.stripeAccountId && connectAccount.stripeOnboardingStatus === "complete") {
-        piParams.transfer_data = { destination: connectAccount.stripeAccountId };
+        connectedAccountId = connectAccount.stripeAccountId;
         piParams.application_fee_amount = 50; // 50 pence flat fee
-        piParams.on_behalf_of = connectAccount.stripeAccountId;
       }
 
       // Edge case: amount <= 50p, skip application fee
@@ -1222,7 +1220,10 @@ export const createAppointment = async (input: {
         delete piParams.application_fee_amount;
       }
 
-      paymentIntent = await stripe.paymentIntents.create(piParams);
+      paymentIntent = await stripe.paymentIntents.create(
+        piParams,
+        paymentStripeOptions({ stripeAccountId: connectedAccountId }),
+      );
     } catch (error) {
       if (created.payment) {
         await db.transaction(async (tx) => {
@@ -1254,8 +1255,9 @@ export const createAppointment = async (input: {
       .set({
         stripePaymentIntentId: paymentIntent.id,
         status: mappedStatus,
+        stripeAccountId: connectedAccountId,
         ...buildConnectPaymentMetadata(
-          paymentIntent.transfer_data,
+          connectedAccountId,
           paymentIntent.application_fee_amount,
           created.payment.metadata,
         ),
@@ -1269,8 +1271,10 @@ export const createAppointment = async (input: {
         ...created.payment,
         stripePaymentIntentId: paymentIntent.id,
         status: mappedStatus,
+        stripeAccountId: connectedAccountId,
       },
       clientSecret: paymentIntent.client_secret,
+      stripeAccountId: connectedAccountId,
     };
   } catch (error) {
     // Compensate: delete the orphaned Google Calendar event if the transaction rolled back

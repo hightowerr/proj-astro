@@ -74,6 +74,7 @@ vi.mock("@/lib/stripe", () => ({
     paymentIntents: { cancel: mockPaymentIntentsCancel },
     accounts: { createLoginLink: mockCreateLoginLink },
   }),
+  STRIPE_DASHBOARD_URL: "https://dashboard.stripe.com",
 }));
 
 // -- @/lib/stripe-utils --------------------------------------------------
@@ -479,8 +480,8 @@ describe("Connect webhook — POST", () => {
 
       expect(res.status).toBe(200);
       expect(mockPaymentIntentsCancel).toHaveBeenCalledTimes(2);
-      expect(mockPaymentIntentsCancel).toHaveBeenCalledWith("pi_pending_1");
-      expect(mockPaymentIntentsCancel).toHaveBeenCalledWith("pi_pending_2");
+      expect(mockPaymentIntentsCancel).toHaveBeenCalledWith("pi_pending_1", {}, {});
+      expect(mockPaymentIntentsCancel).toHaveBeenCalledWith("pi_pending_2", {}, {});
       expect(warnSpy).toHaveBeenCalledWith(
         "Suspension sweep complete",
         expect.objectContaining({
@@ -508,7 +509,7 @@ describe("Connect webhook — POST", () => {
       const res = await POST(buildRequest());
 
       expect(res.status).toBe(200);
-      expect(mockPaymentIntentsCancel).toHaveBeenCalledWith("pi_succeeded");
+      expect(mockPaymentIntentsCancel).toHaveBeenCalledWith("pi_succeeded", {}, {});
       expect(warnSpy).toHaveBeenCalledWith(
         "Failed to cancel PaymentIntent during suspension sweep",
         expect.objectContaining({
@@ -549,8 +550,7 @@ describe("Connect webhook — POST", () => {
 
       expect(res.status).toBe(200);
       expect(mockPaymentIntentsCancel).toHaveBeenCalledWith(
-        "pi_already_cancelled"
-      );
+        "pi_already_cancelled", {}, {});
       // No error logged — idempotent cancel succeeds
       expect(errorSpy).not.toHaveBeenCalled();
       expect(warnSpy).toHaveBeenCalledWith(
@@ -818,7 +818,7 @@ describe("Connect webhook — POST", () => {
       const res = await POST(buildRequest());
 
       expect(res.status).toBe(200);
-      expect(mockCreateLoginLink).toHaveBeenCalledWith("acct_connected_1");
+      expect(mockCreateLoginLink).not.toHaveBeenCalled();
       expect(mockSendEmail).toHaveBeenCalledWith(
         expect.objectContaining({
           to: "owner@example.com",
@@ -829,7 +829,7 @@ describe("Connect webhook — POST", () => {
       const emailCall = mockSendEmail.mock.calls[0]![0];
       expect(emailCall.html).toContain("Jane Doe has");
       expect(emailCall.html).toContain("£25.00");
-      expect(emailCall.html).toContain("https://dashboard.stripe.com/test");
+      expect(emailCall.html).toContain("https://dashboard.stripe.com");
       expect(emailCall.text).toContain("Jane Doe has");
       expect(emailCall.text).toContain("£25.00");
     });

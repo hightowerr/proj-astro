@@ -116,3 +116,23 @@ Test file: `tests/anchored/uc-7-rate-limit-booking.test.ts`
 | AC-53 | System answers a refused call with HTTP 429 and a retry hint. | V1 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-53"` |
 | AC-54 | System logs a would-block event and allows the caller while the mode defaults to log. | V2 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-54"` |
 | AC-55 | System answers a refused bookings/create call with HTTP 429 and a retry hint. | V2 | `pnpm vitest run tests/anchored/uc-7-rate-limit-booking.test.ts -t "AC-55"` |
+
+## UC-8 — Merchant Connects Stripe and Takes Deposits by Direct Charge (#151)
+
+| ID | Criterion | Slice | Verification command |
+|----|-----------|-------|----------------------|
+| AC-56 | System creates a new connected account with Stripe responsible for losses and a full dashboard, without a legacy type. | V1 | `pnpm vitest run tests/anchored/uc-8-connect-direct-charges.test.tsx -t "AC-56"` |
+| AC-57 | System gives a connected merchant the Stripe dashboard address without requesting a login link. | V1 | `pnpm vitest run tests/anchored/uc-8-connect-direct-charges.test.tsx -t "AC-57"` |
+| AC-58 | System states that Stripe's processing fee also applies wherever it shows a merchant payout. | V1 | `pnpm vitest run tests/anchored/uc-8-connect-direct-charges.test.tsx -t "AC-58"` |
+| AC-59 | System creates a deposit on the connected account with a 50p fee and no transfer. | V2 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-59"` |
+| AC-60 | System records the connected account on the payment when it creates the deposit. | V2 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-60"` |
+| AC-61 | System returns the connected account with the client secret for a new and a resumed booking. | V2 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-61"` |
+| AC-62 | System loads the payment form for the connected account of the booking. | V2 | `pnpm vitest run tests/anchored/uc-8-connect-direct-charges.test.tsx -t "AC-62"` |
+| AC-63 | System books the appointment when the Connect endpoint receives a payment success event. | V2 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-63"` |
+| AC-64 | System applies failure handling when the Connect endpoint receives a payment failure event. | V2 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-64"` |
+| AC-65 | System flags the payout as held when a direct payment succeeds on a suspended shop. | V2 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-65"` |
+| AC-66 | System refunds a direct deposit on the connected account and returns the application fee. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-66"` |
+| AC-67 | System refunds a payment with no recorded connected account on the platform, as today. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-67"` |
+| AC-68 | System addresses the connected account on cancel, reconcile and expiry calls for a direct payment. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-68"` |
+| AC-69 | System records a refund issued in Stripe and leaves the appointment status unchanged. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-69"` |
+| AC-70 | System marks a direct payment disputed and emails the owner the Stripe dashboard address. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-70"` |

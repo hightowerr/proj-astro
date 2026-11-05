@@ -3,8 +3,15 @@ import Stripe from "stripe";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { getStripeConnectEnv } from "@/lib/env";
-import { appointmentEvents, appointments, customers, processedStripeEvents, shops, user } from "@/lib/schema";
-import { getStripeClient } from "@/lib/stripe";
+import {
+  applyPaymentIntentEvent,
+  isPaymentIntentEvent,
+  runPaymentIntentSideEffects,
+  type PaymentIntentOutcome,
+} from "@/lib/payment-intent-events";
+import { paymentStripeOptions } from "@/lib/payment-stripe-options";
+import { appointmentEvents, appointments, customers, payments, processedStripeEvents, shops, user } from "@/lib/schema";
+import { getStripeClient, STRIPE_DASHBOARD_URL } from "@/lib/stripe";
 import { resolveTransferContext } from "@/lib/stripe-utils";
 
 export const runtime = "nodejs";
@@ -34,9 +41,15 @@ export async function POST(req: Request) {
     return Response.json({ error: "Invalid signature" }, { status: 400 });
   }
 
+  let paymentOutcome: PaymentIntentOutcome | null = null;
   // Stripe PI IDs to cancel after the transaction commits, so we don't hold
   // DB connections open during external network calls.
-  let pendingCancellations: { stripePaymentIntentId: string; shopId: string; paymentId: string }[] = [];
+  let pendingCancellations: {
+    stripePaymentIntentId: string;
+    stripeAccountId: string | null;
+    shopId: string;
+    paymentId: string;
+  }[] = [];
   let pendingDisputeEmail: {
     ownerEmail: string;
     shopName: string;
@@ -45,7 +58,6 @@ export async function POST(req: Request) {
     currency: string;
     customerName: string | null;
     appointmentDate: string | null;
-    stripeAccountId: string;
   } | null = null;
 
   try {
@@ -60,7 +72,9 @@ export async function POST(req: Request) {
         return;
       }
 
-      if (event.type === "account.updated") {
+      if (isPaymentIntentEvent(event)) {
+        paymentOutcome = await applyPaymentIntentEvent(tx, event);
+      } else if (event.type === "account.updated") {
         const account = event.data.object as Stripe.Account;
 
         const shop = await tx.query.shops.findFirst({
@@ -122,6 +136,7 @@ export async function POST(req: Request) {
               )
               .map((p) => ({
                 stripePaymentIntentId: p.stripePaymentIntentId,
+                stripeAccountId: p.stripeAccountId,
                 shopId: shop.id,
                 paymentId: p.id,
               }));
@@ -325,7 +340,6 @@ export async function POST(req: Request) {
                 currency: dispute.currency,
                 customerName,
                 appointmentDate: appointment?.startsAt?.toISOString() ?? null,
-                stripeAccountId: shop.stripeAccountId,
               };
             }
           }
@@ -399,6 +413,44 @@ export async function POST(req: Request) {
             eventId: event.id,
           });
         }
+      } else if (event.type === "charge.refunded") {
+        // A refund made in the merchant's Stripe dashboard (UC-8 BR-8). ShowUp's own
+        // refunds also fire this event, and the amount check makes those a no-op.
+        const charge = event.data.object as Stripe.Charge;
+        const paymentIntentId = typeof charge.payment_intent === "string"
+          ? charge.payment_intent
+          : charge.payment_intent?.id;
+
+        const payment = paymentIntentId
+          ? await tx.query.payments.findFirst({
+              where: (table, { eq: whereEq }) =>
+                whereEq(table.stripePaymentIntentId, paymentIntentId),
+            })
+          : null;
+
+        if (!payment) {
+          console.warn("Refund event could not resolve payment context", {
+            chargeId: charge.id,
+            paymentIntentId,
+            eventId: event.id,
+          });
+        } else if (payment.refundedAmountCents !== charge.amount_refunded) {
+          await tx
+            .update(payments)
+            .set({
+              refundedAmountCents: charge.amount_refunded,
+              refundedAt: new Date(),
+              updatedAt: new Date(),
+            })
+            .where(eq(payments.id, payment.id));
+
+          if (charge.refunded) {
+            await tx
+              .update(appointments)
+              .set({ financialOutcome: "refunded", updatedAt: new Date() })
+              .where(eq(appointments.id, payment.appointmentId));
+          }
+        }
       } else {
         console.warn("Unexpected event type at Connect webhook — check Stripe webhook configuration", {
           eventType: event.type,
@@ -416,6 +468,12 @@ export async function POST(req: Request) {
     return Response.json({ error: "Webhook handler failed" }, { status: 500 });
   }
 
+  // TypeScript cannot track mutations through async closures — cast to restore declared type
+  const committedPaymentOutcome = paymentOutcome as PaymentIntentOutcome | null;
+  if (committedPaymentOutcome) {
+    await runPaymentIntentSideEffects(committedPaymentOutcome);
+  }
+
   // Cancel in-flight PaymentIntents AFTER commit so we don't hold DB
   // connections open during Stripe network calls, and so a Stripe failure
   // can't roll back the already-committed DB state.
@@ -423,9 +481,13 @@ export async function POST(req: Request) {
     const stripe = getStripeClient();
     let cancelledCount = 0;
 
-    for (const { stripePaymentIntentId, shopId, paymentId } of pendingCancellations) {
+    for (const { stripePaymentIntentId, stripeAccountId, shopId, paymentId } of pendingCancellations) {
       try {
-        await stripe.paymentIntents.cancel(stripePaymentIntentId);
+        await stripe.paymentIntents.cancel(
+          stripePaymentIntentId,
+          {},
+          paymentStripeOptions({ stripeAccountId })
+        );
         cancelledCount++;
         console.warn(
           "Cancelled in-flight PaymentIntent for suspended shop",
@@ -462,10 +524,9 @@ export async function POST(req: Request) {
     currency: string;
     customerName: string | null;
     appointmentDate: string | null;
-    stripeAccountId: string;
   } | null;
   if (disputeEmail) {
-    const { ownerEmail, shopName, disputeId, amount, currency, customerName, appointmentDate, stripeAccountId } = disputeEmail;
+    const { ownerEmail, shopName, disputeId, amount, currency, customerName, appointmentDate } = disputeEmail;
 
     const formattedAmount = new Intl.NumberFormat("en-GB", {
       style: "currency",
@@ -478,15 +539,7 @@ export async function POST(req: Request) {
       ? ` for ${new Date(appointmentDate).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}`
       : "";
 
-    // Generate Express Dashboard login link
-    let dashboardUrl = "";
-    try {
-      const stripe = getStripeClient();
-      const loginLink = await stripe.accounts.createLoginLink(stripeAccountId);
-      dashboardUrl = loginLink.url;
-    } catch {
-      dashboardUrl = "https://dashboard.stripe.com";
-    }
+    const dashboardUrl = STRIPE_DASHBOARD_URL;
 
     const html = `<!DOCTYPE html>
 <html lang="en">
