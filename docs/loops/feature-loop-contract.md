@@ -99,9 +99,22 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
   `docs/signals/drift/error-tracking-wave-1.md`.
 - **error-tracking MERGED to master 2026-11-01** as `45151bc` (`--no-ff` merge of `feat/145-error-tracking`,
   7 commits, pushed to `origin/master`). All loop phases are complete (SHAPE → IMPLEMENT → VERIFY →
-  RE-VERIFY → TCs → DRIFT AUDIT → RETRO → MERGE). **Next action: close #145** on GitHub (owner). An optional
+  RE-VERIFY → TCs → DRIFT AUDIT → RETRO → MERGE). **#145 CLOSED on GitHub 2026-11-01.** An optional
   production-error smoke was not run — the DSN is confirmed set and the code path is proven, so it is not
   needed. Shaping: `error-tracking-shape.md`; plan: `V1-plan.md`.
+- **CURRENT LOOP — connect-direct-charges (#151): shape:approved 2026-11-05 (owner). IMPLEMENTED V1 to V3 2026-11-05 on `feat/151-connect-direct-charges`. VERIFY owed in a fresh session.** Rigor: spec-anchored.
+  Confirmed live launch blocker: new-merchant Connect onboarding 500s under the direct-charges + managed-risk platform
+  setup. Owner settled 2026-11-05: R2 re-onboard and keep old refunds; R4 must-have; R8 single staging-proven cutover;
+  full dashboard. Spike done: the v1 `controller` shape on the installed SDK avoids Accounts v2 and an SDK upgrade.
+  Probe P0 confirmed it on the #151 platform. Direct charges also move `payment_intent.*` to the Connect endpoint and require the account on
+  every PaymentIntent and refund call. The merchant now pays Stripe's fee.
+  D5 (fee shift) and D6 (external refund) accepted. The fit check passes.
+  Shaping: `docs/shaping/connect-direct-charges/` (shape, spike, V1 to V3 plans). Use case: UC-8 (AC-56 to AC-70, draft).
+  Registry rows are added at IMPLEMENT. Verify prompt: `docs/shaping/connect-direct-charges/verify-prompt.md`. Wave base: `9b37f0b`. **Next: VERIFY in a fresh session, then staging TC1 to TC5, then the cutover runbook.**
+- **#150 (staging test env): stood up, but the #40/#41/#150 money sweep is BLOCKED on #151.** 9 staging-scoped
+  env vars set; staging deployed manually (`vercel deploy --force` + `vercel alias set` — only `master`
+  auto-deploys here). Runbook + gotchas (SSO bypass param, Turbopack stale-cache, alias) live in #150.
+  **#147/#148/#149 (error-tracking TCs) CLOSED — all passed.**
 - **The test-filter defect is fixed**: the describe block carries no AC identifier, and all eight commands
   were checked to report `1 passed | 7 skipped`. **The same defect was live in UC-1 and is now fixed** —
   `(AC-1 to AC-7)`, `(AC-8 to AC-11)` and `(AC-12 to AC-15)` meant AC-1, AC-7, AC-8, AC-11, AC-12 and AC-15

@@ -2223,3 +2223,69 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   Preview environment (scoped to `staging`), create test webhooks pointing at the staging URL, redeploy the
   preview. Then run the sweep.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-05] manual-test + discovery + shape kickoff | #150 sweep → found #151 (Connect v2 launch blocker)
+
+- **Picked up**: run the #150 staging smoke test (money sweep prerequisite), one instruction at a time.
+- **Staging env, stood up (assisted)**: all 9 staging-scoped env vars set (Stripe test keys, both webhook
+  secrets, Polar sandbox token/secret/product-ids; `POLAR_SANDBOX=true` at Preview). Learnings, now in #150:
+  only `master` auto-deploys (staging push does not deploy); the Turbopack build error
+  (`@vercel/turbopack-next/internal/font/google/font`) was a stale cache, fixed by `vercel deploy --force`;
+  a CLI deploy does not claim the `*-git-staging-*` alias, so `vercel alias set` was needed; SSO protection
+  needs `?x-vercel-protection-bypass=<secret>` on webhook URLs.
+- **Smoke test blocked → #151 found**: a booking on cloned shop `trimz` confirmed **free** (no Connect →
+  no deposit). Neon `astro/test` query: 7 shops, only `tester`/`trimz` Connect-complete but both carry
+  **live** `acct_` ids (prod clone) — unusable under test keys. So no test-Connected shop exists; tried to
+  onboard one via #40. Registration first failed **"Invalid origin"** (Better Auth trusts `VERCEL_BRANCH_URL`,
+  which a CLI deploy does not set; worked around by browsing the per-deployment hash URL). Then Connect
+  onboarding 500'd: **`accounts.create({ type: "express" })` rejected** — platform is configured for direct
+  charges + Stripe-managed losses (`losses_collector: stripe`, Accounts v2), mismatching the app's legacy
+  Express + destination-charge integration. **Platform setup says it affects live mode → launch blocker.**
+- **Filed #151** (bug) with full root cause, repro, prod-risk, and fix options. (A) dashboard revert ruled
+  out (no self-serve loss-liability toggle). Fix is (B): migrate to direct charges + Accounts v2.
+- **Also this session**: closed #147/#148/#149 (error-tracking TCs passed); created + rewrote **#150**
+  (staging env runbook with the gotchas above).
+- **Started SHAPE for #151** — new loop `connect-direct-charges`. Frame + draft R (R0–R8) + shapes
+  (CURRENT / A direct-charges+Accounts v2 / B revert-config) + spike (S1–S10) written to
+  `docs/shaping/connect-direct-charges/`. Shape A's parts are all ⚠️ (mechanics unverified) → **spike owed
+  before detailing**. **No `shape:approved`.**
+- **Could not resolve (deferred to a fresh session, owner's choice)**: run the spike (map the current money
+  path + verify Accounts v2 / direct-charge mechanics against the installed Stripe SDK), then detail Shape A,
+  fit-check vs R, and seek `shape:approved`. R is still DRAFT (R2/R4/R8 open). The #40/#41/#150 sweep stays
+  **blocked on #151**.
+- **Shaping minutes**: ~20 (frame + R + shapes + spike scaffold). **Ambiguity stops**: 0.
+
+## [2026-11-05] shape | connect-direct-charges (#151) — R negotiated, spike run, Shape A detailed, gate owed
+
+- **Picked up**: negotiate R, run spike S1 to S10, detail Shape A, fit-check, seek `shape:approved`.
+- **R negotiated (owner)**: R2 re-onboard and keep old refunds; R4 must-have; R8 single staging-proven cutover, no flag;
+  full dashboard (generally available), not Express (public preview). Added R0.1, R1.1, R3.1.
+- **Spike findings**: Managed risk accepts v1 `controller.losses.payments`, so Accounts v2 and an SDK jump (16 to 23) may
+  not be needed. Test-mode probes on the installed SDK confirmed the account shape, direct PI with 50p fee, and header
+  routing (`resource_missing` without it). `card_payments` needs `transfers`. On a full dashboard, `createLoginLink`,
+  `account_update` links and `fees.payer: application` all fail. Probe accounts were deleted.
+- **Blast radius larger than the draft**: 11 PaymentIntent or refund call sites need the account, `payment_intent.*` moves
+  to the Connect route, and the payment form must load per account.
+- **Did**: wrote spike findings, shape doc (Detail A, fit check), UC-8 draft (AC-56 to AC-70), V1 to V3 plans, and friction
+  `local-stripe-key-is-a-different-platform`. No application code changed. No commit.
+- **Could not resolve (owner)**: probe P0. The `.env` key is "Astro sandbox", where legacy `type: "express"` succeeds, so
+  it is not the #151 platform. The staging key is sensitive and pulls empty. R0 stays ❌. D5 (merchant pays Stripe's fee,
+  including on refunded deposits) and D6 (external refund leaves appointment status) are owed at the gate.
+- **Shaping minutes**: ~45. **Ambiguity stops**: 1 (four R decisions asked and answered).
+- **Update, same session — P0 PASS (owner-run)**: platform `acct_1Sy8cRBhS78eeISH` ("Astro"), test mode. `type: "express"`
+  fails with the #151 error. The v1 `controller` shape, direct PI and onboarding link all succeed. A1-A selected, flag
+  cleared, R0 ✅. Only D5 and D6 block the gate. The temporary key file is deleted.
+
+## [2026-11-05] implement | connect-direct-charges (#151) V1 to V3, VERIFY owed
+
+- **Picked up**: `shape:approved` by the owner, with D5 and D6 accepted. Branch `feat/151-connect-direct-charges`.
+- **V1**: account creation uses the managed-risk `controller`, full dashboard. Dashboard routes return `STRIPE_DASHBOARD_URL`. Fee copy names Stripe's fee.
+- **V2**: `payments.stripe_account_id`, `paymentStripeOptions`, direct PI, per-account `loadStripe`, and `payment-intent-events.ts` shared by both webhook routes.
+- **V3**: cancel, reconcile, resume, refund, expiry and sweep route through the helper. Connect route handles `charge.refunded`. Dispute email uses the dashboard address. Cutover runbook written.
+- **Gates**: `pnpm typecheck` clean, `pnpm lint` 0 errors and the 2 pre-existing warnings, `pnpm test:anchored` 87/87 at last run. Blocklist script needs commits, so its grep ran on the working diff: clean. The implementer did not self-verify (rule 1).
+- **Full suite**: 2 failures, both also fail on a clean `origin/master` worktree: `appointments/route.test.ts` ("creates an appointment"), `email-template-rendering.test.ts`. Not touched.
+- **Caught**: `db:generate` added a `connect_prompt_events_shown_unique` index that `0048` already created, because the snapshot had drifted. It would fail `db:migrate`, and `pnpm build` runs that first. Removed it and renamed the file `0051_payment_stripe_account_id`. Applied to the test database only (host pinned). Not applied to staging or production.
+- **Divergences for DRIFT AUDIT (all PLAN layer)**: helper in its own module; second criteria file and `.tsx`; `stripeRefundId` stays null on external refund; plan file lists corrected.
+- **Could not resolve**: VERIFY, TC1 to TC6, cutover. Committed on the owner's instruction, not pushed. Staged paths checked against the plans (rule 15): none outside. `connect-card.tsx:74` keeps a stale "Express Dashboard" comment, outside the plans.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
