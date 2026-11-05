@@ -14,7 +14,7 @@ A multi-tenant appointment booking and no-show risk management system for servic
 | ORM | Drizzle 0.44.7 + postgres.js 3.4.8 | Schema, queries, migrations |
 | Database | PostgreSQL 18 (pgvector image) | Primary data store; advisory locks for job concurrency |
 | Auth | Better Auth 1.4.18 | Email/password, session management, rate limiting |
-| Payments | Stripe 16.12.0 (API v2024-06-20) | Payment intents, refunds, webhook processing, Connect Express (destination charges) |
+| Payments | Stripe 16.12.0 (API v2024-06-20) | Payment intents, refunds, webhook processing, Connect **direct charges** with Stripe-managed risk and a full dashboard (UC-8, #151) |
 | Billing | Polar (@polar-sh/better-auth + @polar-sh/sdk) | Subscription lifecycle, checkout, customer portal, webhook events |
 | SMS | Twilio (REST API, no SDK) | Reminders, confirmations, slot recovery offers, inbound handling |
 | Email | Resend 6.4.1 | Transactional email delivery |
@@ -75,9 +75,9 @@ A multi-tenant appointment booking and no-show risk management system for servic
 | `/api/auth/sign-out-orphan` | Clears session when user row deleted from DB | Handles stale sessions where DB user is gone | `src/app/api/auth/sign-out-orphan/route.ts` |
 | `/api/jobs/offer-loop` | Uses `x-internal-secret` (not `x-cron-secret`) | Called internally by other jobs, not by Vercel Cron | `src/app/api/jobs/offer-loop/route.ts` |
 | `/manage/[token]/*` | Token-based auth, no session required | Customer self-service via hashed manage token | `src/app/api/manage/[token]/cancel/route.ts` |
-| `/api/stripe/webhook` | Stripe signature validation, dedup via `processedStripeEvents` | Idempotent; triggers calendar sync + SMS + offer loop on payment success | `src/app/api/stripe/webhook/route.ts` |
-| `/api/stripe/connect-webhook` | Connect-specific webhook, separate signing secret (`STRIPE_CONNECT_WEBHOOK_SECRET`) | Handles `account.updated`, `transfer.created`, `transfer.reversed`, `transfer.updated`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` | `src/app/api/stripe/connect-webhook/route.ts` |
-| `/api/settings/stripe-connect/*` | Connect account lifecycle (create, status, dashboard, refresh) | Express account creation, Account Link generation, status polling | `src/app/api/settings/stripe-connect/*/route.ts` |
+| `/api/stripe/webhook` | Stripe signature validation, dedup via `processedStripeEvents` | **Platform account only — payments taken before the #151 cutover.** `payment_intent.*` handling moved to the shared `payment-intent-events.ts` module (UC-8). Idempotent; triggers calendar sync + SMS + offer loop on payment success | `src/app/api/stripe/webhook/route.ts` |
+| `/api/stripe/connect-webhook` | Connect-specific webhook, separate signing secret (`STRIPE_CONNECT_WEBHOOK_SECRET`) | **Direct-charge payment events now arrive here.** Handles `payment_intent.succeeded`, `payment_intent.payment_failed`, `payment_intent.canceled` (via the shared `payment-intent-events.ts` module), `charge.refunded` (external refund, UC-8 BR-8), `account.updated`, `transfer.created`, `transfer.reversed`, `transfer.updated`, `charge.dispute.created`, `charge.dispute.updated`, `charge.dispute.closed` | `src/app/api/stripe/connect-webhook/route.ts` |
+| `/api/settings/stripe-connect/*` | Connect account lifecycle (create, status, dashboard, refresh) | Direct-charge account creation under a managed-risk `controller` (no legacy `type`), `account_onboarding` link generation, status polling. `dashboard` returns `STRIPE_DASHBOARD_URL` — `createLoginLink` fails on a full dashboard (UC-8 A1, A2) | `src/app/api/settings/stripe-connect/*/route.ts` |
 | `/api/twilio/inbound` | HMAC-SHA1 signature validation, returns TwiML XML | "YES" accepts slot offer; "STOP" opts out of SMS | `src/app/api/twilio/inbound/route.ts` |
 | `/api/connect-prompt-event` | Logs `shown`/`clicked` events for deferred Connect card. Dedup: only one `shown` per shop. | Fire-and-forget from client components — logging failure must not block page render | `src/app/api/connect-prompt-event/route.ts` |
 | `/app/app/page.tsx` | Shows `OnboardingFlow` if shop is null, else `AtelierDashboard` | Conditional rendering based on shop existence | `src/app/app/page.tsx` |
@@ -218,12 +218,12 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 3. Upsert customer by (shopId, phone), load or compute tier score
 4. Apply tier pricing override → determine `paymentRequired` + `amountCents`
 4b. Clamp deposit to platform floor (£1) if sub-minimum after tier/event-type overrides
-5. Create Stripe payment intent (if payment required) → store in `payments`
+5. Create Stripe payment intent (if payment required) **on the shop's connected account** (direct charge, 50p `application_fee_amount`, no `transfer_data`/`on_behalf_of`; fee waived at or under 50p) → store in `payments` with `stripe_account_id` (UC-8 A4). A shop with no complete Connect account charges on the platform, with no fee.
 6. Insert `appointments` (status: pending) + `appointmentEvents` (type: created) in transaction
 7. Generate manage token (SHA256 hash stored, raw returned once)
 8. Return `clientSecret` + `manageToken` to frontend
 9. Frontend captures payment via Stripe Elements
-10. Stripe fires `payment_intent.succeeded` → webhook updates status to `booked`, sends SMS, syncs calendar
+10. Stripe fires `payment_intent.succeeded` → **for a direct charge this arrives at `/api/stripe/connect-webhook`** (a pre-cutover platform payment arrives at `/api/stripe/webhook`); both routes run the shared `payment-intent-events.ts`, which updates status to `booked`, sends SMS, syncs calendar (UC-8 BR-6)
 
 ### Cancellation (Self-Service)
 
@@ -271,7 +271,7 @@ it resolves no appointment dated before the floor, so no pre-floor backlog is re
 1. Customer's card issuer opens dispute → Stripe fires `charge.dispute.created`
 2. Connect webhook looks up payment via `stripePaymentIntentId`
 3. Sets `financialOutcome: "disputed"`, inserts `"dispute_opened"` event
-4. Sends notification email to shop owner (after DB commit) with Express Dashboard link
+4. Sends notification email to shop owner (after DB commit) with the Stripe dashboard address (`STRIPE_DASHBOARD_URL`; UC-8 A9)
 5. `charge.dispute.updated` → `console.warn` with status changes
 6. `charge.dispute.closed` → if won, revert to `financialOutcome: "settled"`; if lost, remains `"disputed"`
 
@@ -395,6 +395,8 @@ it resolves no appointment dated before the floor, so no pre-floor backlog is re
 37. **Public booking-create routes pass through `checkBookingRateLimit` before any side effect, and the limiter is fail-open** — `POST /api/bookings/create` and `POST /api/appointments` both create a booking (and the no-payment path sends SMS/email synchronously), so each calls `checkBookingRateLimit(req, phone)` (`src/lib/rate-limit.ts`) after validation and the shop lookup and before `createAppointment`. The limiter reuses the house fixed-window pattern (`INCR`+`EXPIRE` on `getRedisClient()`) and **fails open** on any Redis error — a limiter fault never blocks a paying customer. It keys by IP (`x-forwarded-for` first hop) and by the normalized phone, and runs in `log` mode (the default when `RATE_LIMIT_MODE` is unset) or `enforce`. A new public route that creates a booking must call the guard, or it is an unlimited twin. `tests/anchored/uc-7-rate-limit-booking.test.ts` AC-47 to AC-53 (UC-7 BR-1 to BR-7, #140).
 
 38. **Unhandled server and client errors route to Sentry through DSN-guarded, fail-open capture, and no event leaves with customer personal data** — `register()` in `src/instrumentation.ts` calls `checkEnv()` (fail-closed, invariant 29) and then `initSentry()`, which returns early when neither `SENTRY_DSN` nor `NEXT_PUBLIC_SENTRY_DSN` is set, so a missing key never crashes the boot. `onRequestError = Sentry.captureRequestError` captures server request errors; `src/instrumentation-client.ts` initializes the browser SDK and `src/app/error.tsx` / `src/app/global-error.tsx` report through `Sentry.captureException`. Every `Sentry.init` wires `beforeSend` to `scrubEvent` (`src/lib/error-scrub.ts`), which redacts phone and email across the message, each exception value, `request` query and data, and every breadcrumb message and `data`; `deepRedact` recurses nested breadcrumb `data` and object request bodies, because Sentry's console-breadcrumb integration keeps a logged `Error` under `breadcrumbs[].data.arguments`. A new `Sentry.init` must wire the same `beforeSend`, or client PII leaks with no gate to catch it (verify flag F2, carried). `global-error.tsx` styles inline with Atelier Light so it renders without app CSS. `tests/anchored/error-tracking.test.ts` (R5 fail-open boot, R6 scrub + deep scrub, #145).
+
+39. **Every Stripe call for a payment passes through `paymentStripeOptions(payment)`** — a direct charge lives on the shop's connected account, so each `paymentIntents.create`/`.retrieve`/`.cancel` and `refunds.create` for a payment must name that account. `paymentStripeOptions` in `src/lib/payment-stripe-options.ts` returns `{ stripeAccount }` for a payment with a `stripe_account_id`, or `{}` for a null account (a platform payment, or one taken before the #151 cutover — BR-4). Spread it into the call's request options. A new payment call that skips it charges or refunds on the wrong account and fails with `resource_missing`. A direct refund sets `refund_application_fee: true` and no `reverse_transfer`; a null-account refund keeps the pre-wave `reverse_transfer` plus fallback logic unchanged. The one option-less `charges.retrieve` in `stripe-utils.ts` is legacy `transfer.*` handling, whose source charge sits on the platform. `tests/anchored/uc-8-connect-payments.test.ts` AC-59, AC-66, AC-68 (UC-8 BR-3, BR-4, #151).
 
 ## 11. Codebase Quality Assessment
 

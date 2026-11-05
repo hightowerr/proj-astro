@@ -24,6 +24,11 @@ export interface TierPricingResult {
  * TRIPWIRE: When multi-currency ships (roadmap.md), this must become
  * currency-aware. JPY has no subunit: ¥100 ≈ 50p. Also review if the
  * platform fee changes from flat 50p to percentage-based.
+ *
+ * FEE MODEL (UC-8, #151): deposits charge directly on the shop's connected
+ * account. The platform keeps a flat 50p application fee, waived at or under
+ * 50p. The merchant's account pays Stripe's processing fee, and keeps paying
+ * it on a refunded deposit (the refund returns only the 50p application fee).
  */
 export const PLATFORM_MINIMUM_DEPOSIT_CENTS = 100;
 

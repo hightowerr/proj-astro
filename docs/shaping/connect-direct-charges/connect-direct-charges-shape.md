@@ -1,7 +1,9 @@
 # Shaping — Stripe Connect: direct charges + managed risk (#151)
 
 **Status:** **shape:approved 2026-11-05 (owner).** Shape A, A1-A. Fit check passes. IMPLEMENTED 2026-11-05 on
-`feat/151-connect-direct-charges`. VERIFY owed.
+`feat/151-connect-direct-charges`. **VERIFY PASS WITH FLAGS + DRIFT AUDIT + RETRO applied 2026-11-05.** TC1 to
+TC6 BLOCKED on staging; #151 stays OPEN. Verify report: `verify.md`. Drift:
+`docs/signals/drift/connect-direct-charges-wave-1.md`.
 
 **Rigor:** spec-anchored (payment state, payouts). **Use case:** [UC-8](../../use-cases/UC-8-connect-direct-charges.md).
 **Spike:** [spike.md](./spike.md). **Plans:** [V1](./V1-plan.md), [V2](./V2-plan.md), [V3](./V3-plan.md).

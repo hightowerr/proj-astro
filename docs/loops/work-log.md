@@ -2289,3 +2289,23 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: VERIFY, TC1 to TC6, cutover. Committed on the owner's instruction, not pushed. Staged paths checked against the plans (rule 15): none outside. `connect-card.tsx:74` keeps a stale "Express Dashboard" comment, outside the plans.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
 
+
+## [2026-11-05] verify | connect-direct-charges (#151) V1 to V3 — PASS WITH FLAGS
+
+- **Picked up**: VERIFY in a fresh session from `docs/shaping/connect-direct-charges/verify-prompt.md`. Branch `feat/151-connect-direct-charges`, `HEAD` `f50a61f`, wave base `9b37f0b`. Independent verifier, no self-verify.
+- **Did**: ran the four gates, six adversarial checks and four discrimination mutations. Wrote `docs/shaping/connect-direct-charges/verify.md`. No source changed permanently; each mutation restored by ref; working tree clean and `HEAD` intact at the end.
+- **Test DB isolation**: confirmed before any write — `.env.test.local` host differs from `.env.local` host.
+- **Gates**: `pnpm check` 0 errors and the 2 expected warnings; `BASE=9b37f0b pnpm blocklist` pass (4 commits); `pnpm test:anchored` 87/87 across 12 files; AC-56 to AC-70 each exit 0 and select one test.
+- **Adversarial**: all six hold. Every connected-payment Stripe call addresses the account; the one option-less `charges.retrieve` is pre-wave `transfer.*` on the platform. Webhook-to-booked needs no `transfer_data`. The null-account refund path is the pre-wave logic plus a no-op `{}` spread. The migration is one nullable `ADD COLUMN`; the journal only appends idx 49. `charge.refunded` is idempotent by amount and never writes appointment status. All three merchant money strings carry BR-7.
+- **Discrimination**: all four mutations fail the right criteria and restore clean — `paymentStripeOptions` to `{}` fails AC-59/66/68; `transfer_data` back fails AC-59; no `isPaymentIntentEvent` branch fails AC-63/64/65; no `refund_application_fee` fails AC-66.
+- **Could not resolve (BLOCKED)**: TC1 to TC6 need the staging preview, #151 test keys and the runbook webhook events. **#151 stays OPEN.** Next: owner runs TC1 to TC5 on staging, the cutover runbook, then TC6 live; then DRIFT AUDIT and RETRO.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-05] drift-audit + retro | connect-direct-charges (#151)
+
+- **Picked up**: VERIFY PASS WITH FLAGS from the same session. Ran Phase 4 (DRIFT AUDIT) then Phase 5 (RETRO).
+- **DRIFT AUDIT**: 3 divergences, all EVOLUTION, **0 SHORTCUT (0%)**. D1 `paymentStripeOptions` in its own module, returns `{}` (testability; recorded "As built"). D2 external `charge.refunded` leaves `stripeRefundId` null (BR-8 still met; already-refunded path resolves a later cancel). D3 migration renamed to 0051 with a fresh snapshot after `db:generate` replayed a journaled index (caught, never shipped). O1 (not counted): stale "Express Dashboard" comment in out-of-wave `src/components/dashboard/connect-card.tsx:74`. No SPEC movement, so the gate stays approved and no re-verification is owed. Drift doc: `docs/signals/drift/connect-direct-charges-wave-1.md`.
+- **RETRO**: applied all six queued architecture-context updates — `architecture-context.md` §2 stack, §4 webhook table rows, §7 Booking Creation + Dispute Handling, §10 invariant 39 (`paymentStripeOptions`); `env-setup.md` (direct-charge platform per environment + Connect webhook subscriptions); `current-issues.md` (processing fee now borne by the merchant, D5); `tier-pricing.ts` comment and `product-rules.md` (direct-charge fee economics). Marked the UC-8 queued-updates section applied. Reuse recorded on `extract-for-testability`, `guard-by-construction`, `planned-divergence-in-slice-plan`; no new pattern. Friction `drizzle-generate-replays-journaled-index.md` already logged (CODEBASE, not LOOP — no vault copy).
+- **Gates after RETRO**: `pnpm check` 0 errors and the 2 pre-existing warnings (the only source edit is the `tier-pricing.ts` comment). CLAUDE.md 72 lines, under the 150 budget — no prune.
+- **Could not resolve (BLOCKED, owner)**: TC1 to TC6 and the cutover runbook. **#151 stays OPEN.** The loop is complete for the code and context; the merge is runbook step 5 (owner approval).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

@@ -1,7 +1,7 @@
 # UC-8 — Merchant Connects Stripe and Takes Deposits by Direct Charge
 
 **Rigor:** spec-anchored. **Issue:** #151. **Shaping:** [connect-direct-charges-shape.md](../shaping/connect-direct-charges/connect-direct-charges-shape.md).
-**Status:** **shape:approved 2026-11-05 (owner).** Shape A, A1-A. Probe P0 passed. D5 and D6 accepted. IMPLEMENTED 2026-11-05 on `feat/151-connect-direct-charges` (V1 to V3). VERIFY owed in a fresh session. #151 stays OPEN.
+**Status:** **shape:approved 2026-11-05 (owner).** Shape A, A1-A. Probe P0 passed. D5 and D6 accepted. IMPLEMENTED 2026-11-05 on `feat/151-connect-direct-charges` (V1 to V3). **VERIFY PASS WITH FLAGS 2026-11-05 (fresh session); DRIFT AUDIT (3 EVOLUTION, 0 SHORTCUT) + RETRO applied 2026-11-05.** TC1 to TC6 BLOCKED on staging, so **#151 stays OPEN** pending the owner's staging checks and cutover runbook.
 
 ## Actors
 
@@ -103,11 +103,11 @@ Run on the staging preview with the #151 platform's test keys.
 | TC5 | The merchant refunds in their Stripe dashboard. ShowUp shows the refund, and the appointment status holds. |
 | TC6 | One real onboarding in live mode, as #40 already requires. |
 
-## Architecture Context Updates Needed (apply in RETRO)
+## Architecture Context Updates Needed (APPLIED in RETRO 2026-11-05)
 
-1. `architecture-context.md`: replace "Connect Express (destination charges)" and the webhook table rows.
-2. `architecture-context.md` §10: a new invariant — every Stripe call for a payment passes through `paymentStripeOptions`.
-3. `architecture-context.md` §7: payment success now arrives on the Connect endpoint.
-4. `env-setup.md`: name the Stripe platform per environment, and list the Connect webhook event subscriptions.
-5. `current-issues.md`: update "Stripe processing fee not recoverable on refund" — the merchant now bears it.
-6. `tier-pricing.ts` comment and `product-rules.md`: restate fee economics.
+1. ✅ `architecture-context.md`: replaced "Connect Express (destination charges)" (§2 stack) and the §4 webhook table rows (Connect endpoint now lists the `payment_intent.*` + `charge.refunded` events; platform endpoint marked pre-cutover-only).
+2. ✅ `architecture-context.md` §10: invariant 39 — every Stripe call for a payment passes through `paymentStripeOptions`.
+3. ✅ `architecture-context.md` §7: Booking Creation steps 5 and 10 — deposit charges on the connected account; payment success arrives on the Connect endpoint (BR-6). Dispute Handling step 4 uses `STRIPE_DASHBOARD_URL`.
+4. ✅ `env-setup.md`: named the direct-charge platform per environment and listed the Connect webhook event subscriptions.
+5. ✅ `current-issues.md`: updated "Stripe processing fee not recoverable on refund" — the merchant now bears it (D5).
+6. ✅ `tier-pricing.ts` comment and `product-rules.md`: restated the direct-charge fee economics.
