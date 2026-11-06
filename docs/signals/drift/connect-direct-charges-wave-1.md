@@ -89,3 +89,12 @@ both through adversarial checks rather than trusting the plan text.
 - No new pattern. The BR-3 routing is a `guard-by-construction` instance, now pinned as an invariant.
 - Friction already logged: `drizzle-generate-replays-journaled-index.md` (CODEBASE). No LOOP-root friction, so
   no vault copy.
+
+## Post-audit addition, 2026-11-06: V4 (BR-10, AC-71)
+
+- **Layer**: SPEC. **Label**: EVOLUTION, with owner re-approval.
+- **What**: VERIFY flag F2 read a platform charge on an incomplete shop as a guard. It was a defect:
+  `POST /api/bookings/create` omitted `paymentsEnabled`, breaking invariant 16. The defect predates the wave.
+- **Why no gate caught it**: UC-8's criteria tested `createAppointment`, and not the public route's wiring.
+- **Action**: One-line fix, BR-10 and AC-71, which walks the real route. Re-verify owed.
+

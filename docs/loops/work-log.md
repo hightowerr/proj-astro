@@ -2309,3 +2309,12 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Gates after RETRO**: `pnpm check` 0 errors and the 2 pre-existing warnings (the only source edit is the `tier-pricing.ts` comment). CLAUDE.md 72 lines, under the 150 budget — no prune.
 - **Could not resolve (BLOCKED, owner)**: TC1 to TC6 and the cutover runbook. **#151 stays OPEN.** The loop is complete for the code and context; the merge is runbook step 5 (owner approval).
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-06] implement | connect-direct-charges (#151) V4 — public route derives Connect status
+
+- **Picked up**: VERIFY flag F2. The report called it a guard. Reading the callers showed that `POST /api/bookings/create` omits `paymentsEnabled`, which breaks invariant 16.
+- **Decision (owner)**: fix before staging. Spec EVOLUTION: BR-10, AC-71.
+- **Did**: wrote AC-71 against the real route, saw it fail, added the one-line fix, saw it pass. Added the V4 plan and the re-verify section of the verify prompt. Moved the issue to Resolved. Added a drift note.
+- **Could not resolve**: re-verify (fresh session, rule 1), then staging TC1 to TC5 and the cutover runbook.
+- **Shaping minutes**: 0. **Ambiguity stops**: 1 (F2, logged and answered).
+

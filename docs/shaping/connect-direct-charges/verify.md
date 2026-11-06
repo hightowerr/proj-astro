@@ -151,3 +151,119 @@ Each criterion walks its own defect path. No criterion is vacuous.
 **PASS WITH FLAGS.** Four gates green, fifteen criteria exit 0 and isolate, six adversarial checks hold,
 and all four discrimination mutations fail the right criteria and restore clean. The only open item is the
 staging human-check set (F1), so **#151 stays OPEN** pending TC1 to TC6 and the cutover runbook.
+
+---
+
+# RE-VERIFY — independent fresh session, 2026-11-06
+
+**Verdict: PASS WITH FLAGS.** This confirms the 2026-11-05 verdict above. A second independent verifier
+re-ran the full prompt in a fresh session. No source file changed permanently. Every discrimination
+mutation was restored by `git checkout HEAD -- <path>`. Working tree clean at the end, `HEAD` at
+`c109212`.
+
+**Wave base:** `9b37f0b`. **Wave commits since base:** 5 (`c7d535c` docs, `cd44fed` feat, `24e611a`
+feat, `f50a61f` docs, `c109212` docs). Only `cd44fed` and `24e611a` change `src`/`drizzle`.
+**Branch:** `feat/151-connect-direct-charges`.
+
+**Source identical to the originally-verified tip.** Between `f50a61f` (original VERIFY) and `c109212`,
+the only non-doc change is `src/lib/tier-pricing.ts` (+5 lines), a RETRO docblock stating the UC-8 fee
+model — comment only, no executable change. The original green therefore carries; every gate, check and
+mutation was re-run anyway.
+
+**Test database isolation confirmed before any write.** `.env.test.local` host (`ep-winter-bonus-abqpcqv2`)
+differs from `.env.local` host (`ep-jolly-sun-ab0x2lpf-pooler`).
+
+## Gates
+
+| # | Gate | Result |
+|---|------|--------|
+| 1 | `pnpm check` | **PASS.** 0 errors. Exactly the 2 expected warnings — `services/actions.ts` and `messages.ts`, both `import/order`, pre-existing. |
+| 2 | `BASE=9b37f0b pnpm blocklist` | **PASS.** 5 commits checked (one more than the original run, the extra being docs commit `c109212`). No `--color-` or `var(--color-` token in the `src` diff. |
+| 3 | `pnpm test:anchored` | **PASS.** 12 files, 87 tests. |
+| 4 | AC-56 to AC-70 | **PASS.** Each registry command exits 0 and selects one test. |
+
+Gate 4 selection re-confirmed empirically: `uc-8-connect-direct-charges.test.tsx` criteria report
+`1 passed | 3 skipped`; `uc-8-connect-payments.test.ts` criteria report `1 passed | 10 skipped`. One test
+per criterion, so the isolation invariant holds for UC-8.
+
+## Adversarial checks
+
+1. **Every Stripe call for a payment addresses the account (BR-3). PASS.** Thirteen call sites take a
+   payment, PaymentIntent or charge id. Ten pass `paymentStripeOptions(payment)` or an equivalent
+   `{ stripeAccount }`: `appointments.ts:1223` create; `stripe-refund.ts:80` retrieve and `:227` refund;
+   `confirmation.ts:386` refund; `cancel/route.ts:162` retrieve, `:209` cancel, `:226` retrieve;
+   `connect-webhook/route.ts:486` sweep cancel (account from the pending list, built from the payment row);
+   `bookings/[bookingId]/route.ts:98` resume retrieve; `reconcile/route.ts:62` retrieve. Three carry no
+   account and all are correct, because the payment lives on the platform (BR-4): `stripe-refund.ts:207`
+   and `:255` sit inside the `!isDirectCharge` branch (the `:255` fallback is gated on `usedConnect`, which
+   requires `!isDirectCharge`), and `stripe-utils.ts:35` is pre-wave `transfer.*` handling, unchanged by the
+   wave — a direct charge creates no platform transfer, so this path never serves a connected payment.
+2. **A paid direct deposit reaches `booked` with no `transfer_data`. PASS.** The Connect route verifies the
+   signature, dedups on `processedStripeEvents`, then routes `payment_intent.succeeded` through
+   `isPaymentIntentEvent` to `applyPaymentIntentEvent` → `handlePaymentIntent`, which finds the payment by
+   PaymentIntent id and sets the appointment `booked`. No step on that path reads `transfer_data`; it
+   appears only in the suspended-shop guard, which reads `event.account` first and uses
+   `transfer_data.destination` only as a legacy fallback, after `booked` is set.
+3. **A null-account payment follows the pre-wave refund logic, including the reverse-transfer fallback.
+   PASS.** The `9b37f0b..HEAD` diff of `stripe-refund.ts` shows the `!isDirectCharge` branch keeps the
+   pre-wave path: retrieve the PaymentIntent, detect `transfer_data.destination`, set `reverse_transfer`
+   plus `refund_application_fee`, and keep the ungated reverse-transfer fallback. The only null-path
+   additions spread `paymentStripeOptions`, which returns `{}` for a null account, so platform behaviour is
+   unchanged.
+4. **The migration is additive and replays nothing. PASS.** `0051_payment_stripe_account_id.sql` is one
+   statement — `ALTER TABLE "payments" ADD COLUMN "stripe_account_id" text;` — nullable, no default, no
+   rewrite. `_journal.json` appends only idx 49; the diff touches no existing entry. `0049_snapshot.json`
+   is a new file (drizzle names snapshots by journal idx, so idx 49 → `0049`). Git status: both new files
+   added, journal modified by append only.
+5. **A `charge.refunded` from a ShowUp refund cannot corrupt state, in either arrival order. PASS.** The
+   branch finds the payment by PaymentIntent id, no-ops when `refundedAmountCents` already equals
+   `charge.amount_refunded` (BR-9), and never writes `appointments.status` (D6). ShowUp-refund-first: the
+   full amount is already persisted, so the later event equals it and is a no-op. Event-first: the event
+   sets `refundedAmountCents` and, on a full refund, `financialOutcome = refunded`, leaving `stripeRefundId`
+   null; a later ShowUp cancel does not early-return, reaches Stripe, and resolves the full case through the
+   already-refunded path, while a remaining-amount mismatch surfaces as an error. Replay is also blocked by
+   the `processedStripeEvents` dedup.
+6. **Each merchant-facing money string carries BR-7. PASS.** Three disclosures name Stripe's processing
+   fee: `payment-card.tsx` "Your payout before Stripe&apos;s fee" (the one payout figure);
+   `stripe-connect-card.tsx` StartView "A 50p platform fee applies per booking deposit. Stripe&apos;s
+   processing fee also applies."; ConnectedView "50p per booking deposit, plus Stripe&apos;s processing
+   fee". Other `payout` strings are status text, not figures.
+
+Supporting: `accounts.create` carries no top-level `type` — `controller.losses.payments: "stripe"`,
+`fees.payer: "account"`, `stripe_dashboard.type: "full"`, `requirement_collection: "stripe"`, with
+`card_payments` and `transfers` requested (AC-56, BR-1). No `createLoginLink` call remains in `src/` except
+the test mock that asserts it is **not** called. `STRIPE_DASHBOARD_URL` backs the dashboard route, the
+create-account complete branch and the dispute email (AC-57, AC-70).
+
+## Discrimination
+
+Each mutation failed the expected criterion and restored clean (`git status` empty after each).
+
+| Mutation | Criteria that failed | Criteria that held |
+|----------|----------------------|--------------------|
+| `paymentStripeOptions` returns `{}` always | AC-59, AC-66, AC-68 | AC-60 (reads the persisted column, not the helper) |
+| Add `transfer_data` back to the PI params | AC-59 | AC-60 |
+| Remove the `isPaymentIntentEvent` branch | AC-63, AC-64, AC-65 | — |
+| Remove `refund_application_fee` from the direct refund branch | AC-66 | AC-67 (null-account path) |
+
+Each criterion walks its own defect path; none is vacuous.
+
+## Flags (unchanged from the original VERIFY)
+
+- **F1 (BLOCKED, not a defect): TC1 to TC6 did not run.** They need the staging preview, the #151
+  platform's test keys and the runbook's Connect webhook events. A code-verify session cannot onboard a
+  real merchant or take a real charge. **#151 stays OPEN** until the owner runs them and completes the
+  cutover runbook.
+- **F2 (observation, not a defect): deposit routing on an incomplete account.** `createAppointment` routes
+  a deposit to the platform with no fee when a shop has a `stripeAccountId` but `stripeOnboardingStatus` is
+  not `complete`. This guards against charging an account that cannot yet accept charges.
+- **F3 (documented intent): external refund leaves `stripeRefundId` null.** The `charge.refunded` event
+  carries no refund id, so the field stays null; a later ShowUp cancel resolves the full case through the
+  already-refunded path.
+
+## Re-verify verdict
+
+**PASS WITH FLAGS.** Four gates green, fifteen criteria exit 0 and isolate, six adversarial checks hold,
+and all four discrimination mutations fail the right criteria and restore clean. The result reproduces the
+2026-11-05 VERIFY on byte-identical source (bar one comment). The only open item is the staging
+human-check set (F1), so **#151 stays OPEN** pending TC1 to TC6 and the cutover runbook.

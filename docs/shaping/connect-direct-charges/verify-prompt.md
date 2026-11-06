@@ -37,3 +37,10 @@ Mutate and confirm that a criterion fails, then restore with `git checkout <ref>
 TC1 to TC6 need staging with the #151 platform's test keys and the runbook's webhook events. If they cannot run, mark them BLOCKED and keep #151 OPEN.
 
 Write the report to `docs/shaping/connect-direct-charges/verify.md`.
+
+## Re-verify for V4 (AC-71)
+
+The wave base stays `9b37f0b`. Run the gates and AC-56 to AC-71. Add one discrimination check: remove
+`paymentsEnabled` from `src/app/api/bookings/create/route.ts` and confirm that AC-71 fails. Find every
+`createAppointment` caller and confirm that each derives `paymentsEnabled`. Append the result to `verify.md`.
+
