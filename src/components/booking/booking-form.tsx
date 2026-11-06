@@ -63,6 +63,7 @@ type BookingResponse = {
   currency: string;
   paymentRequired: boolean;
   clientSecret: string | null;
+  stripeAccountId?: string | null;
   usePaymentSimulator?: boolean;
   bookingUrl?: string | null;
   manageToken?: string | null;
@@ -80,17 +81,24 @@ const SLOT_REQUIRED: BookingErrorState = {
 };
 
 const stripeKey = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "";
-let stripePromise: ReturnType<typeof loadStripe> | null = null;
-const getStripePromise = () => {
+// One Stripe instance per account: a direct charge is confirmed on its connected account.
+const stripePromises = new Map<string, ReturnType<typeof loadStripe>>();
+const getStripePromise = (stripeAccountId: string | null) => {
   if (!stripeKey) {
     return null;
   }
 
-  if (!stripePromise) {
-    stripePromise = loadStripe(stripeKey);
+  const cacheKey = stripeAccountId ?? "";
+  const existing = stripePromises.get(cacheKey);
+  if (existing) {
+    return existing;
   }
 
-  return stripePromise;
+  const promise = stripeAccountId
+    ? loadStripe(stripeKey, { stripeAccount: stripeAccountId })
+    : loadStripe(stripeKey);
+  stripePromises.set(cacheKey, promise);
+  return promise;
 };
 const shouldLogDiagnostics =
   process.env.NEXT_PUBLIC_PLAYWRIGHT_STRIPE_BYPASS === "true" ||
@@ -464,6 +472,7 @@ export function BookingForm({
   const [success, setSuccess] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
+  const [stripeAccountId, setStripeAccountId] = useState<string | null>(null);
   const [usePaymentSimulator, setUsePaymentSimulator] = useState(false);
   const [bookingUrl, setBookingUrl] = useState<string | null>(null);
   const [manageToken, setManageToken] = useState<string | null>(null);
@@ -694,6 +703,7 @@ export function BookingForm({
         setPaymentCurrency(data.currency);
         setUsePaymentSimulator(Boolean(data.usePaymentSimulator));
         setShowPaymentDetails(false);
+        setStripeAccountId(data.stripeAccountId ?? null);
         setClientSecret(data.clientSecret);
       } catch (err) {
         if ((err as { name?: string }).name !== "AbortError") {
@@ -935,6 +945,7 @@ export function BookingForm({
         setPaymentAmountCents(data.amountCents);
         setPaymentCurrency(data.currency);
         setUsePaymentSimulator(Boolean(data.usePaymentSimulator));
+        setStripeAccountId(data.stripeAccountId ?? null);
         setClientSecret(data.clientSecret);
         setShowPaymentDetails(false);
         return;
@@ -1044,7 +1055,7 @@ export function BookingForm({
       ? timeFormatter.format(new Date(selectedSlot))
       : "Selected slot";
     const shouldUsePaymentSimulator = forcePaymentSimulator || usePaymentSimulator;
-    const resolvedStripePromise = shouldUsePaymentSimulator ? null : getStripePromise();
+    const resolvedStripePromise = shouldUsePaymentSimulator ? null : getStripePromise(stripeAccountId);
 
     if (!shouldUsePaymentSimulator && !resolvedStripePromise) {
       return (

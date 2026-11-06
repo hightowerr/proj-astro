@@ -789,6 +789,8 @@ export const payments = pgTable(
     currency: text("currency").notNull(),
     status: paymentStatusEnum("status").notNull(),
     stripePaymentIntentId: text("stripe_payment_intent_id"),
+    // Connected account holding the charge. Null means the platform holds it.
+    stripeAccountId: text("stripe_account_id"),
     refundedAmountCents: integer("refunded_amount_cents")
       .notNull()
       .default(0),

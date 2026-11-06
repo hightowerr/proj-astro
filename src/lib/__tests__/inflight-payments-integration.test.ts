@@ -194,6 +194,7 @@ const makePayment = (
     currency: "usd",
     status: "succeeded",
     stripePaymentIntentId: "pi_live_int_001",
+    stripeAccountId: null,
     refundedAmountCents: 0,
     stripeRefundId: null,
     refundedAt: null,
@@ -619,8 +620,8 @@ describe("Inflight-Payments Integration — Suspension Cascade", () => {
 
       // Both pending PIs should be cancelled
       expect(mockPaymentIntentsCancel).toHaveBeenCalledTimes(2);
-      expect(mockPaymentIntentsCancel).toHaveBeenCalledWith("pi_pending_1");
-      expect(mockPaymentIntentsCancel).toHaveBeenCalledWith("pi_pending_2");
+      expect(mockPaymentIntentsCancel).toHaveBeenCalledWith("pi_pending_1", {}, {});
+      expect(mockPaymentIntentsCancel).toHaveBeenCalledWith("pi_pending_2", {}, {});
     });
 
     it("continues sweep even if one PI cancel fails (race: already succeeded)", async () => {
@@ -799,7 +800,7 @@ describe("Inflight-Payments Integration — Suspension Cascade", () => {
       );
 
       expect(sweepRes.status).toBe(200);
-      expect(mockPaymentIntentsCancel).toHaveBeenCalledWith("pi_pending_cascade");
+      expect(mockPaymentIntentsCancel).toHaveBeenCalledWith("pi_pending_cascade", {}, {});
       expect(warnSpy).toHaveBeenCalledWith(
         "Flagged recent payments as transferHeld for suspended shop",
         expect.objectContaining({

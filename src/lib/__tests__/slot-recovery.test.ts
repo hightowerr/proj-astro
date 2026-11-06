@@ -69,6 +69,7 @@ const makePayment = (
     currency: "usd",
     status,
     stripePaymentIntentId: "pi_live_123",
+    stripeAccountId: null,
     refundedAmountCents: 0,
     stripeRefundId: null,
     refundedAt: null,

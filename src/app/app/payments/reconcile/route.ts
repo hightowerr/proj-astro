@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { paymentStripeOptions } from "@/lib/payment-stripe-options";
 import { syncAppointmentCalendarEvent } from "@/lib/queries/appointments";
 import { appointments, payments } from "@/lib/schema";
 import { requireShopAuth } from "@/lib/session";
@@ -59,7 +60,9 @@ export async function POST() {
 
     try {
       const intent = await stripe.paymentIntents.retrieve(
-        payment.stripePaymentIntentId
+        payment.stripePaymentIntentId,
+        {},
+        paymentStripeOptions(payment)
       );
       const normalized = normalizeStripePaymentStatus(intent.status);
 
