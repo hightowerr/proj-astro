@@ -192,6 +192,7 @@ export async function POST(req: Request) {
       eventTypeIsVirtual,
       eventTypeDepositCents,
       eventTypeBufferMinutes,
+      paymentsEnabled: shop.stripeOnboardingStatus === "complete",
     });
     // Send confirmation SMS + email for free bookings (paid bookings get notifications via payment webhook)
     const isFreeBooking =

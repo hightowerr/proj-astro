@@ -136,3 +136,4 @@ Test file: `tests/anchored/uc-7-rate-limit-booking.test.ts`
 | AC-68 | System addresses the connected account on cancel, reconcile and expiry calls for a direct payment. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-68"` |
 | AC-69 | System records a refund issued in Stripe and leaves the appointment status unchanged. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-69"` |
 | AC-70 | System marks a direct payment disputed and emails the owner the Stripe dashboard address. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-70"` |
+| AC-71 | System charges a deposit on the public booking route only when the shop's Connect status is complete. | V4 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-71"` |

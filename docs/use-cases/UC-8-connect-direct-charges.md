@@ -3,6 +3,8 @@
 **Rigor:** spec-anchored. **Issue:** #151. **Shaping:** [connect-direct-charges-shape.md](../shaping/connect-direct-charges/connect-direct-charges-shape.md).
 **Status:** **shape:approved 2026-11-05 (owner).** Shape A, A1-A. Probe P0 passed. D5 and D6 accepted. IMPLEMENTED 2026-11-05 on `feat/151-connect-direct-charges` (V1 to V3). **VERIFY PASS WITH FLAGS 2026-11-05 (fresh session); DRIFT AUDIT (3 EVOLUTION, 0 SHORTCUT) + RETRO applied 2026-11-05.** TC1 to TC6 BLOCKED on staging, so **#151 stays OPEN** pending the owner's staging checks and cutover runbook.
 
+**Spec EVOLUTION 2026-11-06 (owner approved):** BR-10 and AC-71 added after VERIFY flag F2. Re-verify owed on V4.
+
 ## Actors
 
 - **Merchant**: a shop owner who connects Stripe and receives deposits.
@@ -53,6 +55,7 @@ Deposit amounts, cancellation policy and booking logic do not change.
 | BR-7 | Money shown to a merchant states that Stripe's processing fee also applies. |
 | BR-8 | A refund issued outside ShowUp updates the payment record and financial outcome, and leaves the appointment status unchanged. |
 | BR-9 | A repeated webhook event changes nothing. |
+| BR-10 | Every booking route takes a deposit only when the shop's Connect status is complete. |
 
 ## Success Postconditions
 
@@ -63,6 +66,7 @@ Deposit amounts, cancellation policy and booking logic do not change.
 ## Failure Postconditions
 
 - The System never creates a new deposit on the platform account for a connected shop.
+- The System never creates a deposit on the platform account for a shop whose Connect status is not complete.
 - The System never leaves a paid direct deposit pending because the event arrived on the Connect endpoint.
 - The System never reports a failed Stripe refund as refunded.
 - The System never shows a merchant a payout figure that omits Stripe's fee without saying so.
@@ -89,6 +93,7 @@ Stripe behaviour is proven by the Human Checks.
 | AC-68 | System addresses the connected account on cancel, reconcile and expiry calls for a direct payment. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-68"` |
 | AC-69 | System records a refund issued in Stripe and leaves the appointment status unchanged. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-69"` |
 | AC-70 | System marks a direct payment disputed and emails the owner the Stripe dashboard address. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-70"` |
+| AC-71 | System charges a deposit on the public booking route only when the shop's Connect status is complete. | V4 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-71"` |
 
 ## Human Checks (VERIFY)
 

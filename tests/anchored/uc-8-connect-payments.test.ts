@@ -55,6 +55,10 @@ vi.mock("@/lib/queries/appointments", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/queries/appointments")>()),
   syncAppointmentCalendarEvent: vi.fn(async () => true),
 }));
+vi.mock("@/lib/rate-limit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/rate-limit")>()),
+  checkBookingRateLimit: vi.fn(async () => ({ ok: true, retryAfter: 0 })),
+}));
 vi.mock("@/lib/session", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/session")>()),
   requireShopAuth: vi.fn(async () => ({ shop: { id: mocks.shopId } })),
@@ -230,6 +234,56 @@ describe("direct-charge deposit", () => {
     });
 
     expect((await loadAppointment(appointmentId)).transferHeld).toBe(true);
+  });
+});
+
+describe("public booking route", () => {
+  const postBooking = async (slug: string, startsAt: Date, phone: string) => {
+    const { POST } = await import("@/app/api/bookings/create/route");
+    return POST(
+      new Request("https://showup.test/api/bookings/create", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          shop: slug,
+          startsAt: startsAt.toISOString(),
+          customer: { fullName: "UC8 Customer", phone, email: `${phone.slice(1)}@example.com` },
+        }),
+      }),
+    );
+  };
+
+  it("AC-71 charges a deposit on the public route only when the shop's Connect status is complete", async () => {
+    const slug = `uc8-${userId.slice(0, 8)}`;
+    const shop = await createShop({ ownerUserId: userId, name: "UC8 Shop", slug });
+    const startsAt = nextWeekday();
+
+    for (const [offset, status] of (["not_started", "pending", "suspended"] as const).entries()) {
+      await db
+        .update(shops)
+        .set({ stripeAccountId: status === "not_started" ? null : ACCOUNT, stripeOnboardingStatus: status })
+        .where(eq(shops.id, shop.id));
+
+      const slot = new Date(startsAt.getTime() + offset * 60 * 60 * 1000);
+      const response = await postBooking(slug, slot, `+1202555010${offset}`);
+      const body = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(body.paymentRequired).toBe(false);
+      expect(body.clientSecret).toBeNull();
+    }
+    expect(mocks.create).not.toHaveBeenCalled();
+
+    await db
+      .update(shops)
+      .set({ stripeAccountId: ACCOUNT, stripeOnboardingStatus: "complete" })
+      .where(eq(shops.id, shop.id));
+    const paid = await postBooking(slug, new Date(startsAt.getTime() + 3 * 60 * 60 * 1000), "+12025550103");
+    const paidBody = await paid.json();
+
+    expect(paidBody.paymentRequired).toBe(true);
+    expect(paidBody.stripeAccountId).toBe(ACCOUNT);
+    expect(mocks.create.mock.calls[0]?.[1]).toEqual({ stripeAccount: ACCOUNT });
   });
 });
 
