@@ -267,3 +267,101 @@ Each criterion walks its own defect path; none is vacuous.
 and all four discrimination mutations fail the right criteria and restore clean. The result reproduces the
 2026-11-05 VERIFY on byte-identical source (bar one comment). The only open item is the staging
 human-check set (F1), so **#151 stays OPEN** pending TC1 to TC6 and the cutover runbook.
+
+---
+
+# RE-VERIFY FOR V4 (AC-71) — independent fresh session, 2026-11-06
+
+**Verdict: PASS WITH FLAGS.** This covers the V4 slice (BR-10, AC-71), the fix for VERIFY flag F2. An
+independent verifier ran the gates, AC-56 to AC-71, and the V4 discrimination check in a fresh session.
+No source file changed permanently. The one discrimination mutation was restored by
+`git checkout HEAD -- <path>`. Working tree clean at the end, `HEAD` at `e75b72b`.
+
+**Wave base:** `9b37f0b`. **Wave commits since base:** 7 (`c7d535c` docs, `cd44fed` feat, `24e611a` feat,
+`f50a61f` docs, `c109212` docs, `383afa5` fix, `e75b72b` docs). The V4 increment since the prior re-verify
+adds `383afa5` and `e75b72b`. Only `383afa5` touches `src`: a one-line change to
+`src/app/api/bookings/create/route.ts`, plus the AC-71 test and docs. **Branch:**
+`feat/151-connect-direct-charges`.
+
+**Test database isolation confirmed before any write.** `.env.test.local` host (`ep-winter-bonus-abqpcqv2`)
+differs from `.env.local` host (`ep-jolly-sun-ab0x2lpf-pooler`).
+
+## Gates
+
+| # | Gate | Result |
+|---|------|--------|
+| 1 | `pnpm check` | **PASS.** 0 errors. Exactly the 2 expected warnings — `services/actions.ts` and `messages.ts`, both `import/order`, pre-existing. |
+| 2 | `BASE=9b37f0b pnpm blocklist` | **PASS.** 7 commits checked (two more than the prior re-verify: `383afa5` fix and `e75b72b` docs). No `--color-` or `var(--color-` token in the diff. |
+| 3 | `pnpm test:anchored` | **PASS.** 12 files, 88 tests (one more than the prior 87; AC-71 adds it). `criteria-isolation` 11 tests. |
+| 4 | AC-56 to AC-71 | **PASS.** Each registry command exits 0 and selects one test. |
+
+### Gate 4 — each criterion command
+
+Every command exits 0 and selects one test, with the rest of the file skipped. The payments file now holds
+12 tests, so its criteria report `1 passed | 11 skipped` (one more skip than the prior re-verify). The
+`.tsx` criteria report `1 passed | 3 skipped`.
+
+| AC | File | Selection |
+|----|------|-----------|
+| AC-56 | uc-8-connect-direct-charges.test.tsx | 1 passed \| 3 skipped |
+| AC-57 | uc-8-connect-direct-charges.test.tsx | 1 passed \| 3 skipped |
+| AC-58 | uc-8-connect-direct-charges.test.tsx | 1 passed \| 3 skipped |
+| AC-59 | uc-8-connect-payments.test.ts | 1 passed \| 11 skipped |
+| AC-60 | uc-8-connect-payments.test.ts | 1 passed \| 11 skipped |
+| AC-61 | uc-8-connect-payments.test.ts | 1 passed \| 11 skipped |
+| AC-62 | uc-8-connect-direct-charges.test.tsx | 1 passed \| 3 skipped |
+| AC-63 | uc-8-connect-payments.test.ts | 1 passed \| 11 skipped |
+| AC-64 | uc-8-connect-payments.test.ts | 1 passed \| 11 skipped |
+| AC-65 | uc-8-connect-payments.test.ts | 1 passed \| 11 skipped |
+| AC-66 | uc-8-connect-payments.test.ts | 1 passed \| 11 skipped |
+| AC-67 | uc-8-connect-payments.test.ts | 1 passed \| 11 skipped |
+| AC-68 | uc-8-connect-payments.test.ts | 1 passed \| 11 skipped |
+| AC-69 | uc-8-connect-payments.test.ts | 1 passed \| 11 skipped |
+| AC-70 | uc-8-connect-payments.test.ts | 1 passed \| 11 skipped |
+| AC-71 | uc-8-connect-payments.test.ts | 1 passed \| 11 skipped |
+
+## V4 discrimination check
+
+**Mutation: remove `paymentsEnabled` from `src/app/api/bookings/create/route.ts`. AC-71 FAILS as expected.**
+With the line gone, `createAppointment` falls back to its `?? true` default, so the public route takes a
+deposit for a shop whose Connect status is not complete. AC-71 failed with exit 1 and
+`AssertionError: expected true to be false`, the message the V4 plan predicts. The file was restored by
+`git checkout HEAD -- src/app/api/bookings/create/route.ts`; `git status` empty after. AC-71 then passed
+again (exit 0, `1 passed | 11 skipped`). The criterion walks the V4 defect path and is not vacuous.
+
+## `createAppointment` callers derive `paymentsEnabled` (BR-10, invariant 16)
+
+Every production caller passes `paymentsEnabled: shop.stripeOnboardingStatus === "complete"`. The default
+in `appointments.ts:846` is `?? true`, guarded by the TRIPWIRE comment at `:842`, so a caller that omits
+the field would charge an incomplete account. All four production callers derive it:
+
+| Caller | Line | Derives `paymentsEnabled` |
+|--------|------|---------------------------|
+| `src/app/api/bookings/create/route.ts` | 195 | ✅ V4 fix |
+| `src/app/api/appointments/route.ts` | 98 | ✅ |
+| `src/lib/slot-recovery.ts` (slot_recovery) | ~755 | ✅ |
+| `src/lib/slot-recovery.ts` (sooner_swap) | ~986 | ✅ |
+
+The remaining `createAppointment` call sites all sit under `src/**/__tests__/` or `*.test.ts`. They are
+test fixtures that exercise the `?? true` default deliberately and route no live deposit, so they are out of
+scope for BR-10. `appointments.ts:1015` is a comment, not a call.
+
+## Flags
+
+- **F1 (BLOCKED, not a defect): TC1 to TC6 did not run.** They need the staging preview, the #151
+  platform's test keys and the runbook's Connect webhook events. A code-verify session cannot onboard a
+  real merchant or take a real charge. **#151 stays OPEN** until the owner runs them and completes the
+  cutover runbook.
+- **F2 RESOLVED by V4.** The original VERIFY flagged that the public booking route did not gate deposits on
+  Connect status. BR-10 and AC-71 now close that gap, and the discrimination check proves the guard is
+  live. F2 is no longer open.
+- **F3 (documented intent, unchanged): external refund leaves `stripeRefundId` null.** The `charge.refunded`
+  event carries no refund id, so the field stays null; a later ShowUp cancel resolves the full case through
+  the already-refunded path.
+
+## V4 re-verify verdict
+
+**PASS WITH FLAGS.** Four gates green, sixteen criteria (AC-56 to AC-71) exit 0 and isolate, the V4
+discrimination mutation fails AC-71 and restores clean, and all four production `createAppointment` callers
+derive `paymentsEnabled`. V4 closes VERIFY flag F2 (BR-10, AC-71). The only open item is the staging
+human-check set (F1), so **#151 stays OPEN** pending TC1 to TC6 and the cutover runbook.

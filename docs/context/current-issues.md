@@ -10,7 +10,7 @@
 
 ### Resolved
 
-- **Public booking route does not derive `paymentsEnabled` (#151 VERIFY F2)** — **FIXED 2026-11-06 (V4, AC-71), re-verify owed.** `POST /api/bookings/create` omitted `paymentsEnabled`, so a shop that was not `complete` could take a deposit on the platform with no fee. The route now derives it, as invariant 16 requires. The defect predates the #151 wave.
+- **Public booking route does not derive `paymentsEnabled` (#151 VERIFY F2)** — **FIXED 2026-11-06 (V4, AC-71), re-verified PASS WITH FLAGS.** `POST /api/bookings/create` omitted `paymentsEnabled`, so a shop that was not `complete` could take a deposit on the platform with no fee. The route now derives it, as invariant 16 requires. The defect predates the #151 wave.
 
 - **The offer loop re-offers a slot whose time has passed (#120)** — **RESOLVED 2026-10-20.** `slotHasPassed(startsAt, now)` in `src/lib/slot-recovery.ts` is the single predicate (inclusive boundary). The `offer-loop` route checks it after the status and priority-window checks: a passed slot is set to `expired` and the route returns `reason: slot_passed`, so it is never re-selected. `getEligibleCustomers` repeats the check as defence in depth. All seven triggers reach the guard through the one route, so no path can send a stale "your slot is available" offer (architecture invariant 34). UC-3 anchors AC-25 to AC-28 in `tests/anchored/uc-3-offer-loop-past-slot.test.ts`. Independently VERIFIED PASS 2026-10-20 (ACs exit 0, TC1/TC2 on Postgres, no-bypass confirmed across all seven triggers). Merged as PR #126. This cleared UC-2 BR-6, so `expire-offers` and `expire-pending-recoveries` are now scheduled (PR #127). **Discovered**: 2026-10-18, cron-execution spike pass 2.
 

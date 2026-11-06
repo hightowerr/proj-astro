@@ -3,7 +3,7 @@
 **Rigor:** spec-anchored. **Issue:** #151. **Shaping:** [connect-direct-charges-shape.md](../shaping/connect-direct-charges/connect-direct-charges-shape.md).
 **Status:** **shape:approved 2026-11-05 (owner).** Shape A, A1-A. Probe P0 passed. D5 and D6 accepted. IMPLEMENTED 2026-11-05 on `feat/151-connect-direct-charges` (V1 to V3). **VERIFY PASS WITH FLAGS 2026-11-05 (fresh session); DRIFT AUDIT (3 EVOLUTION, 0 SHORTCUT) + RETRO applied 2026-11-05.** TC1 to TC6 BLOCKED on staging, so **#151 stays OPEN** pending the owner's staging checks and cutover runbook.
 
-**Spec EVOLUTION 2026-11-06 (owner approved):** BR-10 and AC-71 added after VERIFY flag F2. Re-verify owed on V4.
+**Spec EVOLUTION 2026-11-06 (owner approved):** BR-10 and AC-71 added after VERIFY flag F2. V4 re-verified PASS WITH FLAGS 2026-11-06.
 
 ## Actors
 

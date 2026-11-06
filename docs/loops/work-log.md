@@ -2318,3 +2318,10 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: re-verify (fresh session, rule 1), then staging TC1 to TC5 and the cutover runbook.
 - **Shaping minutes**: 0. **Ambiguity stops**: 1 (F2, logged and answered).
 
+## [2026-11-06] re-verify | connect-direct-charges (#151) V4 — PASS WITH FLAGS
+
+- **Result (fresh session, `e75b72b`)**: gates green, AC-56 to AC-71 exit 0 and isolate, the V4 mutation fails AC-71, and all four production `createAppointment` callers derive `paymentsEnabled`. F2 closed.
+- **Open**: F1, TC1 to TC6 not run, so #151 stays OPEN. F3 is documented intent.
+- **Next**: owner runs the cutover runbook from staging.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
