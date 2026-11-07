@@ -98,6 +98,7 @@ Stripe behaviour is proven by the Human Checks.
 ## Human Checks (VERIFY)
 
 Run on the staging preview with the #151 platform's test keys.
+Step-by-step issues: TC1 #152, TC2 #153, TC3 #154, TC4 #155, TC5 #156.
 
 | # | Check |
 |---|-------|

@@ -2325,3 +2325,40 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Next**: owner runs the cutover runbook from staging.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
 
+## [2026-11-06] deploy | connect-direct-charges (#151) on staging
+
+- **Did (owner approved)**: merged `feat/151-connect-direct-charges` into `staging` as `b6173d2`, tree identical to the verified branch. Pushed. Ran `vercel deploy --force`, deployment `proj-astro-6sscv76cy`, target preview, Ready. Build log: "migrations applied successfully". Staging alias repointed.
+- **Probes**: home 200; Connect webhook with no signature 400 (route live). `stripe-connect/status` without a session returns 500: `requireAuth` calls `redirect()` inside the route's `try`. Pre-existing shape, not a wave change.
+- **Could not resolve**: a read-only check that production lacks `stripe_account_id` was denied by the permission classifier. Indirect evidence: `POSTGRES_URL` carries a `Preview (staging)` scope. Owner can confirm with a query.
+- **Next (owner)**: add the four test-mode Connect webhook events, then run TC1 to TC5.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-06] capture | demo findings (no code)
+
+- **Picked up**: owner demo walkthrough surfaced four UX gaps: booking dates visible before Calendar connect, deposit settable before Connect, no shop location in customer messages, hero image blank on a second machine.
+- **Did**: confirmed each against the code (opening-hours slots, no Connect gate on the deposit field, no address column on `shops`, remote Unsplash hero). Logged two as current-issues Medium and two as roadmap Parked. Added item 6 to progress-tracker Next Up.
+- **Could not resolve**: the hero failure needs a repro on the second machine with devtools to classify. The mandatory-versus-skippable onboarding decision is the owner's.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-06] analyse | demo findings via mental-models MCP (no code)
+
+- **Picked up**: the four demo findings captured earlier this session.
+- **Did**: one WorkSpace folder per finding under the Mental Models root, each with problem diagnosis, model selection (3 models), and analysis report. Linked each report from its current-issues or roadmap entry. Journal entry appended to the Mental Models `MEMORY.md`.
+- **Key results**: hero image uses `unoptimized`, so the fetch is per-visitor and the fix is self-hosting plus a solid base colour. Deposit field should be disabled until Connect, mirroring the calendar gate on the virtual toggle. Connect is an activation step, Calendar is not. Shop location is core to the "show up" job, not polish.
+- **Could not resolve**: hero repro on the second machine. Mandatory-versus-skippable onboarding remains the owner's call; the reports recommend skippable with consequence.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+- **Update, same day**: filed step-by-step issues for the human checks: TC1 #152, TC2 #153, TC3 #154, TC4 #155, TC5 #156. Test data came from Stripe's testing docs. Values that came from a summary, not verbatim text, are marked in the issues.
+- **Update, same day — #152 first attempt**: Stripe onboarding opened on the Astro platform with no 500 (`acct_1UYmXLAxjz3mu5L5`), then stopped at Stripe's password screen. "Return to Astro" reached `proj-astro-preview-test.vercel.app`, an alias on a 3 September deployment, because Preview `NEXT_PUBLIC_APP_URL` pointed there (noted 2026-09-08, never fixed). Owner approved: added staging-scoped `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` set to the staging alias, redeployed, repointed the alias.
+- **Update, same day — #152 second recording INVALID**: every app screen is on `proj-astro-preview-test.vercel.app`, the 3 September deployment. Stripe shows "Astro sandbox", `/setup/e/` and `acct_1UYmnyAyGywWwbwD`, so this ran the old code on a different platform. It proves nothing about #151. Shop `hihioo` may be in the production database: previews other than `staging` read production per the 2026-10-30 entry. Not confirmed: owner to check. #152 stays open.
+- **Update, 2026-11-07**: owner confirmed that the test shop from the invalid run (`acct_1UYmnyAyGywWwbwD`) is in production. Added to the runbook's reset list and `current-issues.md`. Alias removal awaits the owner. No production data changed.
+
+## [2026-11-07] incident | staging deploy built against production settings (agent error)
+
+- **What happened**: on 2026-11-06 the agent deployed `proj-astro-fegf9j70a` from a `git worktree`. The CLI lost the `staging` branch, so the build used general Preview variables, including the production `POSTGRES_URL`. The agent then pointed the staging alias at it.
+- **Effect**: the build ran `db:migrate` on production, so `0051` (nullable column) was applied ahead of cutover. The staging alias read production for about 17 hours, 2026-11-06 12:55 to 2026-11-07. "Invalid origin" blocked browser sign-up on the alias. No customer impact is known. Not verified: whether anything else wrote through the alias.
+- **Wrong claim corrected**: the agent's "alias is now trusted" check sent no cookie, and Better Auth skips the origin check without one. A fake origin passed the same test.
+- **How it surfaced**: the owner reported "Invalid origin". `/book/hihioo`, a production-only shop, returned 200 on that deployment and 404 on `6sscv76cy`.
+- **Fix**: repointed the alias to `6sscv76cy`, then deployed `proj-astro-7ikweoq13` from a real clone. Gates before the alias move: `/book/hihioo` 404; staging origin with a cookie passes, fake origin gets `INVALID_ORIGIN`. Alias moved. Runbook updated.
+- **Could not resolve**: delete `fegf9j70a` (owner decision). Confirm the production column (owner query).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+

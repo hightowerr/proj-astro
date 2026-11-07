@@ -278,6 +278,9 @@ provisioning (`vercel integration add sentry`). After it lands, from the launch-
    tests (messages, connect-webhook, twilio inbound). Chore-sized.
 5. **Customer-facing bugs** — #90 (pay-again error context), #56 (slug auto-generate), #88/#89 (calendar
    invite / confirmation email landing in spam).
+6. **Demo findings (2026-11-06)** — hero image blank on a second machine (remote Unsplash dependency) and
+   deposit configurable before Connect with a silent skip, both in current-issues Medium. Onboarding steps for
+   Calendar and Connect, plus a shop address for customer messages, recorded in roadmap Parked.
 
 **Done since this list was recommended:** rate limit on public write routes shipped as UC-7 (#140, closed
 2026-10-29); staging DB isolation (#144) resolved 2026-10-30.
