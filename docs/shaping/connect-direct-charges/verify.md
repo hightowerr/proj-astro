@@ -365,3 +365,150 @@ scope for BR-10. `appointments.ts:1015` is a comment, not a call.
 discrimination mutation fails AC-71 and restores clean, and all four production `createAppointment` callers
 derive `paymentsEnabled`. V4 closes VERIFY flag F2 (BR-10, AC-71). The only open item is the staging
 human-check set (F1), so **#151 stays OPEN** pending TC1 to TC6 and the cutover runbook.
+
+# RE-VERIFY FOR V5 (AC-72, #163) — independent fresh session, 2026-11-13
+
+**Verdict: PASS WITH FLAGS — V5 code verified; AC-59 to AC-71 BLOCKED on network, not failed.** This
+covers the V5 slice (BR-11, AC-72), the shop name on card statements. An independent verifier ran the
+gates, AC-56 to AC-72, and two discrimination mutations in a fresh session. No source file changed
+permanently. Both mutations were restored by `git checkout HEAD -- <path>`, and the restored file is
+byte-identical (md5 `058b71e34e87913e2964d7880f088f9b` before and after). Working tree clean at the end,
+`HEAD` at `84f84e7`.
+
+**Wave base:** `9b37f0b`, as the contract names. **Wave commits since base:** 12. The V5 increment since
+the V4 re-verify (`e75b72b`) adds `e5c9d15`, `a8860cd`, `f81fdfd`, `c054b70` and `84f84e7`. Only `c054b70`
+touches source: two lines in `src/app/api/settings/stripe-connect/create-account/route.ts` and eleven in
+`tests/anchored/uc-8-connect-direct-charges.test.tsx`. Every other path is docs. **Branch:**
+`feat/151-connect-direct-charges`.
+
+**Staged-path scope (rule 15).** The V5 plan names three files to modify. The source and test diff since
+`e75b72b` touches exactly two of them plus `docs/context/anchored-criteria.md`. No source file changed
+outside the plan.
+
+**Test database isolation confirmed before any write.** `.env.test.local` host (`ep-winter-bonus-abqpcqv2`)
+differs from `.env.local` host (`ep-jolly-sun-ab0x2lpf-pooler`).
+
+## Network blocker (stated by the verify prompt, confirmed here)
+
+This session's egress blocks TCP 5432. Probes: `ep-winter-bonus-abqpcqv2...:5432` times out and
+`ep-jolly-sun-ab0x2lpf-pooler...:5432` is refused, while the same host answers on 443 and `github.com:22`
+connects. The filtering is port-selective, not host-specific, and a verifier cannot change it. Every
+DB-backed suite therefore fails inside its `beforeEach` fixture seed (`db.insert(user)` at
+`uc-8-connect-payments.test.ts:128`) with `ETIMEDOUT` on IPv4 and `ENETUNREACH` on IPv6. **No log in the
+blocked set contains an `AssertionError`** — the test bodies never ran. These criteria are BLOCKED, not
+FAILED.
+
+## Gates
+
+| # | Gate | Result |
+|---|------|--------|
+| 1 | `pnpm check` | **PASS.** 0 errors. Exactly the 2 expected warnings — `services/actions.ts:9` and `messages.ts:12`, both `import/order`, pre-existing. |
+| 2 | `BASE=9b37f0b pnpm blocklist` | **PASS.** 12 commits checked (five more than the V4 re-verify). No `--color-` or `var(--color-` token in the diff. |
+| 3 | `pnpm test:anchored` | **PARTIAL — BLOCKED.** 12 files, 89 tests (one more than V4's 88; AC-72 adds it). 69 passed, 20 failed, all 20 on TCP 5432 egress in three DB-backed files: `uc-4-jobs-history-floor` (4), `uc-5-welcome-activation` (4), `uc-8-connect-payments` (12). `criteria-isolation` 11/11. |
+| 4 | AC-56 to AC-72 | **5 PASS, 12 BLOCKED.** The five jsdom criteria exit 0 and select one test. The twelve DB-backed criteria exit 1 on the connection, with no assertion reached. |
+
+### Gate 4 — each criterion command
+
+The `.tsx` file now holds 5 tests, so each of its criteria reports `1 passed | 4 skipped` — one skip more
+than the V4 re-verify, consistent with AC-72 being added. Selection is still exactly one test per
+criterion, so no command became vacuous.
+
+| AC | File | Exit | Selection |
+|----|------|------|-----------|
+| AC-56 | uc-8-connect-direct-charges.test.tsx | 0 | 1 passed \| 4 skipped |
+| AC-57 | uc-8-connect-direct-charges.test.tsx | 0 | 1 passed \| 4 skipped |
+| AC-58 | uc-8-connect-direct-charges.test.tsx | 0 | 1 passed \| 4 skipped |
+| AC-62 | uc-8-connect-direct-charges.test.tsx | 0 | 1 passed \| 4 skipped |
+| **AC-72** | uc-8-connect-direct-charges.test.tsx | **0** | **1 passed \| 4 skipped** |
+| AC-59 | uc-8-connect-payments.test.ts | 1 | BLOCKED — 5432 egress, `1 failed \| 11 skipped` |
+| AC-60 | uc-8-connect-payments.test.ts | 1 | BLOCKED — 5432 egress |
+| AC-61 | uc-8-connect-payments.test.ts | 1 | BLOCKED — 5432 egress |
+| AC-63 | uc-8-connect-payments.test.ts | 1 | BLOCKED — 5432 egress |
+| AC-64 | uc-8-connect-payments.test.ts | 1 | BLOCKED — 5432 egress |
+| AC-65 | uc-8-connect-payments.test.ts | 1 | BLOCKED — 5432 egress |
+| AC-66 | uc-8-connect-payments.test.ts | 1 | BLOCKED — 5432 egress |
+| AC-67 | uc-8-connect-payments.test.ts | 1 | BLOCKED — 5432 egress |
+| AC-68 | uc-8-connect-payments.test.ts | 1 | BLOCKED — 5432 egress |
+| AC-69 | uc-8-connect-payments.test.ts | 1 | BLOCKED — 5432 egress |
+| AC-70 | uc-8-connect-payments.test.ts | 1 | BLOCKED — 5432 egress |
+| AC-71 | uc-8-connect-payments.test.ts | 1 | BLOCKED — 5432 egress |
+
+**Mitigation, not evidence.** AC-59 to AC-71 all exited 0 at the V4 re-verify on `e75b72b`. The V5
+increment adds two lines to a Connect onboarding route and touches no file on the payment, refund,
+webhook or booking path. The blocked criteria cannot have regressed through this diff, but this session
+did not re-run them, so they stay BLOCKED and the V5 verdict carries flag F4.
+
+## V5 discrimination check
+
+**Mutation 1 — remove `name: shop.name` from `create-account/route.ts:61`. AC-72 FAILS as expected.**
+Exit 1, `AssertionError: expected undefined to be 'Bob's Barbers'`. With the field gone, `accounts.create`
+sends no business name, and Stripe would derive the statement descriptor from `business_profile.url` — the
+platform domain, the exact defect BR-11 names.
+
+**Mutation 2 — replace `shop.name` with `shop.slug` on the same line. AC-72 FAILS as expected.**
+Exit 1, `AssertionError: expected 'trimz' to be 'Bob's Barbers'`. The verifier added this second mutation
+because the AC-72 assertion compares a literal to a literal, so the first mutation alone does not prove
+the criterion pins the shop's *name* rather than any shop string. It does: a neighbouring field on the
+same record fails it.
+
+Both files restored by `git checkout HEAD -- src/app/api/settings/stripe-connect/create-account/route.ts`.
+`md5sum` matches the pre-mutation value, `git status` empty, `HEAD` unmoved. AC-72 then passed again
+(exit 0, `1 passed | 4 skipped`). The criterion walks the V5 defect path and is not vacuous.
+
+## BR-11 adversarial sweep
+
+1. **One creation path only.** `grep` for `accounts.create` across `src/` returns a single call site,
+   `create-account/route.ts:38`. No `accounts.update` call exists, so nothing overwrites
+   `business_profile` after creation. BR-11's "every new connected account" therefore holds by
+   construction, not by convention.
+2. **No raw descriptor is set.** `grep` for `statement_descriptor` across `src/` returns nothing. The
+   implementation follows the V5 plan's rule: let Stripe derive the descriptor rather than send a value
+   Stripe can reject.
+3. **`shop.name` is never null.** `shops.name` is `text("name").notNull()` in `src/lib/schema.ts`, so the
+   field always sends a string.
+4. **`criteria-isolation` covers the new row.** The guard parses the `.tsx` file and resolves 5 AC
+   identifiers to one test each (11/11 pass). AC-72's `describe` block is `onboarding under managed risk`,
+   which carries no AC identifier, as the V5 plan required.
+5. **Registry matches the use case.** `docs/context/anchored-criteria.md:140` carries the AC-72 row with
+   the same criterion text and command as the UC-8 table.
+
+## Flags
+
+- **F1 (BLOCKED, not a defect): TC6 did not run.** TC1 to TC5 passed on staging 2026-11-12 (#152 to #156
+  closed). TC6 needs one live-mode onboarding, and the V5 plan folds the statement-descriptor check into
+  it: after the first real deposit, confirm the charge's `calculated_statement_descriptor` names the shop.
+  A code-verify session cannot onboard a live merchant. **#151 stays OPEN** until the owner runs TC6 and
+  completes the cutover runbook.
+- **F2 RESOLVED by V4** (unchanged). BR-10 and AC-71 closed the public-route deposit gate.
+- **F3 (documented intent, unchanged): external refund leaves `stripeRefundId` null.**
+- **F4 (NEW, environment): AC-59 to AC-71 BLOCKED on TCP 5432 egress.** Twelve of the seventeen criteria
+  could not run in this session. They were green at the V4 re-verify and the V5 diff does not reach their
+  code paths, but no run in this session proves them. **Re-run the full `pnpm test:anchored` and AC-59 to
+  AC-71 from a network that reaches Neon on 5432 before merging.** This is the one item that keeps the V5
+  verdict short of a clean PASS.
+- **F5 (NEW, residual gap in BR-11's intent): a 2-to-4 character shop name still yields the URL
+  descriptor.** `src/app/app/actions.ts:24` validates `shopName` at `min(2)`, so ShowUp accepts names
+  Stripe will not use as a descriptor source (the V5 plan probed `Hi` and `1234` and both fell back to the
+  URL). For those shops the card statement still names the platform domain. BR-11 as written holds — the
+  account does carry the shop's name in `business_profile.name` — and the failure postcondition survives
+  on the words "in place of a usable shop name". The V5 plan declares these names out of scope. Flagging
+  it because nothing warns the merchant, and because ShowUp's own floor (2) sits below Stripe's (5). A
+  one-line onboarding hint, or a `min(5)` on `shopName`, would close it; that is an owner decision, not a
+  V5 defect.
+- **F6 (NEW, cosmetic): the test file header is stale.** `tests/anchored/uc-8-connect-direct-charges.test.tsx:2`
+  still reads "AC-56 to AC-70", and line 4 lists the jsdom criteria as "AC-56, AC-57, AC-58, AC-62" without
+  AC-72. V5 added a test to the file and left the comment. No behaviour effect; a two-line docs fix.
+
+## V5 re-verify verdict
+
+**PASS WITH FLAGS.** The V5 slice itself verifies cleanly: AC-72 exits 0, selects one test, and fails
+under both discrimination mutations — including the sharper one that proves it pins the shop's name rather
+than any shop string. BR-11 holds by construction, because a single creation path sets
+`business_profile.name` and nothing updates it afterwards, and the implementation sets no raw
+`statement_descriptor`, as the plan required. Gates 1 and 2 are green, and gate 3 is green on every suite
+this network can reach.
+
+The verdict stops short of a clean PASS for one reason: **twelve of seventeen criteria (AC-59 to AC-71)
+could not run** (F4). Before merge, re-run them from a network with 5432 egress. Two new non-blocking
+flags are owner decisions, not defects (F5 short shop names, F6 stale comment). **#151 stays OPEN**
+pending TC6 and the cutover runbook (F1).

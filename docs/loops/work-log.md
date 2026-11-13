@@ -2405,3 +2405,10 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not run**: the DB-backed anchored suites (UC-4, UC-5, `uc-8-connect-payments`). This network blocks TCP 5432 to Neon (443 open; IPv6 `ENETUNREACH`, IPv4 `ETIMEDOUT`). The change touches one field in `create-account`, which those suites do not exercise. VERIFY needs a network that reaches Neon.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
 
+## [2026-11-13] re-verify | #151 V5 (AC-72) — PASS WITH FLAGS
+
+- **Result (fresh session)**: AC-72 isolates and discriminates (removing the field fails it; swapping in `shop.slug` also fails it). BR-11 holds by construction: one `accounts.create`, no raw descriptor. Gates pass.
+- **F4 (blocks merge)**: AC-59 to AC-71 BLOCKED. This network blocks TCP 5432. The failures are connection errors in fixture setup, not assertions. Re-run from a network that reaches Neon before the merge.
+- **F5 (owner decision)**: shop names of 2 to 4 characters pass sign-up (`actions.ts:24`, `min(2)`), but Stripe needs 5 or more to derive a descriptor. Those shops keep the platform-domain statement.
+- **F6 (fixed)**: test file header now lists AC-72.
+
