@@ -2394,4 +2394,14 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Update, 2026-11-13**: owner approved deleting deployment `proj-astro-fegf9j70a` (the build that read production). Deleted. Staging alias unaffected (`7ikweoq13`).
 - **Update, 2026-11-13**: owner approved removing the `proj-astro-preview-test.vercel.app` alias (3 September deployment that writes to production). Removed. The deployment itself remains. The general Preview `NEXT_PUBLIC_APP_URL` still names that hostname, so non-staging previews build links to a dead host. Staging has its own scoped value and is unaffected.
 - **Update, 2026-11-13**: filed #166 ("Stripe is verifying" with no way forward). Added to `current-issues.md`.
+- **Update, 2026-11-13 — production read-only checks (owner)**: (1) `payments.stripe_account_id` exists in production, confirming that the 2026-11-06 worktree deploy applied `0051` early. The column is nullable and unused by current production code, so it is harmless. (2) Shops created since 2026-11-06: `hihioo` (13:03, `complete`, sandbox `acct_1UYmnyAyGywWwbwD`, the known test shop, in the runbook reset list) and `haircuts` (11:40, `not_started`, no account). `haircuts` predates the bad deploy (built 12:51), so the incident did not create it. Owner to confirm whether it is theirs.
+- **Update, 2026-11-13 — V5 (#163) planned**: two sandbox probes (all accounts deleted). Raw `statement_descriptor` rejects `'`, `"`, under 5 characters, over 22 characters, and no-Latin values. `business_profile.name` alone makes Stripe derive a clean descriptor (`BOBS BARBERS & CO`, `CAFE BELLE`, truncated to 22). Current code sends no name, so the descriptor comes from the URL. V5 is one field. BR-11 and AC-72 were added to UC-8. Plan `V5-plan.md` awaits owner approval.
+
+## [2026-11-13] implement | connect-direct-charges (#151) V5 — shop name on card statements (#163)
+
+- **Picked up**: V5, approved by the owner.
+- **Did**: wrote AC-72 first. It failed (`expected undefined to be 'Bob's Barbers'`). Added `business_profile.name: shop.name` in `create-account`, and AC-72 passed. Registry row added. The implementer did not self-verify (rule 1).
+- **Gates**: typecheck exit 0, lint 0 errors (2 pre-existing warnings), blocklist grep clean. The anchored suites that need no database pass (25/25: UC-8 jsdom file, criteria-isolation, UC-7).
+- **Could not run**: the DB-backed anchored suites (UC-4, UC-5, `uc-8-connect-payments`). This network blocks TCP 5432 to Neon (443 open; IPv6 `ENETUNREACH`, IPv4 `ETIMEDOUT`). The change touches one field in `create-account`, which those suites do not exercise. VERIFY needs a network that reaches Neon.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
 
