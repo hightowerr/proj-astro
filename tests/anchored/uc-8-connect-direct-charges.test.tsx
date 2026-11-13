@@ -110,6 +110,17 @@ describe("onboarding under managed risk", () => {
     );
   });
 
+  it("AC-72 sends the shop name as the business name when it creates a connected account", async () => {
+    shopState.shop = { ...pendingShop, name: "Bob's Barbers" };
+    const { POST } = await import("@/app/api/settings/stripe-connect/create-account/route");
+
+    const res = await POST();
+
+    expect(res.status).toBe(200);
+    const params = stripeMock.accounts.create.mock.calls[0]?.[0];
+    expect(params.business_profile.name).toBe("Bob's Barbers");
+  });
+
   it("AC-57 gives a connected merchant the dashboard address without a login link", async () => {
     shopState.shop = completeShop;
     const createRoute = await import("@/app/api/settings/stripe-connect/create-account/route");

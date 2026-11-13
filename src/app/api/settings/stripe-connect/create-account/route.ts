@@ -57,6 +57,8 @@ export async function POST() {
           address: { country: "GB" },
         },
         business_profile: {
+          // Stripe derives the card statement descriptor from the name (UC-8 BR-11, #163).
+          name: shop.name,
           mcc: getMccForBusinessType(shop.businessType),
           url: `${appUrl}/book/${shop.slug}`,
           product_description: `${shop.name} — appointment booking via ShowUp`,

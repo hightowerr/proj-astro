@@ -5,6 +5,8 @@
 
 **Spec EVOLUTION 2026-11-06 (owner approved):** BR-10 and AC-71 added after VERIFY flag F2. V4 re-verified PASS WITH FLAGS 2026-11-06.
 
+**Spec EVOLUTION 2026-11-13 (owner: "do it at cutover", #163):** BR-11 and AC-72 added as slice V5. **V5 approved by the owner and implemented 2026-11-13. VERIFY owed.**
+
 ## Actors
 
 - **Merchant**: a shop owner who connects Stripe and receives deposits.
@@ -56,6 +58,7 @@ Deposit amounts, cancellation policy and booking logic do not change.
 | BR-8 | A refund issued outside ShowUp updates the payment record and financial outcome, and leaves the appointment status unchanged. |
 | BR-9 | A repeated webhook event changes nothing. |
 | BR-10 | Every booking route takes a deposit only when the shop's Connect status is complete. |
+| BR-11 | Every new connected account carries the shop's name as its business name, so card statements name the shop. |
 
 ## Success Postconditions
 
@@ -70,6 +73,7 @@ Deposit amounts, cancellation policy and booking logic do not change.
 - The System never leaves a paid direct deposit pending because the event arrived on the Connect endpoint.
 - The System never reports a failed Stripe refund as refunded.
 - The System never shows a merchant a payout figure that omits Stripe's fee without saying so.
+- The System never creates a connected account whose card statement names the platform's domain in place of a usable shop name.
 
 ## Acceptance Criteria
 
@@ -94,6 +98,7 @@ Stripe behaviour is proven by the Human Checks.
 | AC-69 | System records a refund issued in Stripe and leaves the appointment status unchanged. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-69"` |
 | AC-70 | System marks a direct payment disputed and emails the owner the Stripe dashboard address. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-70"` |
 | AC-71 | System charges a deposit on the public booking route only when the shop's Connect status is complete. | V4 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-71"` |
+| AC-72 | System sends the shop name as the business name when it creates a connected account. | V5 | `pnpm vitest run tests/anchored/uc-8-connect-direct-charges.test.tsx -t "AC-72"` |
 
 ## Human Checks (VERIFY)
 
