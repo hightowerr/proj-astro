@@ -98,7 +98,7 @@ Stripe behaviour is proven by the Human Checks.
 ## Human Checks (VERIFY)
 
 Run on the staging preview with the #151 platform's test keys.
-Step-by-step issues: TC1 #152, TC2 #153, TC3 #154, TC4 #155, TC5 #156.
+Step-by-step issues: TC1 #152 (PASS 2026-11-07, closed), TC2 #153 (PASS 2026-11-08, closed), TC3 #154 (PASS 2026-11-09, closed), TC4 #155 (PASS 2026-11-11, closed), TC5 #156 (PASS 2026-11-12, closed).
 
 | # | Check |
 |---|-------|

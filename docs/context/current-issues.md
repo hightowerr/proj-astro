@@ -2,7 +2,26 @@
 
 ### Open
 
-- **Stale preview alias writes to the production database** — `proj-astro-preview-test.vercel.app` serves a 3 September deployment. Confirmed 2026-11-06: a test shop created there (`acct_1UYmnyAyGywWwbwD`) is in production. It runs old code with Astro sandbox Stripe keys. Decision owed (owner): remove the alias. Also recorded in the #151 cutover runbook.
+- **Payments page "Stripe is verifying" has no way forward (#166)** — after Stripe asks for more information, the verifying and still-verifying views have no button. Only a reload shows Continue setup. Predates #151.
+
+- **Customers cannot cancel from the confirmation email (#164)** — HIGH. **Owner 2026-11-13: blocks launch** (not the #151 merge). "Manage your booking" (email and SMS) links to `/book/<slug>?appointment=…`, not `/manage/<token>`, and the resume route issues a token only once (hashed). Predates #151.
+- **Cancel after a partial Stripe refund fails and promises the full deposit (#165)** — `processRefund` requests the full amount, but only the remainder is left. New with #151 full dashboards. Proposal: refund the remainder.
+
+- **Cancelling a disputed booking shows a generic error and still promises a refund (#162)** — the cancel route's catch-all hides `processRefund`'s dispute message, and the manage page ignores the dispute. Money is safe. Predates #151.
+- **No statement descriptor on connected accounts (#163)** — Stripe derives it from `business_profile.url`, so customers see the ShowUp domain, not the shop. This likely drives "fraudulent" disputes, which cost the merchant £20 each under #151. **Owner 2026-11-13: do it at cutover, as a new #151 slice.**
+
+- **Billing "View in Stripe" always opens live mode (#161)** — a client component reads the server-only `STRIPE_SECRET_KEY` in `stripeDashboardLink`, so test payments show "Transaction not found". The same issue covers the refunded card's "Payout reversed" wording, which is destination-charge language. Predates #151.
+
+- **Paid, ended bookings show "Unresolved" until the overnight job runs (#160)** — merchants read it as a task, but nothing is theirs to do: `resolve-outcomes` settles them daily. Thinnest slice: show "Settling" with a hint, display only. On staging the job likely never runs.
+
+- **Slot recovery runs on slots far in the future (#159)** — decision owed (owner). A cancellation a month out opens a recovery slot and sends SMS offers, because `createSlotOpeningFromCancellation` has no lead-time limit. The dashboard shows it as "Awaiting recovery" under Income protection. Options: a lead-time window, a per-shop setting, deferred recovery, or a copy-only change. Predates #151.
+
+- **No message when a booking is cancelled or refunded (#157)** — found 2026-11-08 in UC-8 TC3 (#154). Neither the customer nor the merchant gets an SMS or email. The `cancellation_confirmation` purpose exists in `message_purpose`, but nothing sends it. Only the on-page message confirms the cancellation. Predates #151.
+- **Merchant pays Stripe's fee, including on refunded deposits (#158)** — decision owed (owner). D5 of #151 moved Stripe's fee to the merchant. On a £5 deposit the merchant nets £4.14, and a refunded deposit costs them about £0.36. Options and inputs are in #158. Does not block #151.
+
+- **Sign-up shows a raw Polar error when the email already has a Polar customer** — found 2026-11-07 in #152 on staging. `@polar-sh/better-auth` updates the existing customer's `external_id` after creating the user, and Polar refuses when one is already set. The form shows the raw JSON. It needs an email reused across databases or a deleted account, so real sign-ups should rarely hit it. Not a #151 defect. Decision owed (owner): friendly message, and whether the error leaves a user row behind.
+
+- **Stale preview alias writes to the production database** — **Alias removed 2026-11-13 (owner).** Remaining: the general Preview `NEXT_PUBLIC_APP_URL` still names it, and the general Preview `POSTGRES_URL` is production. `proj-astro-preview-test.vercel.app` serves a 3 September deployment. Confirmed 2026-11-06: a test shop created there (`acct_1UYmnyAyGywWwbwD`) is in production. It runs old code with Astro sandbox Stripe keys. Decision owed (owner): remove the alias. Also recorded in the #151 cutover runbook.
 
 #### High — breaks core trust contracts, no workaround
 
