@@ -512,3 +512,10 @@ The verdict stops short of a clean PASS for one reason: **twelve of seventeen cr
 could not run** (F4). Before merge, re-run them from a network with 5432 egress. Two new non-blocking
 flags are owner decisions, not defects (F5 short shop names, F6 stale comment). **#151 stays OPEN**
 pending TC6 and the cutover runbook (F1).
+
+## F4 follow-up — DB-backed criteria re-run, 2026-11-16
+
+TCP 5432 to the Neon test host became reachable (`/dev/tcp` check: open). `pnpm test:anchored` was run at `0d497aa` with a clean working tree: **Test Files 12 passed (12), Tests 89 passed (89)**. This covers AC-59 to AC-71 plus UC-4 and UC-5, which F4 had blocked.
+
+**Who ran it**: the implementing session, not an independent verifier. It is a plain run of the gate command with no judgement involved, but rule 1 prefers a fresh session. The owner may accept this run or ask a verifier to repeat it.
+

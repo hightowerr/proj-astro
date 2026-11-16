@@ -2411,4 +2411,5 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **F4 (blocks merge)**: AC-59 to AC-71 BLOCKED. This network blocks TCP 5432. The failures are connection errors in fixture setup, not assertions. Re-run from a network that reaches Neon before the merge.
 - **F5 (owner decision)**: shop names of 2 to 4 characters pass sign-up (`actions.ts:24`, `min(2)`), but Stripe needs 5 or more to derive a descriptor. Those shops keep the platform-domain statement.
 - **F6 (fixed)**: test file header now lists AC-72.
+- **Update, 2026-11-16 — F4 cleared**: the network now reaches Neon on 5432. `pnpm test:anchored` at `0d497aa`, clean tree: 12/12 files, 89/89 tests. Run by the implementing session. Recorded in `verify.md`. The merge is no longer blocked by tests.
 
