@@ -1,6 +1,7 @@
 import { and, eq, inArray, or } from "drizzle-orm";
 import Stripe from "stripe";
 import { db } from "@/lib/db";
+import { paymentStripeOptions } from "@/lib/payment-stripe-options";
 import { appointmentEvents, appointments, payments } from "@/lib/schema";
 import { getStripeClient, stripeIsMocked } from "@/lib/stripe";
 
@@ -72,12 +73,15 @@ const getStripeErrorMessage = (error: unknown): string | null => {
 };
 
 const getExistingRefundIdFromPaymentIntent = async (
-  paymentIntentId: string
+  paymentIntentId: string,
+  stripeOptions: Stripe.RequestOptions
 ): Promise<string | null> => {
   const stripe = getStripeClient();
-  const intent = await stripe.paymentIntents.retrieve(paymentIntentId, {
-    expand: ["latest_charge.refunds"],
-  });
+  const intent = await stripe.paymentIntents.retrieve(
+    paymentIntentId,
+    { expand: ["latest_charge.refunds"] },
+    stripeOptions
+  );
 
   const charge = typeof intent.latest_charge === "object" ? intent.latest_charge : null;
   const refunds = charge?.refunds?.data;
@@ -194,11 +198,15 @@ export async function processRefund({
     refundId = `re_test_${appointment.id.replace(/-/g, "").slice(0, 24)}`;
   } else {
     const stripe = getStripeClient();
+    const stripeOptions = paymentStripeOptions(payment);
+    const isDirectCharge = Boolean(payment.stripeAccountId);
     let usedConnect = false;
 
     try {
-      const intent = await stripe.paymentIntents.retrieve(payment.stripePaymentIntentId);
-      usedConnect = Boolean(intent.transfer_data?.destination);
+      if (!isDirectCharge) {
+        const intent = await stripe.paymentIntents.retrieve(payment.stripePaymentIntentId);
+        usedConnect = Boolean(intent.transfer_data?.destination);
+      }
 
       const refundParams: Stripe.RefundCreateParams = {
         payment_intent: payment.stripePaymentIntentId,
@@ -209,7 +217,9 @@ export async function processRefund({
         },
       };
 
-      if (usedConnect) {
+      if (isDirectCharge) {
+        refundParams.refund_application_fee = true;
+      } else if (usedConnect) {
         refundParams.reverse_transfer = true;
         refundParams.refund_application_fee = true;
       }
@@ -218,6 +228,7 @@ export async function processRefund({
         refundParams,
         {
           idempotencyKey: `refund-${appointment.id}`,
+          ...stripeOptions,
         }
       );
 
@@ -268,7 +279,8 @@ export async function processRefund({
             );
           } else if (isAlreadyRefundedError(fallbackError)) {
             const existingRefundId = await getExistingRefundIdFromPaymentIntent(
-              payment.stripePaymentIntentId
+              payment.stripePaymentIntentId,
+              stripeOptions
             );
             if (existingRefundId) {
               refundId = existingRefundId;
@@ -291,7 +303,8 @@ export async function processRefund({
         }
       } else if (isAlreadyRefundedError(error)) {
         const existingRefundId = await getExistingRefundIdFromPaymentIntent(
-          payment.stripePaymentIntentId
+          payment.stripePaymentIntentId,
+          stripeOptions
         );
 
         if (existingRefundId) {

@@ -156,6 +156,7 @@ export async function POST(req: Request) {
       currency: result.currency,
       paymentRequired: result.paymentRequired,
       clientSecret: result.clientSecret,
+      stripeAccountId: result.stripeAccountId,
       bookingUrl: result.bookingUrl,
       manageToken,
     });

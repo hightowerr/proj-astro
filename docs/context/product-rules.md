@@ -22,6 +22,7 @@ Automatically tries to fill slots when a future paid appointment is cancelled.
   * `superseded` (slot filled by someone else).
 
 ## Payments, Pricing & Refunds
+* **Fee model (direct charges, UC-8/#151):** A deposit is charged directly on the shop's connected Stripe account. The platform keeps a flat **50p application fee** per deposit, waived when the deposit is 50p or less. The merchant's account pays **Stripe's processing fee**, and keeps paying it even on a refunded deposit — a refund returns only the 50p application fee. A shop with no complete Connect account charges on the platform with no fee. Figures shown to a merchant say that Stripe's processing fee also applies.
 * **Policy Snapshots:** Always use `policyVersions` (frozen snapshot at time of booking). Never join to current `shopPolicies`.
 * **Idempotent Refunds:** Always verify `payment.stripeRefundId` exists before issuing a refund to prevent double-paying. Refund amount is strictly capped at the original payment amount.
 * **No-Show Prediction:** Based on historical voided vs. settled ratio. Influences dashboard warnings and UI risk indicators.

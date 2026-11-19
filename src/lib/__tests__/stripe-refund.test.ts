@@ -81,6 +81,7 @@ const makePayment = (): typeof payments.$inferSelect => {
     currency: "usd",
     status: "succeeded",
     stripePaymentIntentId: "pi_live_123",
+    stripeAccountId: null,
     refundedAmountCents: 0,
     stripeRefundId: null,
     refundedAt: null,

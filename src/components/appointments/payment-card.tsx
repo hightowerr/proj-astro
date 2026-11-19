@@ -118,7 +118,7 @@ function FeeBreakdown({
       </div>
       <div className="border-t border-dashed border-al-outline-variant" />
       <div className="flex justify-between items-baseline" style={{ fontSize: "19px", fontWeight: 800, color: disputed ? "var(--al-error-soft, #a8294a)" : payoutHeld ? "var(--al-status-caution, #b45309)" : "var(--al-primary)" }}>
-        <span>Your payout</span>
+        <span>Your payout before Stripe&apos;s fee</span>
         <span className="font-mono">{disputed ? <em>{payoutDisplay}</em> : payoutDisplay}</span>
       </div>
     </div>

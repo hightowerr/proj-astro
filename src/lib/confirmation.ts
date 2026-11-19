@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, lte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { sendAppointmentReminderSMS } from "@/lib/messages";
+import { paymentStripeOptions } from "@/lib/payment-stripe-options";
 import {
   appointmentEvents,
   appointments,
@@ -386,6 +387,7 @@ const issueRefundForExpiredConfirmation = async (
     {
       payment_intent: payment.stripePaymentIntentId,
       amount: payment.amountCents,
+      ...(payment.stripeAccountId ? { refund_application_fee: true } : {}),
       metadata: {
         appointmentId: appointment.id,
         reason: "confirmation_expired",
@@ -393,6 +395,7 @@ const issueRefundForExpiredConfirmation = async (
     },
     {
       idempotencyKey: `refund-${appointment.id}`,
+      ...paymentStripeOptions(payment),
     }
   );
 

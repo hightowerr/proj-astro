@@ -6,7 +6,7 @@ import { getMccForBusinessType } from "@/lib/mcc-mapping";
 import { getShopByOwnerId } from "@/lib/queries/shops";
 import { shops } from "@/lib/schema";
 import { requireAuth } from "@/lib/session";
-import { getStripeClient } from "@/lib/stripe";
+import { getStripeClient, STRIPE_DASHBOARD_URL } from "@/lib/stripe";
 
 export async function POST() {
   try {
@@ -23,23 +23,25 @@ export async function POST() {
     const stripe = getStripeClient();
     const appUrl = getClientEnv().NEXT_PUBLIC_APP_URL;
 
-    // Already onboarded — return Stripe dashboard login link
+    // Already onboarded — send the merchant to their Stripe dashboard
     if (
       shop.stripeAccountId &&
       shop.stripeOnboardingStatus === "complete"
     ) {
-      const loginLink = await stripe.accounts.createLoginLink(
-        shop.stripeAccountId
-      );
-      return NextResponse.json({ url: loginLink.url });
+      return NextResponse.json({ url: STRIPE_DASHBOARD_URL });
     }
 
     let accountId = shop.stripeAccountId;
 
-    // No account yet — create a new Express account
+    // No account yet — create one with Stripe responsible for losses (UC-8 BR-1).
     if (!accountId) {
       const account = await stripe.accounts.create({
-        type: "express",
+        controller: {
+          losses: { payments: "stripe" },
+          fees: { payer: "account" },
+          stripe_dashboard: { type: "full" },
+          requirement_collection: "stripe",
+        },
         country: "GB",
         default_currency: "gbp",
         metadata: { shopId: shop.id, shopSlug: shop.slug },
@@ -55,6 +57,8 @@ export async function POST() {
           address: { country: "GB" },
         },
         business_profile: {
+          // Stripe derives the card statement descriptor from the name (UC-8 BR-11, #163).
+          name: shop.name,
           mcc: getMccForBusinessType(shop.businessType),
           url: `${appUrl}/book/${shop.slug}`,
           product_description: `${shop.name} — appointment booking via ShowUp`,

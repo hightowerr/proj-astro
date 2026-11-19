@@ -8,6 +8,7 @@ import {
 } from "@/lib/google-calendar";
 import { invalidateCalendarCache } from "@/lib/google-calendar-cache";
 import { validateToken } from "@/lib/manage-tokens";
+import { paymentStripeOptions } from "@/lib/payment-stripe-options";
 import {
   appointments,
   appointmentEvents,
@@ -159,7 +160,9 @@ export async function POST(_request: Request, { params }: CancelParams) {
       try {
         const stripe = getStripeClient();
         const paymentIntent = await stripe.paymentIntents.retrieve(
-          payment.stripePaymentIntentId
+          payment.stripePaymentIntentId,
+          {},
+          paymentStripeOptions(payment)
         );
         const normalizedStatus = normalizeStripePaymentStatus(paymentIntent.status);
 
@@ -197,9 +200,17 @@ export async function POST(_request: Request, { params }: CancelParams) {
         return payment;
       }
 
+      const stripeOptions = paymentStripeOptions({
+        stripeAccountId: payment?.stripeAccountId ?? null,
+      });
+
       try {
         const stripe = getStripeClient();
-        const cancelledIntent = await stripe.paymentIntents.cancel(paymentIntentId);
+        const cancelledIntent = await stripe.paymentIntents.cancel(
+          paymentIntentId,
+          {},
+          stripeOptions
+        );
         const normalizedStatus = normalizeStripePaymentStatus(cancelledIntent.status);
 
         if (payment && normalizedStatus !== payment.status) {
@@ -212,7 +223,11 @@ export async function POST(_request: Request, { params }: CancelParams) {
       } catch (error) {
         try {
           const stripe = getStripeClient();
-          const latestIntent = await stripe.paymentIntents.retrieve(paymentIntentId);
+          const latestIntent = await stripe.paymentIntents.retrieve(
+            paymentIntentId,
+            {},
+            stripeOptions
+          );
           const normalizedStatus = normalizeStripePaymentStatus(latestIntent.status);
 
           if (payment && normalizedStatus !== payment.status) {

@@ -10,6 +10,8 @@ Booking error banner (#84, UC-6) — **LOOP COMPLETE, clear to merge 2026-10-24.
 
 ## Current Goal
 
+**2026-11-05 — connect-direct-charges (#151, launch blocker):** IMPLEMENTED V1 to V3 on `feat/151-connect-direct-charges`, not pushed. Direct charges + managed risk (UC-8, AC-56 to AC-70). **VERIFY PASS WITH FLAGS (fresh session): four gates green, AC-56 to AC-70 exit 0 and isolate, six adversarial checks hold, four discrimination mutations fail the right criteria. DRIFT AUDIT (3 EVOLUTION, 0 SHORTCUT) + RETRO applied — the six queued architecture-context updates are in place.** Still owed: staging TC1 to TC5, the cutover runbook, and TC6 live; #151 stays OPEN. The #40/#41/#150 sweep stays blocked until staging runs this branch. Reports: `docs/shaping/connect-direct-charges/verify.md`, `docs/signals/drift/connect-direct-charges-wave-1.md`.
+
 Add error tracking (#145, launch-readiness gate 01). SHAPE complete 2026-10-30: Shape A (Sentry free tier) selected,
 lightweight rigor, **shape:approved** by the owner. Sentry via the Vercel Marketplace captures unhandled
 server errors (`onRequestError`) and client errors (`global-error.tsx`, `instrumentation-client.ts`), with a
@@ -276,6 +278,9 @@ provisioning (`vercel integration add sentry`). After it lands, from the launch-
    tests (messages, connect-webhook, twilio inbound). Chore-sized.
 5. **Customer-facing bugs** — #90 (pay-again error context), #56 (slug auto-generate), #88/#89 (calendar
    invite / confirmation email landing in spam).
+6. **Demo findings (2026-11-06)** — hero image blank on a second machine (remote Unsplash dependency) and
+   deposit configurable before Connect with a silent skip, both in current-issues Medium. Onboarding steps for
+   Calendar and Connect, plus a shop address for customer messages, recorded in roadmap Parked.
 
 **Done since this list was recommended:** rate limit on public write routes shipped as UC-7 (#140, closed
 2026-10-29); staging DB isolation (#144) resolved 2026-10-30.

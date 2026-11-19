@@ -2223,3 +2223,196 @@ Append-only. Every agent reads the last 10 entries at session start for context.
   Preview environment (scoped to `staging`), create test webhooks pointing at the staging URL, redeploy the
   preview. Then run the sweep.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-05] manual-test + discovery + shape kickoff | #150 sweep → found #151 (Connect v2 launch blocker)
+
+- **Picked up**: run the #150 staging smoke test (money sweep prerequisite), one instruction at a time.
+- **Staging env, stood up (assisted)**: all 9 staging-scoped env vars set (Stripe test keys, both webhook
+  secrets, Polar sandbox token/secret/product-ids; `POLAR_SANDBOX=true` at Preview). Learnings, now in #150:
+  only `master` auto-deploys (staging push does not deploy); the Turbopack build error
+  (`@vercel/turbopack-next/internal/font/google/font`) was a stale cache, fixed by `vercel deploy --force`;
+  a CLI deploy does not claim the `*-git-staging-*` alias, so `vercel alias set` was needed; SSO protection
+  needs `?x-vercel-protection-bypass=<secret>` on webhook URLs.
+- **Smoke test blocked → #151 found**: a booking on cloned shop `trimz` confirmed **free** (no Connect →
+  no deposit). Neon `astro/test` query: 7 shops, only `tester`/`trimz` Connect-complete but both carry
+  **live** `acct_` ids (prod clone) — unusable under test keys. So no test-Connected shop exists; tried to
+  onboard one via #40. Registration first failed **"Invalid origin"** (Better Auth trusts `VERCEL_BRANCH_URL`,
+  which a CLI deploy does not set; worked around by browsing the per-deployment hash URL). Then Connect
+  onboarding 500'd: **`accounts.create({ type: "express" })` rejected** — platform is configured for direct
+  charges + Stripe-managed losses (`losses_collector: stripe`, Accounts v2), mismatching the app's legacy
+  Express + destination-charge integration. **Platform setup says it affects live mode → launch blocker.**
+- **Filed #151** (bug) with full root cause, repro, prod-risk, and fix options. (A) dashboard revert ruled
+  out (no self-serve loss-liability toggle). Fix is (B): migrate to direct charges + Accounts v2.
+- **Also this session**: closed #147/#148/#149 (error-tracking TCs passed); created + rewrote **#150**
+  (staging env runbook with the gotchas above).
+- **Started SHAPE for #151** — new loop `connect-direct-charges`. Frame + draft R (R0–R8) + shapes
+  (CURRENT / A direct-charges+Accounts v2 / B revert-config) + spike (S1–S10) written to
+  `docs/shaping/connect-direct-charges/`. Shape A's parts are all ⚠️ (mechanics unverified) → **spike owed
+  before detailing**. **No `shape:approved`.**
+- **Could not resolve (deferred to a fresh session, owner's choice)**: run the spike (map the current money
+  path + verify Accounts v2 / direct-charge mechanics against the installed Stripe SDK), then detail Shape A,
+  fit-check vs R, and seek `shape:approved`. R is still DRAFT (R2/R4/R8 open). The #40/#41/#150 sweep stays
+  **blocked on #151**.
+- **Shaping minutes**: ~20 (frame + R + shapes + spike scaffold). **Ambiguity stops**: 0.
+
+## [2026-11-05] shape | connect-direct-charges (#151) — R negotiated, spike run, Shape A detailed, gate owed
+
+- **Picked up**: negotiate R, run spike S1 to S10, detail Shape A, fit-check, seek `shape:approved`.
+- **R negotiated (owner)**: R2 re-onboard and keep old refunds; R4 must-have; R8 single staging-proven cutover, no flag;
+  full dashboard (generally available), not Express (public preview). Added R0.1, R1.1, R3.1.
+- **Spike findings**: Managed risk accepts v1 `controller.losses.payments`, so Accounts v2 and an SDK jump (16 to 23) may
+  not be needed. Test-mode probes on the installed SDK confirmed the account shape, direct PI with 50p fee, and header
+  routing (`resource_missing` without it). `card_payments` needs `transfers`. On a full dashboard, `createLoginLink`,
+  `account_update` links and `fees.payer: application` all fail. Probe accounts were deleted.
+- **Blast radius larger than the draft**: 11 PaymentIntent or refund call sites need the account, `payment_intent.*` moves
+  to the Connect route, and the payment form must load per account.
+- **Did**: wrote spike findings, shape doc (Detail A, fit check), UC-8 draft (AC-56 to AC-70), V1 to V3 plans, and friction
+  `local-stripe-key-is-a-different-platform`. No application code changed. No commit.
+- **Could not resolve (owner)**: probe P0. The `.env` key is "Astro sandbox", where legacy `type: "express"` succeeds, so
+  it is not the #151 platform. The staging key is sensitive and pulls empty. R0 stays ❌. D5 (merchant pays Stripe's fee,
+  including on refunded deposits) and D6 (external refund leaves appointment status) are owed at the gate.
+- **Shaping minutes**: ~45. **Ambiguity stops**: 1 (four R decisions asked and answered).
+- **Update, same session — P0 PASS (owner-run)**: platform `acct_1Sy8cRBhS78eeISH` ("Astro"), test mode. `type: "express"`
+  fails with the #151 error. The v1 `controller` shape, direct PI and onboarding link all succeed. A1-A selected, flag
+  cleared, R0 ✅. Only D5 and D6 block the gate. The temporary key file is deleted.
+
+## [2026-11-05] implement | connect-direct-charges (#151) V1 to V3, VERIFY owed
+
+- **Picked up**: `shape:approved` by the owner, with D5 and D6 accepted. Branch `feat/151-connect-direct-charges`.
+- **V1**: account creation uses the managed-risk `controller`, full dashboard. Dashboard routes return `STRIPE_DASHBOARD_URL`. Fee copy names Stripe's fee.
+- **V2**: `payments.stripe_account_id`, `paymentStripeOptions`, direct PI, per-account `loadStripe`, and `payment-intent-events.ts` shared by both webhook routes.
+- **V3**: cancel, reconcile, resume, refund, expiry and sweep route through the helper. Connect route handles `charge.refunded`. Dispute email uses the dashboard address. Cutover runbook written.
+- **Gates**: `pnpm typecheck` clean, `pnpm lint` 0 errors and the 2 pre-existing warnings, `pnpm test:anchored` 87/87 at last run. Blocklist script needs commits, so its grep ran on the working diff: clean. The implementer did not self-verify (rule 1).
+- **Full suite**: 2 failures, both also fail on a clean `origin/master` worktree: `appointments/route.test.ts` ("creates an appointment"), `email-template-rendering.test.ts`. Not touched.
+- **Caught**: `db:generate` added a `connect_prompt_events_shown_unique` index that `0048` already created, because the snapshot had drifted. It would fail `db:migrate`, and `pnpm build` runs that first. Removed it and renamed the file `0051_payment_stripe_account_id`. Applied to the test database only (host pinned). Not applied to staging or production.
+- **Divergences for DRIFT AUDIT (all PLAN layer)**: helper in its own module; second criteria file and `.tsx`; `stripeRefundId` stays null on external refund; plan file lists corrected.
+- **Could not resolve**: VERIFY, TC1 to TC6, cutover. Committed on the owner's instruction, not pushed. Staged paths checked against the plans (rule 15): none outside. `connect-card.tsx:74` keeps a stale "Express Dashboard" comment, outside the plans.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+
+## [2026-11-05] verify | connect-direct-charges (#151) V1 to V3 — PASS WITH FLAGS
+
+- **Picked up**: VERIFY in a fresh session from `docs/shaping/connect-direct-charges/verify-prompt.md`. Branch `feat/151-connect-direct-charges`, `HEAD` `f50a61f`, wave base `9b37f0b`. Independent verifier, no self-verify.
+- **Did**: ran the four gates, six adversarial checks and four discrimination mutations. Wrote `docs/shaping/connect-direct-charges/verify.md`. No source changed permanently; each mutation restored by ref; working tree clean and `HEAD` intact at the end.
+- **Test DB isolation**: confirmed before any write — `.env.test.local` host differs from `.env.local` host.
+- **Gates**: `pnpm check` 0 errors and the 2 expected warnings; `BASE=9b37f0b pnpm blocklist` pass (4 commits); `pnpm test:anchored` 87/87 across 12 files; AC-56 to AC-70 each exit 0 and select one test.
+- **Adversarial**: all six hold. Every connected-payment Stripe call addresses the account; the one option-less `charges.retrieve` is pre-wave `transfer.*` on the platform. Webhook-to-booked needs no `transfer_data`. The null-account refund path is the pre-wave logic plus a no-op `{}` spread. The migration is one nullable `ADD COLUMN`; the journal only appends idx 49. `charge.refunded` is idempotent by amount and never writes appointment status. All three merchant money strings carry BR-7.
+- **Discrimination**: all four mutations fail the right criteria and restore clean — `paymentStripeOptions` to `{}` fails AC-59/66/68; `transfer_data` back fails AC-59; no `isPaymentIntentEvent` branch fails AC-63/64/65; no `refund_application_fee` fails AC-66.
+- **Could not resolve (BLOCKED)**: TC1 to TC6 need the staging preview, #151 test keys and the runbook webhook events. **#151 stays OPEN.** Next: owner runs TC1 to TC5 on staging, the cutover runbook, then TC6 live; then DRIFT AUDIT and RETRO.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-05] drift-audit + retro | connect-direct-charges (#151)
+
+- **Picked up**: VERIFY PASS WITH FLAGS from the same session. Ran Phase 4 (DRIFT AUDIT) then Phase 5 (RETRO).
+- **DRIFT AUDIT**: 3 divergences, all EVOLUTION, **0 SHORTCUT (0%)**. D1 `paymentStripeOptions` in its own module, returns `{}` (testability; recorded "As built"). D2 external `charge.refunded` leaves `stripeRefundId` null (BR-8 still met; already-refunded path resolves a later cancel). D3 migration renamed to 0051 with a fresh snapshot after `db:generate` replayed a journaled index (caught, never shipped). O1 (not counted): stale "Express Dashboard" comment in out-of-wave `src/components/dashboard/connect-card.tsx:74`. No SPEC movement, so the gate stays approved and no re-verification is owed. Drift doc: `docs/signals/drift/connect-direct-charges-wave-1.md`.
+- **RETRO**: applied all six queued architecture-context updates — `architecture-context.md` §2 stack, §4 webhook table rows, §7 Booking Creation + Dispute Handling, §10 invariant 39 (`paymentStripeOptions`); `env-setup.md` (direct-charge platform per environment + Connect webhook subscriptions); `current-issues.md` (processing fee now borne by the merchant, D5); `tier-pricing.ts` comment and `product-rules.md` (direct-charge fee economics). Marked the UC-8 queued-updates section applied. Reuse recorded on `extract-for-testability`, `guard-by-construction`, `planned-divergence-in-slice-plan`; no new pattern. Friction `drizzle-generate-replays-journaled-index.md` already logged (CODEBASE, not LOOP — no vault copy).
+- **Gates after RETRO**: `pnpm check` 0 errors and the 2 pre-existing warnings (the only source edit is the `tier-pricing.ts` comment). CLAUDE.md 72 lines, under the 150 budget — no prune.
+- **Could not resolve (BLOCKED, owner)**: TC1 to TC6 and the cutover runbook. **#151 stays OPEN.** The loop is complete for the code and context; the merge is runbook step 5 (owner approval).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-06] implement | connect-direct-charges (#151) V4 — public route derives Connect status
+
+- **Picked up**: VERIFY flag F2. The report called it a guard. Reading the callers showed that `POST /api/bookings/create` omits `paymentsEnabled`, which breaks invariant 16.
+- **Decision (owner)**: fix before staging. Spec EVOLUTION: BR-10, AC-71.
+- **Did**: wrote AC-71 against the real route, saw it fail, added the one-line fix, saw it pass. Added the V4 plan and the re-verify section of the verify prompt. Moved the issue to Resolved. Added a drift note.
+- **Could not resolve**: re-verify (fresh session, rule 1), then staging TC1 to TC5 and the cutover runbook.
+- **Shaping minutes**: 0. **Ambiguity stops**: 1 (F2, logged and answered).
+
+## [2026-11-06] re-verify | connect-direct-charges (#151) V4 — PASS WITH FLAGS
+
+- **Result (fresh session, `e75b72b`)**: gates green, AC-56 to AC-71 exit 0 and isolate, the V4 mutation fails AC-71, and all four production `createAppointment` callers derive `paymentsEnabled`. F2 closed.
+- **Open**: F1, TC1 to TC6 not run, so #151 stays OPEN. F3 is documented intent.
+- **Next**: owner runs the cutover runbook from staging.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-06] deploy | connect-direct-charges (#151) on staging
+
+- **Did (owner approved)**: merged `feat/151-connect-direct-charges` into `staging` as `b6173d2`, tree identical to the verified branch. Pushed. Ran `vercel deploy --force`, deployment `proj-astro-6sscv76cy`, target preview, Ready. Build log: "migrations applied successfully". Staging alias repointed.
+- **Probes**: home 200; Connect webhook with no signature 400 (route live). `stripe-connect/status` without a session returns 500: `requireAuth` calls `redirect()` inside the route's `try`. Pre-existing shape, not a wave change.
+- **Could not resolve**: a read-only check that production lacks `stripe_account_id` was denied by the permission classifier. Indirect evidence: `POSTGRES_URL` carries a `Preview (staging)` scope. Owner can confirm with a query.
+- **Next (owner)**: add the four test-mode Connect webhook events, then run TC1 to TC5.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-06] capture | demo findings (no code)
+
+- **Picked up**: owner demo walkthrough surfaced four UX gaps: booking dates visible before Calendar connect, deposit settable before Connect, no shop location in customer messages, hero image blank on a second machine.
+- **Did**: confirmed each against the code (opening-hours slots, no Connect gate on the deposit field, no address column on `shops`, remote Unsplash hero). Logged two as current-issues Medium and two as roadmap Parked. Added item 6 to progress-tracker Next Up.
+- **Could not resolve**: the hero failure needs a repro on the second machine with devtools to classify. The mandatory-versus-skippable onboarding decision is the owner's.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-06] analyse | demo findings via mental-models MCP (no code)
+
+- **Picked up**: the four demo findings captured earlier this session.
+- **Did**: one WorkSpace folder per finding under the Mental Models root, each with problem diagnosis, model selection (3 models), and analysis report. Linked each report from its current-issues or roadmap entry. Journal entry appended to the Mental Models `MEMORY.md`.
+- **Key results**: hero image uses `unoptimized`, so the fetch is per-visitor and the fix is self-hosting plus a solid base colour. Deposit field should be disabled until Connect, mirroring the calendar gate on the virtual toggle. Connect is an activation step, Calendar is not. Shop location is core to the "show up" job, not polish.
+- **Could not resolve**: hero repro on the second machine. Mandatory-versus-skippable onboarding remains the owner's call; the reports recommend skippable with consequence.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+- **Update, same day**: filed step-by-step issues for the human checks: TC1 #152, TC2 #153, TC3 #154, TC4 #155, TC5 #156. Test data came from Stripe's testing docs. Values that came from a summary, not verbatim text, are marked in the issues.
+- **Update, same day — #152 first attempt**: Stripe onboarding opened on the Astro platform with no 500 (`acct_1UYmXLAxjz3mu5L5`), then stopped at Stripe's password screen. "Return to Astro" reached `proj-astro-preview-test.vercel.app`, an alias on a 3 September deployment, because Preview `NEXT_PUBLIC_APP_URL` pointed there (noted 2026-09-08, never fixed). Owner approved: added staging-scoped `NEXT_PUBLIC_APP_URL` and `BETTER_AUTH_URL` set to the staging alias, redeployed, repointed the alias.
+- **Update, same day — #152 second recording INVALID**: every app screen is on `proj-astro-preview-test.vercel.app`, the 3 September deployment. Stripe shows "Astro sandbox", `/setup/e/` and `acct_1UYmnyAyGywWwbwD`, so this ran the old code on a different platform. It proves nothing about #151. Shop `hihioo` may be in the production database: previews other than `staging` read production per the 2026-10-30 entry. Not confirmed: owner to check. #152 stays open.
+- **Update, 2026-11-07**: owner confirmed that the test shop from the invalid run (`acct_1UYmnyAyGywWwbwD`) is in production. Added to the runbook's reset list and `current-issues.md`. Alias removal awaits the owner. No production data changed.
+
+## [2026-11-07] incident | staging deploy built against production settings (agent error)
+
+- **What happened**: on 2026-11-06 the agent deployed `proj-astro-fegf9j70a` from a `git worktree`. The CLI lost the `staging` branch, so the build used general Preview variables, including the production `POSTGRES_URL`. The agent then pointed the staging alias at it.
+- **Effect**: the build ran `db:migrate` on production, so `0051` (nullable column) was applied ahead of cutover. The staging alias read production for about 17 hours, 2026-11-06 12:55 to 2026-11-07. "Invalid origin" blocked browser sign-up on the alias. No customer impact is known. Not verified: whether anything else wrote through the alias.
+- **Wrong claim corrected**: the agent's "alias is now trusted" check sent no cookie, and Better Auth skips the origin check without one. A fake origin passed the same test.
+- **How it surfaced**: the owner reported "Invalid origin". `/book/hihioo`, a production-only shop, returned 200 on that deployment and 404 on `6sscv76cy`.
+- **Fix**: repointed the alias to `6sscv76cy`, then deployed `proj-astro-7ikweoq13` from a real clone. Gates before the alias move: `/book/hihioo` 404; staging origin with a cookie passes, fake origin gets `INVALID_ORIGIN`. Alias moved. Runbook updated.
+- **Could not resolve**: delete `fegf9j70a` (owner decision). Confirm the production column (owner query).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+- **Update, 2026-11-07 — #152 third recording**: on the staging alias, "Invalid origin" is gone. Sign-up then failed with Polar `external_id cannot be updated` for an email with an existing sandbox customer. Not a #151 defect. Logged in `current-issues.md`. Owner to retry with a new email.
+- **Update, 2026-11-07 — #152 fourth recording**: right host and platform. Stripe shows "Astro" and `/setup/s/acct_1UZ3emBYE7N4PW91`. Onboarding was submitted, and the app shows "Stripe verifying". Steps 2, 4, 7, 8 and the data checks remain. The recordings captured typed passwords and a notes window; they are gitignored, so do not share them.
+- **Update, 2026-11-07 — #152 Stripe account check PASS**: `acct_1UZ3emBYE7N4PW91` shows Stripe as losses collector, the account paying fees, a full dashboard, and charges enabled with details submitted. Identity verification failed first on test data and was fixed through Continue setup. Remaining: app steps 2, 7, 8 and the `astro/test` SQL check.
+- **Update, 2026-11-07 — TC1 PASS, #152 closed**: owner confirmed the remaining app steps and the `astro/test` row. Test merchant: shop `barbers0`, `acct_1UZ3emBYE7N4PW91`. Next: TC2 #153.
+- **Update, 2026-11-07 — TC2 #153 recording, partial**: the decline then success flow works, and the £5 charge lands on the connected account with fees of −£0.86 (consistent with the 50p fee plus Stripe's fee, split not shown). Webhook deliveries, collected fees and the server-side booked state are not yet evidenced.
+- **Update, 2026-11-08 — TC2 PASS, #153 closed**: Connect endpoint delivered both PaymentIntent events. Collected fee £0.50, Stripe fee £0.36 borne by the merchant, net £4.14. The app shows paid with BR-7 wording, and `astro/test` has `booked`/`paid`/`succeeded` with the account recorded. Resume not tested. Next: TC3 #154.
+- **Update, 2026-11-08 — TC3 Part A owner findings**: refund worked. Merchant balance £4.14 → £3.78 after a second deposit and its refund: the merchant bears Stripe's £0.36 on the refunded deposit, and ShowUp's 50p came back (D5, as designed). Filed #157 (no cancellation or refund message to customer or merchant; predates #151) and #158 (decision: merchant appetite for Stripe's fee on refunds).
+- **Update, 2026-11-08**: filed #159 (decision: lead-time window for slot recovery). Added #157, #158 and #159 to `current-issues.md`.
+- **Update, 2026-11-08**: filed #160 (show "Settling" for paid, ended, unresolved bookings; display-only slice). Added to `current-issues.md`.
+- **Update, 2026-11-08 — TC3 #154 step 7 PASS**: the appointment shows cancelled and refunded, resolved Nov 8. Side finding: Billing "View in Stripe" always links to live mode, because a client component reads a server-only env var in `stripeDashboardLink`. Predates #151.
+- **Update, 2026-11-08**: filed #161 (Billing "View in Stripe" live-mode link, and the "Payout reversed" wording). Added to `current-issues.md`.
+- **Update, 2026-11-09 — TC3 #154 Part A PASS**: step 8 SQL shows cancelled, refunded, 500/500, a refund id, and the account recorded. Part B (low balance) remains.
+- **Update, 2026-11-09 — TC3 Part B**: available balance £0.00 (all £3.78 pending). The refund of a new £5 deposit succeeded, drawn from pending funds. A refund larger than the total balance is not reproducible on test data. No false "refunded". Recorded on #154.
+- **Update, 2026-11-09 — TC3 PASS, #154 closed** (owner). Next: TC4 #155.
+- **Update, 2026-11-09 — TC4 #155 Part A partial**: `charge.dispute.created` was delivered to the Connect endpoint with 200 for the connected account, and the ledger shows Disputed. Owner dispute email, the cancel-blocked check, SQL, and won and lost closure remain.
+- **Update, 2026-11-09 — TC4 dispute email**: Resend shows the dispute email to the owner as **suppressed**. The test address had a hyphen (invalid for Gmail), so it bounced earlier and was suppressed. ShowUp sent it, so this is not a code defect. Re-test with a `+` address. Side observation: ShowUp does not learn about bounced or suppressed merchant email.
+- **Update, 2026-11-10 — TC4 #155**: dispute email PASS (to the `+norton` address). Cancel on a disputed booking refunds nothing, but shows a generic "Failed to cancel appointment" (cancel route catch-all, predates #151). SQL PASS for two disputes. One dispute accepted as lost. `winning_evidence` submitted on the other, outcome pending. Findings: the merchant pays a dispute fee of about £20 (added to #158), and the statement descriptor is derived from the URL (PROJ-ASTRO-GIT-STAGING), not the shop name.
+- **Update, 2026-11-11 — TC4 Part B**: dispute `du_1Ua9Av…` won in Stripe (evidence entered under "+ Additional information"). Webhook delivery and the ShowUp `settled` outcome are still to confirm.
+- **Update, 2026-11-11 — TC4 Parts B and C PASS**: `charge.dispute.closed` (won) processed, booking `settled`. Lost and under-review disputes stay `disputed`. The event shows a £20 dispute fee kept by Stripe even on a win, borne by the merchant (added to #158). Open on TC4: step 5 shows a generic cancel error (predates #151, issue not yet filed).
+- **Update, 2026-11-11 — TC4 PASS, #155 closed** (owner). Filed #162 (disputed cancel: generic error and false refund promise) and #163 (statement descriptor derived from the URL). Next: TC5 #156.
+- **Update, 2026-11-12 — TC5 #156**: Part A PASS (external full refund recorded, appointment stays booked). Part B blocked: the confirmation email's "Manage your booking" link is the booking URL, not `/manage/<token>`, and the resume route issues a token only once (hashed). A returning customer cannot cancel. Predates #151. A sandbox probe confirmed the `charge_already_refunded` fallback works against real Stripe.
+- **Update, 2026-11-12 — TC5 Parts B and C**: B PASS (cancel after a full external refund recovers the existing refund id). C as specified (a partial external refund leaves `unresolved`; cancel errors rather than over-refunding), but the customer is promised £5.00 and cannot cancel. Follow-ups proposed: refund the remaining amount on cancel, and the manage-link bug.
+- **Update, 2026-11-12 — TC5 PASS, #156 closed** (owner). Filed #164 (manage link, high) and #165 (cancel after partial refund). **All staging checks TC1 to TC5 PASS.** Next: cutover runbook, then TC6 (live).
+
+## [2026-11-13] decision | post-staging launch gates (owner)
+
+- **#164 (manage link): blocks launch**, but not the #151 merge.
+- **#163 (statement descriptor): do it at cutover**, as a new #151 slice (V5). This is a spec EVOLUTION on UC-8, approved by the owner. It needs a plan, an AC, IMPLEMENT and a fresh-session VERIFY before the merge.
+- **Still owed (owner)**: deployment `fegf9j70a` delete, `proj-astro-preview-test` alias removal, the "still verifying" gap issue, doc commit, two production read-only queries.
+- **Shaping minutes**: 0. **Ambiguity stops**: 1.
+- **Update, 2026-11-13**: owner approved deleting deployment `proj-astro-fegf9j70a` (the build that read production). Deleted. Staging alias unaffected (`7ikweoq13`).
+- **Update, 2026-11-13**: owner approved removing the `proj-astro-preview-test.vercel.app` alias (3 September deployment that writes to production). Removed. The deployment itself remains. The general Preview `NEXT_PUBLIC_APP_URL` still names that hostname, so non-staging previews build links to a dead host. Staging has its own scoped value and is unaffected.
+- **Update, 2026-11-13**: filed #166 ("Stripe is verifying" with no way forward). Added to `current-issues.md`.
+- **Update, 2026-11-13 — production read-only checks (owner)**: (1) `payments.stripe_account_id` exists in production, confirming that the 2026-11-06 worktree deploy applied `0051` early. The column is nullable and unused by current production code, so it is harmless. (2) Shops created since 2026-11-06: `hihioo` (13:03, `complete`, sandbox `acct_1UYmnyAyGywWwbwD`, the known test shop, in the runbook reset list) and `haircuts` (11:40, `not_started`, no account). `haircuts` predates the bad deploy (built 12:51), so the incident did not create it. Owner to confirm whether it is theirs.
+- **Update, 2026-11-13 — V5 (#163) planned**: two sandbox probes (all accounts deleted). Raw `statement_descriptor` rejects `'`, `"`, under 5 characters, over 22 characters, and no-Latin values. `business_profile.name` alone makes Stripe derive a clean descriptor (`BOBS BARBERS & CO`, `CAFE BELLE`, truncated to 22). Current code sends no name, so the descriptor comes from the URL. V5 is one field. BR-11 and AC-72 were added to UC-8. Plan `V5-plan.md` awaits owner approval.
+
+## [2026-11-13] implement | connect-direct-charges (#151) V5 — shop name on card statements (#163)
+
+- **Picked up**: V5, approved by the owner.
+- **Did**: wrote AC-72 first. It failed (`expected undefined to be 'Bob's Barbers'`). Added `business_profile.name: shop.name` in `create-account`, and AC-72 passed. Registry row added. The implementer did not self-verify (rule 1).
+- **Gates**: typecheck exit 0, lint 0 errors (2 pre-existing warnings), blocklist grep clean. The anchored suites that need no database pass (25/25: UC-8 jsdom file, criteria-isolation, UC-7).
+- **Could not run**: the DB-backed anchored suites (UC-4, UC-5, `uc-8-connect-payments`). This network blocks TCP 5432 to Neon (443 open; IPv6 `ENETUNREACH`, IPv4 `ETIMEDOUT`). The change touches one field in `create-account`, which those suites do not exercise. VERIFY needs a network that reaches Neon.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-13] re-verify | #151 V5 (AC-72) — PASS WITH FLAGS
+
+- **Result (fresh session)**: AC-72 isolates and discriminates (removing the field fails it; swapping in `shop.slug` also fails it). BR-11 holds by construction: one `accounts.create`, no raw descriptor. Gates pass.
+- **F4 (blocks merge)**: AC-59 to AC-71 BLOCKED. This network blocks TCP 5432. The failures are connection errors in fixture setup, not assertions. Re-run from a network that reaches Neon before the merge.
+- **F5 (owner decision)**: shop names of 2 to 4 characters pass sign-up (`actions.ts:24`, `min(2)`), but Stripe needs 5 or more to derive a descriptor. Those shops keep the platform-domain statement.
+- **F6 (fixed)**: test file header now lists AC-72.
+- **Update, 2026-11-16 — F4 cleared**: the network now reaches Neon on 5432. `pnpm test:anchored` at `0d497aa`, clean tree: 12/12 files, 89/89 tests. Run by the implementing session. Recorded in `verify.md`. The merge is no longer blocked by tests.
+- **Update, 2026-11-16 — owner decisions**: F5 = A (leave it: shop names under 5 characters keep the URL-derived descriptor, no code change). The production shop `haircuts` (created 2026-11-06 11:40, no Stripe account) belongs to the owner, so no cutover action is needed for it.
+- **Update, 2026-11-18 — cutover step 3 done (owner, production)**: reset `trimz`, `tester` and `hihioo` (`stripe_account_id` null, `not_started`, updated 06:51:11 UTC), confirmed by a read-only check. It ran on production, because `hihioo` exists only there. All three had held **Astro sandbox** accounts (`acct_1UAUP2…`, `acct_1UE04L…`, `acct_1UYmny…`), not live ones, which corrects the 2026-11-04 note. Open: confirm production's Stripe key is live before TC6. Until the merge, production still runs the legacy create-account, so these shops cannot re-onboard yet.
+- **Update, 2026-11-19 — live Stripe checks (owner)**: the three reset shops' accounts are absent from live Astro, so they were sandbox only. The live secret key was rolled, the old key set to expire, and the new key added to Vercel Production. Found: **both live webhook endpoints use `https://showup.dev/...`, which 308-redirects to `www`, and Stripe does not follow redirects**, so no live webhook has ever been delivered. The live Connect endpoint also lacked the 4 #151 events. Owner to fix the URLs to `www` and add the events before TC6.
+

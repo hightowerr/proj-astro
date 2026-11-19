@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { createManageToken } from "@/lib/manage-tokens";
+import { paymentStripeOptions } from "@/lib/payment-stripe-options";
 import { appointments, payments } from "@/lib/schema";
 import { getStripeClient, stripeIsMocked } from "@/lib/stripe";
 
@@ -40,6 +41,7 @@ export async function GET(
       paymentId: payments.id,
       paymentProviderStatus: payments.status,
       paymentIntentId: payments.stripePaymentIntentId,
+      stripeAccountId: payments.stripeAccountId,
       amountCents: payments.amountCents,
       currency: payments.currency,
     })
@@ -93,7 +95,11 @@ export async function GET(
     } else {
       try {
         const stripe = getStripeClient();
-        const intent = await stripe.paymentIntents.retrieve(row.paymentIntentId);
+        const intent = await stripe.paymentIntents.retrieve(
+          row.paymentIntentId,
+          {},
+          paymentStripeOptions({ stripeAccountId: row.stripeAccountId }),
+        );
         clientSecret = intent.client_secret ?? null;
       } catch (error) {
         console.error("[booking-resume] failed to load payment intent", {
@@ -142,6 +148,7 @@ export async function GET(
     currency: row.currency ?? "USD",
     paymentRequired: row.paymentRequired,
     clientSecret,
+    stripeAccountId: row.stripeAccountId,
     usePaymentSimulator: Boolean(clientSecret && stripeIsMocked()),
     bookingUrl: row.bookingUrl,
     manageToken,
