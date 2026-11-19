@@ -20,7 +20,7 @@ Add these events. Keep the current events.
 4. **Owner.** Confirm that every listed shop is an owner test shop. Stop if a real merchant appears.
    Known entry: the shop with `acct_1UYmnyAyGywWwbwD`. It is a test shop created on the stale `proj-astro-preview-test` deployment on 2026-11-06, and it holds a sandbox account id. Include it in the reset.
 5. **Live mode.** Add the events to the live Connect endpoint.
-6. **Production, write, after owner approval.** Reset only the confirmed shops:
+6. **DONE 2026-11-18 (owner):** `trimz`, `tester`, `hihioo` reset. All three held Astro sandbox accounts. **Production, write, after owner approval.** Reset only the confirmed shops:
    `UPDATE shops SET stripe_account_id = NULL, stripe_onboarding_status = 'not_started', updated_at = now() WHERE id IN (<confirmed ids>);`
    Old payments keep working, because they do not read the shop's account.
 7. **Deploy.** Merge. Migration `0051_payment_stripe_account_id` already reached production on 2026-11-06 (see the work log), so the build finds nothing new to apply. The column is nullable, and the current production code ignores it.

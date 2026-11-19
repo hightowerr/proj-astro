@@ -46,7 +46,7 @@ appears.
 ### Not in scope
 
 - Existing connected accounts. Cutover resets them, and shops re-onboard through this path.
-- Shop names Stripe cannot use (`Hi`, `1234`). These keep the URL fallback.
+- Shop names Stripe cannot use (`Hi`, `1234`). These keep the URL fallback. Owner confirmed 2026-11-16 (F5 = A).
 - A merchant editing the business name during Stripe onboarding. Stripe then uses their value.
 
 ## Test
