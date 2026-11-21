@@ -32,7 +32,8 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 - Spike: docs/shaping/manage-link/spike.md (findings S1 to S10)
 - Shaping: docs/shaping/manage-link/manage-link-shape.md (CURRENT, shapes A to D; **B selected**)
 - Use case: docs/use-cases/UC-9-manage-link.md (BR-1 to BR-9, AC-73 to AC-87, TC1 to TC3)
-- Plan: docs/shaping/manage-link/V1-plan.md
+- Plan: docs/shaping/manage-link/V1-plan.md (+ the IMPLEMENT deviation table)
+- Verify prompt: docs/shaping/manage-link/verify-prompt.md (fresh session; AC-73 to AC-87, eight adversarial checks, five discrimination mutations)
 - Branch: feat/164-manage-link (cut from master at `e6f0559`)
 
 ### Previous wave state (manage-link replaced it 2026-11-21)
