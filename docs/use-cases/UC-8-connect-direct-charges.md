@@ -5,7 +5,9 @@
 
 **Spec EVOLUTION 2026-11-06 (owner approved):** BR-10 and AC-71 added after VERIFY flag F2. V4 re-verified PASS WITH FLAGS 2026-11-06.
 
-**Spec EVOLUTION 2026-11-13 (owner: "do it at cutover", #163):** BR-11 and AC-72 added as slice V5. **V5 approved by the owner and implemented 2026-11-13. VERIFY owed.**
+**Spec EVOLUTION 2026-11-13 (owner: "do it at cutover", #163):** BR-11 and AC-72 added as slice V5. **V5 approved by the owner and implemented 2026-11-13. V5 re-verified PASS WITH FLAGS.**
+
+**Merged and deployed 2026-11-19** (`56b31f9`, production `proj-astro-qmk1j7lja`). **TC6 PASS 2026-11-20/21 (owner, live, shop `kicksnare`).** **PRODUCTION-COMPLETE — #151 CLOSED 2026-11-21.**
 
 ## Actors
 
@@ -112,7 +114,7 @@ Step-by-step issues: TC1 #152 (PASS 2026-11-07, closed), TC2 #153 (PASS 2026-11-
 | TC3 | A cancellation refunds the customer and returns the 50p. Repeat with a low merchant balance and record the result. |
 | TC4 | A dispute test card opens a dispute. The appointment shows disputed, the owner gets the email, and the link opens Stripe. |
 | TC5 | The merchant refunds in their Stripe dashboard. ShowUp shows the refund, and the appointment status holds. |
-| TC6 | One real onboarding in live mode, as #40 already requires. |
+| TC6 | One real onboarding in live mode, as #40 already requires. **PASS 2026-11-20/21** on `www.showup.dev`: `kicksnare` onboarded ("Astro", no 500), shows connected, live `account.updated` deliveries 200. Money path: a real deposit booked, `payment_intent.succeeded` 200, appointment booked, dashboard refund sent `charge.refunded` 200 and ShowUp showed it, statement reads Kicksnare. |
 
 ## Architecture Context Updates Needed (APPLIED in RETRO 2026-11-05)
 

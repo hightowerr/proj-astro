@@ -10,6 +10,8 @@ Booking error banner (#84, UC-6) — **LOOP COMPLETE, clear to merge 2026-10-24.
 
 ## Current Goal
 
+**2026-11-21 — connect-direct-charges (#151): PRODUCTION-COMPLETE, CLOSED.** Merged `56b31f9` and deployed 2026-11-19. Live webhooks fixed to `www`. TC6 PASS live on `kicksnare` (onboarding, webhooks 200, real deposit, refund, statement name). Launch blocker cleared. Next launch blocker: #164 (manage link).
+
 **2026-11-05 — connect-direct-charges (#151, launch blocker):** IMPLEMENTED V1 to V3 on `feat/151-connect-direct-charges`, not pushed. Direct charges + managed risk (UC-8, AC-56 to AC-70). **VERIFY PASS WITH FLAGS (fresh session): four gates green, AC-56 to AC-70 exit 0 and isolate, six adversarial checks hold, four discrimination mutations fail the right criteria. DRIFT AUDIT (3 EVOLUTION, 0 SHORTCUT) + RETRO applied — the six queued architecture-context updates are in place.** Still owed: staging TC1 to TC5, the cutover runbook, and TC6 live; #151 stays OPEN. The #40/#41/#150 sweep stays blocked until staging runs this branch. Reports: `docs/shaping/connect-direct-charges/verify.md`, `docs/signals/drift/connect-direct-charges-wave-1.md`.
 
 Add error tracking (#145, launch-readiness gate 01). SHAPE complete 2026-10-30: Shape A (Sentry free tier) selected,

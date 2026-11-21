@@ -2416,3 +2416,19 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Update, 2026-11-18 — cutover step 3 done (owner, production)**: reset `trimz`, `tester` and `hihioo` (`stripe_account_id` null, `not_started`, updated 06:51:11 UTC), confirmed by a read-only check. It ran on production, because `hihioo` exists only there. All three had held **Astro sandbox** accounts (`acct_1UAUP2…`, `acct_1UE04L…`, `acct_1UYmny…`), not live ones, which corrects the 2026-11-04 note. Open: confirm production's Stripe key is live before TC6. Until the merge, production still runs the legacy create-account, so these shops cannot re-onboard yet.
 - **Update, 2026-11-19 — live Stripe checks (owner)**: the three reset shops' accounts are absent from live Astro, so they were sandbox only. The live secret key was rolled, the old key set to expire, and the new key added to Vercel Production. Found: **both live webhook endpoints use `https://showup.dev/...`, which 308-redirects to `www`, and Stripe does not follow redirects**, so no live webhook has ever been delivered. The live Connect endpoint also lacked the 4 #151 events. Owner to fix the URLs to `www` and add the events before TC6.
 
+## [2026-11-19] merge + deploy | connect-direct-charges (#151) to production
+
+- **Did (owner said "merge")**: committed the cutover records (`33fd205`). Merged `feat/151-connect-direct-charges` into `master` with `--no-ff` as `56b31f9`. `master` had not moved since the wave base `9b37f0b`, and the merged tree is identical to the verified branch. Gates on the merged tree: typecheck exit 0, lint 0 errors (2 pre-existing warnings), anchored 89/89. Pushed `master` and the feature branch.
+- **Deploy**: production `proj-astro-qmk1j7lja`, Ready, alias `www.showup.dev`. Build: "migrations applied successfully" (`0051` already present). Smoke: `/` and `/book/haircuts` 200; both Stripe webhook routes answer 400 without a signature; `create-account` without a session returns 500 (pre-existing `requireAuth`-in-`try` quirk).
+- **Not committed**: the owner's recordings, now in `tests/#19-11-26/`, which `.gitignore` (`tests/#*`) excludes.
+- **Owed (owner)**: fix the live webhook URLs to `www` and add the 4 events to the live Connect endpoint, then TC6. After that: close #151 and commit these records.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-21] TC6 + close | connect-direct-charges (#151)
+
+- **Live webhooks (owner, 2026-11-19)**: moved both live endpoints to `https://www.showup.dev/...`. Added the 4 #151 events to the Connect endpoint, which now has 12. Both signing secrets match Vercel Production.
+- **Production write (owner approved, 2026-11-20)**: `kicksnare` is the owner's production shop and its trial had expired, so the booking page and dashboard were blocked. The owner ran `UPDATE shops SET trial_ends_at = now() + interval '14 days' WHERE slug = 'kicksnare' AND subscription_status = 'trialing'`. One row returned.
+- **TC6 PASS (owner, live, `kicksnare`)**: onboarding opened as "Astro" with no 500. The shop shows connected. Every live `account.updated` delivery returned 200. Money path: a real deposit booked, `payment_intent.succeeded` returned 200, and the appointment shows booked and paid. A dashboard refund sent `charge.refunded` (200), and ShowUp shows the refund. The card statement reads Kicksnare.
+- **Closed**: #151. Updated UC-8, the cutover runbook, the contract and the progress tracker.
+- **Open, not blocking**: #164 (manage link) blocks launch. Follow-ups #157 to #162, #165, #166 and the Polar sign-up entry in `current-issues.md`. `kicksnare` trial now ends 2026-12-04, so it needs a subscription before then.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

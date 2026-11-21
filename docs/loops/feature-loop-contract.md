@@ -102,7 +102,7 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
   RE-VERIFY → TCs → DRIFT AUDIT → RETRO → MERGE). **#145 CLOSED on GitHub 2026-11-01.** An optional
   production-error smoke was not run — the DSN is confirmed set and the code path is proven, so it is not
   needed. Shaping: `error-tracking-shape.md`; plan: `V1-plan.md`.
-- **CURRENT LOOP — connect-direct-charges (#151): shape:approved 2026-11-05 (owner). IMPLEMENTED V1 to V3 2026-11-05. VERIFY PASS WITH FLAGS + DRIFT AUDIT + RETRO applied 2026-11-05 (fresh session). #151 stays OPEN pending staging TC1 to TC6 and the cutover runbook.** Rigor: spec-anchored.
+- **LOOP COMPLETE — connect-direct-charges (#151): merged + deployed 2026-11-19 (`56b31f9`); TC6 PASS live 2026-11-20/21 on `kicksnare`; #151 CLOSED 2026-11-21.** History: shape:approved 2026-11-05 (owner). IMPLEMENTED V1 to V3 2026-11-05. VERIFY PASS WITH FLAGS + DRIFT AUDIT + RETRO applied 2026-11-05 (fresh session). #151 stays OPEN pending staging TC1 to TC6 and the cutover runbook.** Rigor: spec-anchored.
   Confirmed live launch blocker: new-merchant Connect onboarding 500s under the direct-charges + managed-risk platform
   setup. Owner settled 2026-11-05: R2 re-onboard and keep old refunds; R4 must-have; R8 single staging-proven cutover;
   full dashboard. Spike done: the v1 `controller` shape on the installed SDK avoids Accounts v2 and an SDK upgrade.
