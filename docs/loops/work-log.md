@@ -2445,3 +2445,16 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: nothing. `docs/entity-model.md` does not exist in this repo, so the spec-anchored entity-model rule has no target. `CONTEXT.md` carries the glossary and already defines the manage link. Worth a loop decision, not a blocker.
 - **Owed (owner)**: edit the gate line to `shape:approved`. Set `MANAGE_TOKEN_SECRET` before the deploy.
 - **Shaping minutes**: 11 (first doc written 15:20Z, last 15:30Z). Reading the contract, the work log, the signals and the code preceded it. **Ambiguity stops**: 0. Four decisions were put to the owner and answered in session.
+
+## [2026-11-21] implement | manage-link (#164) V1 — derived manage token, five surfaces repointed, VERIFY owed
+
+- **Picked up**: V1, after the owner approved the gate in session and chose Shape B.
+- **Did**: `deriveManageToken(appointmentId)` returns an HMAC-SHA256 of the appointment id under `MANAGE_TOKEN_SECRET`. `ensureManageToken` upserts the row with that token's hash and sets `expiresAt` to the appointment's `endsAt` (D2), then returns the raw token. `buildManageUrl` builds the absolute link from `NEXT_PUBLIC_APP_URL`. Five message surfaces now carry it: the confirmation SMS and email, the reminder SMS and email, and the confirmation request. Both booking-create routes and the resume route call `ensureManageToken`, and the resume route issues on every call (D7). `validateToken`, the table and the migration set did not change.
+- **New env var**: `MANAGE_TOKEN_SECRET`, optional in the zod schema with a production guard in `checkEnv`, which follows the `STRIPE_CONNECT_WEBHOOK_SECRET` precedent. Outside production the key falls back to `BETTER_AUTH_SECRET`, so a local checkout and the suite need no setup.
+- **Tests**: `tests/anchored/uc-9-manage-link.test.ts`, AC-73 to AC-87, all against the test database with Twilio and Resend mocked. One fixture correction during the run: an owner holds one shop, so the second booking in AC-79 takes a later slot in the same shop rather than a second shop.
+- **Gates**: `pnpm check` 0 errors with the 2 pre-existing warnings, which a stashed run confirmed on master. `pnpm test:anchored` 105 of 105 across 13 files. `BASE=e6f0559 pnpm blocklist` pass. AC-73 and AC-87 each report `1 passed | 14 skipped`.
+- **Deviations**: 8, all structural, recorded in the plan's table. **0 behaviour deviations, so the gate stands and no decision is owed.** The one worth reading: the confirmation SMS, the confirmation email and the reminder email all claimed the dedup key before rendering, so a failed token write would have suppressed the retry. Each now builds the link before the claim, which is what BR-9 and AC-87 require.
+- **Observation for the VERIFY session**: the manage link runs about 7 characters longer than the booking link it replaces, so the SMS segment count is unchanged in practice. Worth a look against #32 if a shop name is long.
+- **Could not resolve**: nothing. The implementer did not self-verify (rule 1).
+- **Owed**: VERIFY in a fresh session, against `feat/164-manage-link`, base `e6f0559`. Then DRIFT AUDIT, RETRO, merge, deploy with `MANAGE_TOKEN_SECRET` set, and TC1 to TC3 on staging.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

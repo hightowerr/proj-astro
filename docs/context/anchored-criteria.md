@@ -138,3 +138,27 @@ Test file: `tests/anchored/uc-7-rate-limit-booking.test.ts`
 | AC-70 | System marks a direct payment disputed and emails the owner the Stripe dashboard address. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-70"` |
 | AC-71 | System charges a deposit on the public booking route only when the shop's Connect status is complete. | V4 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-71"` |
 | AC-72 | System sends the shop name as the business name when it creates a connected account. | V5 | `pnpm vitest run tests/anchored/uc-8-connect-direct-charges.test.tsx -t "AC-72"` |
+
+## UC-9 — Customer Reaches the Cancel Control From a Message (#164)
+
+Spec: [UC-9](../use-cases/UC-9-manage-link.md). Shaping: [manage-link](../shaping/manage-link/manage-link-shape.md).
+All fifteen criteria run against the test database, with Twilio and Resend mocked. The rendered manage page
+is covered by Human Checks TC1 and TC2.
+
+| ID | Criterion | Slice | Verification command |
+|----|-----------|-------|----------------------|
+| AC-73 | System builds a manage link that addresses the manage page for the appointment. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-73"` |
+| AC-74 | System derives the same token for one appointment on repeated calls. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-74"` |
+| AC-75 | System stores only the token hash when it issues a manage token. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-75"` |
+| AC-76 | System sets the token expiry to the end of its appointment. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-76"` |
+| AC-77 | System accepts a derived token and returns its own appointment. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-77"` |
+| AC-78 | System refuses a derived token once its appointment has ended. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-78"` |
+| AC-79 | System refuses a token derived for a different appointment. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-79"` |
+| AC-80 | System replaces a legacy random token row as it issues. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-80"` |
+| AC-81 | System sends a confirmation SMS whose manage link addresses the manage page. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-81"` |
+| AC-82 | System sends a confirmation email whose manage link addresses the manage page. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-82"` |
+| AC-83 | System sends a reminder SMS whose manage link addresses the manage page. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-83"` |
+| AC-84 | System sends a reminder email whose manage link addresses the manage page. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-84"` |
+| AC-85 | System sends a confirmation request whose manage link addresses the manage page. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-85"` |
+| AC-86 | System returns a manage token from the booking resume route on every call. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-86"` |
+| AC-87 | System sends no confirmation when it cannot issue a manage token. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-87"` |

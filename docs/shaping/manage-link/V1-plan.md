@@ -90,3 +90,28 @@ None. The wave holds one slice.
 - Rate limits on `/api/manage/[token]/*` (JSM audit B6).
 - Slot-recovery and Sooner Alert messages, which carry `bookingUrl` as an offer link, not a manage link.
 - Self-testing. VERIFY runs in a separate fresh session.
+
+---
+
+## Deviations recorded at IMPLEMENT (2026-11-21)
+
+All are structural. No business rule and no criterion moved, so the gate stands.
+
+| # | Deviation | Why |
+|---|-----------|-----|
+| 1 | The helper is `buildManageUrl`, not `manageUrl` | It matches `buildBookingBaseUrl` in the same file, and `messages.ts` already held a local variable named `manageUrl`, which the export would have shadowed |
+| 2 | `createManageToken` stays, marked legacy in its JSDoc | `src/lib/__tests__/manage-tokens.test.ts` and the UC-8 fixture both issue a pre-#164 random token. Invariant 40 and the comment direct new senders to `ensureManageToken` |
+| 3 | Outside production, the HMAC key falls back to `BETTER_AUTH_SECRET` | A local checkout and the test suite then need no extra setup. Production still throws at boot through `checkEnv`, and each environment keys its own database |
+| 4 | The manage link is now unconditional | Each surface previously omitted the link when `bookingUrl` was null, which left a customer with no route to cancel. BR-1 wants the link present |
+| 5 | Three senders build the link before they claim the dedup key | BR-9 needs a failed write to leave no claim behind. The confirmation SMS, the confirmation email and the reminder email all claimed the key before rendering, so a later failure would have suppressed the retry |
+| 6 | `bookingUrl` left the two reminder senders' destructuring, and stays in their parameter types | The field is now unused inside both senders, which lint rejects. Keeping the type property leaves all three callers unchanged, and a comment records why it is ignored |
+| 7 | `MANAGE_TOKEN_SECRET` is optional in the zod schema | `checkEnv` carries the production guard, which is the `STRIPE_CONNECT_WEBHOOK_SECRET` precedent |
+| 8 | The queued RETRO update for the resume route targets `docs/app-breadboard.md` | `docs/context/api-context.md` does not exist in this repo. The breadboard holds the route rows |
+
+## Gates run at IMPLEMENT
+
+- `pnpm check`: 0 errors, 2 pre-existing warnings (`services/actions.ts`, `messages.ts:13`), both on master too.
+- `pnpm test:anchored`: 105 of 105 across 13 files, which includes `criteria-isolation`.
+- `BASE=e6f0559 pnpm blocklist`: pass, 1 commit checked.
+- AC-73 and AC-87 each report `1 passed | 14 skipped`, so the commands isolate.
+- The implementer did not self-verify (rule 1). VERIFY runs in a fresh session.

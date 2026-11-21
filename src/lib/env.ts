@@ -51,6 +51,16 @@ const serverEnvSchema = z.object({
   // from the address because the address is validated as a bare email.
   EMAIL_FROM_NAME: z.string().trim().min(1).default("ShowUp"),
 
+  // Manage links
+  // HMAC key behind every customer manage link. A token derives from the
+  // appointment id, so any sender reproduces the link and nothing raw is
+  // stored (invariant 40). Rotating the key invalidates links already
+  // delivered, until each booking's next message reissues one.
+  MANAGE_TOKEN_SECRET: z
+    .string()
+    .min(32, "MANAGE_TOKEN_SECRET must be at least 32 characters")
+    .optional(),
+
   // App
   NODE_ENV: z
     .enum(["development", "production", "test"])
@@ -297,6 +307,15 @@ export function checkEnv(): void {
       throw new Error("STRIPE_CONNECT_WEBHOOK_SECRET is required in production");
     }
     warnings.push("STRIPE_CONNECT_WEBHOOK_SECRET is not set. Stripe Connect webhook events will not be verified.");
+  }
+
+  if (!process.env.MANAGE_TOKEN_SECRET) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("MANAGE_TOKEN_SECRET is required in production");
+    }
+    warnings.push(
+      "MANAGE_TOKEN_SECRET is not set. Manage links fall back to BETTER_AUTH_SECRET outside production."
+    );
   }
 
   if (!process.env.POLAR_ACCESS_TOKEN) {
