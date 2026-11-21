@@ -2432,3 +2432,16 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Closed**: #151. Updated UC-8, the cutover runbook, the contract and the progress tracker.
 - **Open, not blocking**: #164 (manage link) blocks launch. Follow-ups #157 to #162, #165, #166 and the Polar sign-up entry in `current-issues.md`. `kicksnare` trial now ends 2026-12-04, so it needs a subscription before then.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-21] trigger + shape | manage-link (#164) — Shape B selected, UC-9 written, gate owed
+
+- **Picked up**: the owner asked for the loop on #164, the launch blocker ruled on 2026-11-13. The contract still described the booking-error-banner wave, so TRIGGER retired that state.
+- **TRIGGER**: wave base `e6f0559`. `master` equals `origin/master`, working tree clean. Added a `## Gates` section, so rule 4 has a line to read.
+- **Spike (S1 to S10)**: `createManageToken` returns the raw token once and `booking_manage_tokens.appointment_id` is UNIQUE. Both booking-create routes call it beside the message sends, and the senders take an appointment id only. **A paid booking confirms from the Stripe webhook, and both reminders run from cron, so three of the four surfaces run where no raw token has ever existed.** Second finding: every "Manage:" line in the product points at the booking page, including the confirmation-request SMS and both reminders.
+- **Consequence**: both fixes the issue proposes rest on a sender holding a raw token. Each fixes one path of four. Recorded in the A3 as the root cause — issuance is single-use and caller-bound, while the messages are recurring and caller-independent.
+- **Did**: `/shaping` run. R0 to R8 negotiated. Shapes CURRENT, A (stateless signed link), B (derived token, row kept), C (identity proof, the issue's option B), D (raw column). Fit check: A fails R6, C fails R0, R4 and R8, D fails R2. B passes all nine. Breadboard detailed, U1 to U4 and N1 to N4.
+- **Decisions D1 to D4 answered by the owner in session**: Shape B; the token expires when the appointment ends; five surfaces change; #157 follows in its own wave. Defaults D5 to D9 recorded. **D9 matters**: merchants edit template rows through the reminders settings action, so placeholder names stay and only the values change. A version bump would strand merchant edits.
+- **Wrote**: `feature-brief.md`, `a3-manage-link.md`, `spike.md`, `manage-link-shape.md`, `V1-plan.md`, and `docs/use-cases/UC-9-manage-link.md` (BR-1 to BR-9, AC-73 to AC-87, TC1 to TC3). No schema change and no migration. Updated `current-issues.md` with the wider scope.
+- **Could not resolve**: nothing. `docs/entity-model.md` does not exist in this repo, so the spec-anchored entity-model rule has no target. `CONTEXT.md` carries the glossary and already defines the manage link. Worth a loop decision, not a blocker.
+- **Owed (owner)**: edit the gate line to `shape:approved`. Set `MANAGE_TOKEN_SECRET` before the deploy.
+- **Shaping minutes**: 11 (first doc written 15:20Z, last 15:30Z). Reading the contract, the work log, the signals and the code preceded it. **Ambiguity stops**: 0. Four decisions were put to the owner and answered in session.
