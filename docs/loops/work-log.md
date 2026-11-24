@@ -4,6 +4,55 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-11-24] fix | manage-link F5 production guard (#164)
+
+- **Picked up**: the F5 decision owed from the VERIFY below. The owner asked for the decision to be reasoned through the Mental Models library before answering.
+- **Models applied**: Procrustean Bed named the defect — one category (`NODE_ENV`) forced onto three environments, when the repo already carries `isProductionRuntime()` whose comment names this exact trap. Iatrogenics named the side effect — the guard masked the three mock-switch guards and silenced the five tests that detect this class of error. Defensive Decision Making tested whether strictness bought anything real. Margin of Safety located the true risk at the shared Preview database, not at the `NODE_ENV` check. False Trade-offs dissolved the binary.
+- **Owner decision 2026-11-24: take both halves, not either option as posed.** The code becomes environment-honest **and** the secret stays set everywhere, so the fallback is never reached outside a local checkout.
+- **Applied**: `getManageTokenSecret` uses `isProductionRuntime()`; the `checkEnv` guard uses it too and **moved after the mock-switch block**, because it previously threw at line 313 and stopped `checkEnv` before the `STRIPE_MOCKED`, `PLAYWRIGHT` and `TWILIO_TEST_MODE` guards at line 335 — one protective check masking three.
+- **Evidence the fix matched existing intent**: all five previously failing tests pass with **no test edited**. Bending the tests to fit new code would have been the same Procrustean move one layer down.
+- **Gates**: 16 criteria AC-73 to AC-88 all exit 0. `pnpm check` 0 errors, same 2 pre-existing warnings. `pnpm test:anchored` 106 of 106 across 13 files. `BASE=e6f0559 pnpm blocklist` pass. **Full suite 804 passed, 2 failed — both fail on `master` too, so the branch now matches the baseline exactly and no regression remains.**
+- **No new criterion.** The five existing unit tests pin the behaviour, and an `AC-` would be a spec change for something UC-9's precondition already implies.
+- **Left alone deliberately**: `STRIPE_CONNECT_WEBHOOK_SECRET` and `POLAR_WEBHOOK_SECRET` still use raw `NODE_ENV` checks in the same function. Both predate #164 and are out of this wave's scope.
+- **Unresolved**: the general Preview `POSTGRES_URL` points at the production database. Recorded against the stale-preview entry in `current-issues.md`; it outlives #164.
+- **Manual check run by the owner, 2026-11-24 (evidence for the re-verify)**: `deriveManageToken` called with `MANAGE_TOKEN_SECRET` unset, under two environments. `VERCEL_ENV=preview NODE_ENV=production` returned a token, so Preview boots and falls back. `VERCEL_ENV=production NODE_ENV=production` threw `MANAGE_TOKEN_SECRET is required in production`, so production stays guarded. Before this fix both threw, which is why a Preview deployment could not boot. The two preview runs returned an identical token, which also exercises BR-6 by hand.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+- **Owed before merge**: the **independent fresh-session re-verify**. This session wrote the F4 fix, AC-88 and the F5 fix, so none of it is self-verifiable (rule 1).
+
+---
+
+## [2026-11-22] fix | manage-link F4 redaction + F1 mocks (#164)
+
+- **Picked up**: same-session follow-on to the VERIFY below. The owner read the three F4 options in plain terms and **chose Option 2 on 2026-11-22**: the customer still receives the real manage link, and the stored copy of the message is redacted.
+- **F4 fix**: `redactManageTokens` in `src/lib/manage-tokens.ts` replaces `/manage/<64 hex>` with `/manage/[redacted]`, matching a derived token and a legacy random token alike. Applied at the four chokepoints that carry all ten `message_log` writes: `logMessage` (both email surfaces), the confirmation SMS `baseLog`, the reminder SMS `baseLog`, and `confirmation.ts`'s `baseLog`. The Twilio `body` and the Resend `html` keep the real link, and `bodyHash` keeps hashing the sent body, so neither the customer experience nor the audit fingerprint moves. **UC-9's postcondition is true again, so the spec did not change and no EVOLUTION was needed.** **AC-88** added to the anchored file and both registries; neutering the redactor turns it red and restoring it turns it green.
+- **F1 fix**: the three `vi.mock` factories now export `ensureManageToken`. One assertion in `src/app/api/bookings/[bookingId]/route.test.ts` encoded the pre-D7 contract and passed only because the missing mock drove the route into its catch; it now asserts D7. Those three tests pass, and the suite matches the `master` baseline.
+- **Gates**: 16 criteria AC-73 to AC-88 each exit 0 at `1 passed | 15 skipped`. `pnpm check` 0 errors with the same 2 pre-existing warnings, after correcting the import order my own edits disturbed. `pnpm test:anchored` 106 of 106 across 13 files. `BASE=e6f0559 pnpm blocklist` pass.
+- **Full-suite comparison, which is the F3 lesson applied**: branch 7 failed of 806, `master` baseline 3 failed of 789. Two failures are shared and pre-exist. The five remaining are F5 below, and all five fail at `6b9cdad` too.
+- **Could not resolve — 1 ambiguity stop (F5, new decision owed)**: the wave's two new guards read `process.env.NODE_ENV === "production"` directly, while `env.ts` carries `isProductionRuntime()` whose comment names this exact trap — Vercel Preview runs with `NODE_ENV=production`, and `VERCEL_ENV` is what distinguishes them. So a Preview deployment throws at boot without `MANAGE_TOKEN_SECRET`, and `deriveManageToken` refuses the `BETTER_AUTH_SECRET` fallback there. Five existing unit tests already encode the intent and fail at `6b9cdad`. UC-9 and D5 both say "in production", and Preview is not production by this repo's own definition. Two directions logged to `current-issues.md`; **not resolved by this session (rule 5)**.
+- **Owed before merge**: F5, and an **independent fresh-session re-verify of AC-88**, because this session wrote both the fix and its criterion. The re-verify repeats the neutering and confirms the red. Precedent: the 2026-11-01 error-tracking R6 entry below.
+- **Shaping minutes**: 0. **Ambiguity stops**: 1 (F5).
+- **#164 still stays OPEN** until the owner runs TC1 to TC3 on staging.
+
+---
+
+## [2026-11-21] VERIFY | manage-link V1 (#164), UC-9 AC-73 to AC-87
+
+- **Picked up**: the VERIFY owed on `feat/164-manage-link`, code under test `6b9cdad`, tree `4a47f47`, wave base `e6f0559`. Fresh session, independent verifier, no implementing agent involved (rule 1). Read UC-9, the V1 plan and its eight-row deviation table before judging. Gate confirmed `shape:approved` at contract line 69.
+- **Environment**: `TEST_POSTGRES_URL` set in `.env.test.local`, Neon reachable on TCP 5432. No criterion was BLOCKED.
+- **Criteria**: **15 of 15 PASS.** Each command from `docs/context/anchored-criteria.md` exited 0 and reported `1 passed | 14 skipped`, so no criterion rests on a suite-wide pass. Re-run after every mutation and still 15 of 15.
+- **Gates**: `pnpm check` 0 errors with the 2 expected warnings, both confirmed on `master` in a throwaway worktree (`messages.ts` sits at line 12 there, because the wave adds one import above it). `pnpm test:anchored` 105 of 105 across 13 files including `criteria-isolation`. `BASE=e6f0559 pnpm blocklist` pass, 3 commits checked.
+- **Adversarial checks**: all eight PASS. Six `buildManageUrl` call sites carry every manage link; every remaining `bookingUrl` in `src/lib` is a data field, and `messages.ts:34`'s `{{bookingUrl}}` placeholder receives the manage link by value at `:754` (D9). The live table holds `token_hash` and no raw column. The upsert is backed by the live `appointment_id` unique constraint, and a probe read one row across a reschedule. A probe moved `endsAt` forward 48 hours and the row's `expiresAt` followed. All three claiming senders build the link before the dedup claim, and a probe with a forced write failure read zero dedup rows. `checkEnv` throws the named error in production, and `deriveManageToken` refuses the `BETTER_AUTH_SECRET` fallback there even with that fallback present. No dependency moved. Every `createManageToken` caller is a test.
+- **Discrimination**: four of five mutations turn the right criteria red, two reaching further than predicted. **Mutation 4 changed nothing** — moving the confirmation SMS link build below the dedup claim left all 15 green, while a probe proved the mutated sender leaves a `message_dedup` row after a failed write and therefore suppresses the retry. AC-87 is not vacuous (mutation 1 reddens it) but does not cover the dedup-release half of BR-9 and D8, which deviation 5 exists to hold.
+- **Verdict: PASS WITH FLAGS**, merge blocked on two items. Report: `docs/shaping/manage-link/verify.md`.
+- **Could not resolve — 1 ambiguity stop (F4, decision owed)**: UC-9's postcondition "The database holds no raw manage token" is now false. Every sender persists `message_log.rendered_body`, which carries the manage link and therefore the raw 64-character token; the test database holds 50 such rows across all five surfaces. `master` logged a token-free booking URL, so the wave introduces it. The token is derived and stable for the appointment's life, and `hashToken`'s own comment names DB-dump leakage as the threat the hashing answers. Exposure is shop-scoped and authenticated (`appointments/[id]/page.tsx:354`, `GET /api/messages`), so no cross-tenant risk is added. The implementation follows the plan; the plan never said the body is persisted, so this is a spec-versus-implementation conflict, not an implementer error. Logged to `current-issues.md` with three options. **Not resolved by the verifier (rule 5).**
+- **Also owed before merge (F1)**: three route unit tests newly fail, all from `vi.mock` factories that stub `createManageToken` alone while the routes now call `ensureManageToken`. Proven new against a `master` worktree, which fails one pre-existing test only. Mock staleness, not route defects.
+- **Flags not blocking**: F2 (extend AC-87 to assert zero dedup rows after a failed issue) and F3 (the anchored-only test gate, logged as friction `anchored-only-gate-hides-unit-regressions.md`).
+- **Human checks**: TC1 to TC3 BLOCKED — they need staging, a real inbox and a real phone. No production booking created. **#164 stays OPEN until the owner runs them, after setting `MANAGE_TOKEN_SECRET` on the target environment.**
+- **Shaping minutes**: 0 (VERIFY phase). **Ambiguity stops**: 1 (F4).
+- **Tree**: every mutation restored by ref, two probe tests and one worktree deleted, `git diff HEAD` empty and `git status` clean. No source file changed permanently.
+
+---
+
 ## [2026-11-01] fix | error-tracking R6 breadcrumb-data scrub (#145)
 
 - **Picked up**: same-session follow-on after the VERIFY below. The owner provisioned the Sentry project (`showup-19/sentry-carmine-plank`, EU) and asked to run the TC1 manual check, then chose to fix a gap it surfaced.

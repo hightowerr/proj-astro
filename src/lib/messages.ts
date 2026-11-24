@@ -3,6 +3,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { buildManageUrl } from "@/lib/booking-url";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
+import { redactManageTokens } from "@/lib/manage-tokens";
 import { checkReminderAlreadySent } from "@/lib/queries/messages";
 import {
   messageDedup,
@@ -196,7 +197,8 @@ export const logMessage = async (input: {
     templateId: input.templateId ?? null,
     templateKey: input.templateKey,
     templateVersion: input.templateVersion,
-    renderedBody: input.renderedBody,
+    // UC-9: the sent body carries the manage link, the stored copy does not.
+    renderedBody: redactManageTokens(input.renderedBody),
     retryCount: input.retryCount ?? 0,
     errorCode: input.errorCode ?? null,
     errorMessage: input.errorMessage ?? null,
@@ -383,7 +385,8 @@ export const sendBookingConfirmationSMS = async (appointmentId: string) => {
     templateId,
     templateKey,
     templateVersion,
-    renderedBody,
+    // UC-9: the sent body carries the manage link, the stored copy does not.
+    renderedBody: redactManageTokens(renderedBody),
     retryCount: 0,
   };
 
@@ -939,7 +942,8 @@ export const sendAppointmentReminderSMS = async (params: {
     templateId,
     templateKey,
     templateVersion,
-    renderedBody,
+    // UC-9: the sent body carries the manage link, the stored copy does not.
+    renderedBody: redactManageTokens(renderedBody),
     retryCount: 0,
   };
 

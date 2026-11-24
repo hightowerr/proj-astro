@@ -1,6 +1,7 @@
 import { createHash, createHmac, randomBytes } from "crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { isProductionRuntime } from "@/lib/env";
 import { appointments, bookingManageTokens } from "@/lib/schema";
 
 /**
@@ -28,6 +29,11 @@ export function hashToken(token: string): string {
  * Outside production the key falls back to `BETTER_AUTH_SECRET`, so a local
  * checkout and the test suite need no extra setup. Each environment keys its
  * own database, so the two never have to agree.
+ *
+ * `isProductionRuntime` decides, not `NODE_ENV`: Vercel Preview also runs with
+ * NODE_ENV=production, so the raw check refused the fallback there and no
+ * manage link could be built at all (#164 VERIFY F5). Preview still sets its
+ * own `MANAGE_TOKEN_SECRET`, so the fallback stays a local-checkout path.
  */
 function getManageTokenSecret(): string {
   const secret = process.env.MANAGE_TOKEN_SECRET;
@@ -35,7 +41,7 @@ function getManageTokenSecret(): string {
     return secret;
   }
 
-  if (process.env.NODE_ENV === "production") {
+  if (isProductionRuntime()) {
     throw new Error("MANAGE_TOKEN_SECRET is required in production");
   }
 
@@ -59,6 +65,27 @@ export function deriveManageToken(appointmentId: string): string {
   return createHmac("sha256", getManageTokenSecret())
     .update(appointmentId)
     .digest("hex");
+}
+
+/**
+ * Strip the raw manage token out of a message body before the body is stored.
+ *
+ * A manage link is a bearer credential: whoever holds the URL can cancel that
+ * booking. Every sender files its rendered body in `message_log`, which the
+ * merchant reads and a database copy carries, so the stored body must not hold
+ * a working link (UC-9: the database holds no raw manage token).
+ *
+ * The customer still receives the real link. Only the stored copy is redacted,
+ * and `bodyHash` keeps hashing the body that was actually sent, so the audit
+ * fingerprint still describes the real message.
+ *
+ * The pattern matches a derived token and a legacy random token alike, because
+ * both are 64 hex characters.
+ */
+const MANAGE_TOKEN_IN_URL = /\/manage\/[0-9a-f]{64}/g;
+
+export function redactManageTokens(body: string): string {
+  return body.replace(MANAGE_TOKEN_IN_URL, "/manage/[redacted]");
 }
 
 /**

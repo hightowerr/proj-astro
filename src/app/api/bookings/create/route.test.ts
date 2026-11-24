@@ -9,7 +9,7 @@ const {
   mockBuildBookingBaseUrl,
   mockComputeEndsAt,
   mockCreateAppointment,
-  mockCreateManageToken,
+  mockEnsureManageToken,
   mockGetBookingSettingsForShop,
   mockGetEventTypeById,
   mockGetShopBySlug,
@@ -45,7 +45,7 @@ const {
     mockBuildBookingBaseUrl: vi.fn(),
     mockComputeEndsAt: vi.fn(),
     mockCreateAppointment: vi.fn(),
-    mockCreateManageToken: vi.fn(),
+    mockEnsureManageToken: vi.fn(),
     mockGetBookingSettingsForShop: vi.fn(),
     mockGetEventTypeById: vi.fn(),
     mockGetShopBySlug: vi.fn(),
@@ -68,7 +68,7 @@ vi.mock("@/lib/calendar-conflicts", () => ({
 }));
 
 vi.mock("@/lib/manage-tokens", () => ({
-  createManageToken: mockCreateManageToken,
+  ensureManageToken: mockEnsureManageToken,
 }));
 
 vi.mock("@/lib/phone", () => ({
@@ -134,7 +134,7 @@ describe("POST /api/bookings/create", () => {
       clientSecret: null,
       bookingUrl: null,
     });
-    mockCreateManageToken.mockResolvedValue("manage-token-1");
+    mockEnsureManageToken.mockResolvedValue("manage-token-1");
   });
 
   it("returns 409 without exposing conflict event details when calendar conflict is detected", async () => {

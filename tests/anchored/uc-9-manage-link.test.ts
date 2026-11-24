@@ -1,6 +1,6 @@
 // Anchored test for UC-9 (customer reaches the cancel control from a message), #164.
 //
-// Criteria: AC-73 to AC-87.
+// Criteria: AC-73 to AC-88.
 //
 // These walk the real token module, the real senders and the real resume route
 // against the test database, with Twilio and Resend mocked. The rendered manage
@@ -25,7 +25,12 @@ import {
 } from "@/lib/messages";
 import { createAppointment } from "@/lib/queries/appointments";
 import { createShop } from "@/lib/queries/shops";
-import { appointments, bookingManageTokens, user } from "@/lib/schema";
+import {
+  appointments,
+  bookingManageTokens,
+  messageLog,
+  user,
+} from "@/lib/schema";
 
 const mocks = vi.hoisted(() => ({
   sms: vi.fn(async () => ({ sid: "SM_uc9" })),
@@ -305,6 +310,27 @@ describe("UC-9 manage link", () => {
 
     expect(first.manageToken).toBe(deriveManageToken(appointment.id));
     expect(second.manageToken).toBe(first.manageToken);
+  });
+
+  // UC-9 Success Postcondition: the database holds no raw manage token. Every
+  // sender files its rendered body in `message_log`, and a manage link is a
+  // bearer credential, so the stored copy carries no working link. The customer
+  // still receives one, which AC-81 pins (owner decision, 2026-11-22).
+  it("AC-88 stores no raw manage token in the message log", async () => {
+    const { appointment } = await createBooking();
+    const token = deriveManageToken(appointment.id);
+
+    await sendBookingConfirmationSMS(appointment.id);
+
+    const logged = await db
+      .select({ renderedBody: messageLog.renderedBody })
+      .from(messageLog)
+      .where(eq(messageLog.appointmentId, appointment.id));
+
+    expect(lastSmsBody()).toContain(`${ORIGIN}/manage/${token}`);
+    expect(logged).toHaveLength(1);
+    expect(logged[0]?.renderedBody).not.toContain(token);
+    expect(logged[0]?.renderedBody).toContain("/manage/[redacted]");
   });
 
   it("AC-87 sends no confirmation when it cannot issue a manage token", async () => {

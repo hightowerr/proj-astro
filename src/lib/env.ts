@@ -309,15 +309,6 @@ export function checkEnv(): void {
     warnings.push("STRIPE_CONNECT_WEBHOOK_SECRET is not set. Stripe Connect webhook events will not be verified.");
   }
 
-  if (!process.env.MANAGE_TOKEN_SECRET) {
-    if (process.env.NODE_ENV === "production") {
-      throw new Error("MANAGE_TOKEN_SECRET is required in production");
-    }
-    warnings.push(
-      "MANAGE_TOKEN_SECRET is not set. Manage links fall back to BETTER_AUTH_SECRET outside production."
-    );
-  }
-
   if (!process.env.POLAR_ACCESS_TOKEN) {
     throw new Error("POLAR_ACCESS_TOKEN is required");
   }
@@ -338,6 +329,19 @@ export function checkEnv(): void {
         throw new Error(`${flag} must not be set in production (it disables real payments or SMS)`);
       }
     }
+  }
+
+  // The HMAC key behind every manage link. Placed after the mock-switch guards
+  // so it cannot mask them: a throw here would stop `checkEnv` before it ever
+  // reached them (#164 VERIFY F5). `isProductionRuntime` decides, because
+  // Vercel Preview also runs with NODE_ENV=production and keys its own data.
+  if (!process.env.MANAGE_TOKEN_SECRET) {
+    if (isProductionRuntime()) {
+      throw new Error("MANAGE_TOKEN_SECRET is required in production");
+    }
+    warnings.push(
+      "MANAGE_TOKEN_SECRET is not set. Manage links fall back to BETTER_AUTH_SECRET outside production."
+    );
   }
 
   // Log warnings everywhere except tests, so "[env]" lines are grep-able

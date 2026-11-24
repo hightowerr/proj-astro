@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { and, asc, desc, eq, gt, gte, lte, sql } from "drizzle-orm";
 import { buildManageUrl } from "@/lib/booking-url";
 import { db } from "@/lib/db";
+import { redactManageTokens } from "@/lib/manage-tokens";
 import { sendAppointmentReminderSMS } from "@/lib/messages";
 import { paymentStripeOptions } from "@/lib/payment-stripe-options";
 import {
@@ -198,7 +199,8 @@ export async function sendConfirmationRequest(appointmentId: string) {
     templateId: template.id,
     templateKey: template.key,
     templateVersion: template.version,
-    renderedBody,
+    // UC-9: the sent body carries the manage link, the stored copy does not.
+    renderedBody: redactManageTokens(renderedBody),
     retryCount: 0,
   };
 

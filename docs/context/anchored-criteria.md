@@ -162,3 +162,4 @@ is covered by Human Checks TC1 and TC2.
 | AC-85 | System sends a confirmation request whose manage link addresses the manage page. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-85"` |
 | AC-86 | System returns a manage token from the booking resume route on every call. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-86"` |
 | AC-87 | System sends no confirmation when it cannot issue a manage token. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-87"` |
+| AC-88 | System stores no raw manage token in the message log. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-88"` |

@@ -5,7 +5,7 @@ const {
   mockSelectLimit,
   mockDbSelect,
   mockFindFirst,
-  mockCreateManageToken,
+  mockEnsureManageToken,
   mockGetStripeClient,
   mockStripeIsMocked,
 } = vi.hoisted(() => {
@@ -18,7 +18,7 @@ const {
     mockSelectLimit,
     mockDbSelect: vi.fn().mockReturnValue({ from: mockDbFrom }),
     mockFindFirst: vi.fn(),
-    mockCreateManageToken: vi.fn(),
+    mockEnsureManageToken: vi.fn(),
     mockGetStripeClient: vi.fn(),
     mockStripeIsMocked: vi.fn(),
   };
@@ -34,7 +34,7 @@ vi.mock("@/lib/db", () => ({
 }));
 
 vi.mock("@/lib/manage-tokens", () => ({
-  createManageToken: mockCreateManageToken,
+  ensureManageToken: mockEnsureManageToken,
 }));
 
 vi.mock("@/lib/stripe", () => ({
@@ -78,7 +78,7 @@ describe("GET /api/bookings/[bookingId]", () => {
     vi.clearAllMocks();
     mockSelectLimit.mockResolvedValue([{ ...baseRow }]);
     mockFindFirst.mockResolvedValue(null);
-    mockCreateManageToken.mockResolvedValue("new-token");
+    mockEnsureManageToken.mockResolvedValue("new-token");
     mockStripeIsMocked.mockReturnValue(true);
   });
 
@@ -92,15 +92,18 @@ describe("GET /api/bookings/[bookingId]", () => {
     expect(body.manageToken).toBe("new-token");
   });
 
-  it("does not create manage token if one exists", async () => {
+  // UC-9 D7: the route issues on every call, because the token derives from the
+  // appointment id and a returning customer must reach the link the messages
+  // carry. It previously returned null when a row already existed (#164).
+  it("returns the manage token even when a row already exists", async () => {
     mockFindFirst.mockResolvedValue({ id: "existing-token" });
 
     const response = await GET(makeRequest(), makeParams(BOOKING_ID));
     const body = await response.json();
 
     expect(response.status).toBe(200);
-    expect(body.manageToken).toBeNull();
-    expect(mockCreateManageToken).not.toHaveBeenCalled();
+    expect(body.manageToken).toBe("new-token");
+    expect(mockEnsureManageToken).toHaveBeenCalledWith(BOOKING_ID);
   });
 
   it("returns 400 for invalid UUID", async () => {
