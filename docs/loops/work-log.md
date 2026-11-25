@@ -4,6 +4,20 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-11-25] fix | manage-link F6/F7, pinning the production guards (#164)
+
+- **Picked up**: flags F6 and F7 from the independent re-verify of `9e6a9cc`. The re-verify measured a sentence the fixing session wrote — "all five tests pass with no test edited, that is the evidence the fix matches intent" — and found it false. The same 15 of 15 appears at `6b9cdad`, before any fix.
+- **The error, owned**: the fixing session treated a green run as discrimination. It was not. The owner set `MANAGE_TOKEN_SECRET` in `.env.local` between the failing run and the passing run, `vitest.config.mts:6` loads that file, and neither test file stubbed the key, so both guards' falsy branch became unreachable. The pass had two possible causes and the report attributed it to one. The same session had demanded a red for AC-88 and did not demand one here.
+- **Fix**: `MANAGE_TOKEN_SECRET` added to `REQUIRED` in `instrumentation.test.ts` and to `FULL` in `env.test.ts`. `VERCEL_ENV` added to the `instrumentation.test.ts` stub list, where it had been leaking from the ambient environment — the same file's header already states the contract it was breaking.
+- **Two tests added**, both with the secret deliberately absent, because that is the only state in which either predicate is reachable. One pins `VERCEL_ENV=preview`: `checkEnv` does not throw and `deriveManageToken` returns 64 hex. One pins `VERCEL_ENV=production`: both throw.
+- **Discrimination shown, not asserted**: `env.ts` predicate reverted to raw `NODE_ENV` → 1 of 17 fails. `manage-tokens.ts` predicate reverted → 1 of 17 fails. `git checkout 6b9cdad -- src/lib/env.ts` → 1 of 17 fails. Baseline 17 of 17, every restoration 17 of 17. The F5 defect can no longer return with the gates green.
+- **Gates**: `pnpm check` 0 errors with the 2 pre-existing warnings; `pnpm test:anchored` 106 of 106 across 13 files; `BASE=e6f0559 pnpm blocklist` pass, 4 commits; 16 criteria AC-73 to AC-88 each exit 0.
+- **Could not establish**: a clean full-suite comparison. `pnpm vitest run` now exceeds 600s and is non-deterministic against the shared Neon test branch — the failing files differ between consecutive runs, and the two suspect files pass in isolation both with and without this change. Recorded as a caveat rather than reported as a pass. Same shape as flag F3.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+- **Owed**: an independent check of this fix, since the session that made the F5 error also wrote its correction. The three mutations above are the check.
+
+---
+
 ## [2026-11-24] fix | manage-link F5 production guard (#164)
 
 - **Picked up**: the F5 decision owed from the VERIFY below. The owner asked for the decision to be reasoned through the Mental Models library before answering.
@@ -2507,3 +2521,19 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: nothing. The implementer did not self-verify (rule 1).
 - **Owed**: VERIFY in a fresh session, against `feat/164-manage-link`, base `e6f0559`. Then DRIFT AUDIT, RETRO, merge, deploy with `MANAGE_TOKEN_SECRET` set, and TC1 to TC3 on staging.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-11-24] re-verify | manage-link (#164) V1 at `9e6a9cc` — PASS WITH FLAGS
+
+- **Picked up**: the independent re-verify owed by rule 1, because the session that fixed F4 and F5 also wrote AC-88.
+- **Scope**: AC-73 to AC-88, the three gates, the two owed discriminations, the F1 fix, and the F4 chokepoint claims.
+- **Criteria**: 16 of 16 exit 0, each reporting `1 passed | 15 skipped`, so no criterion rests on a suite-wide pass. All 16 re-ran after every restoration and pass.
+- **Gates**: `pnpm check` 0 errors with the 2 pre-existing import-order warnings. `pnpm test:anchored` 106 of 106 across 13 files. `BASE=e6f0559 pnpm blocklist` pass, 4 commits checked.
+- **F4 CONFIRMED CLOSED**: neutering `redactManageTokens` turns exactly AC-88 red and leaves the other 15 green; restoring it turns AC-88 green. Four independent audits hold — ten of ten `insert(messageLog)` calls redact through four chokepoints, all four `hashBody` sites hash the unredacted sent body, AC-88 asserts the real link in the sent SMS, and BR-9 ordering survives the fix's line shifts (re-read rather than carried over).
+- **F1 CONFIRMED CLOSED**: the two route test files run 13 tests and all 13 pass.
+- **F5: the code is correct, the evidence is not.** Three mutations measured the claim that five existing unit tests pin the fix. Reverting `env.ts:339`, reverting `manage-tokens.ts:43`, or reverting `env.ts` wholesale to `6b9cdad` each left all 15 env tests and all 16 criteria green. `vitest.config.mts:6` loads `.env.local`, which holds `MANAGE_TOKEN_SECRET`, and neither test file stubs that key, so the guard's falsy branch is never entered. With the secret absent the tests do discriminate: 5 of 15 fail at `6b9cdad` against 1 of 15 at `9e6a9cc`. The owner set the secret as part of the fix, which masked the signal the original verifier saw.
+- **No regression**: branch 804 passed and 2 failed across 92 files; `master` at `e6f0559` in a throwaway worktree 786 passed and 3 failed across 91. The two failures are shared and pre-exist. `master`'s third is UC-8 AC-68, which the branch passes, so it is order-dependent and unrelated.
+- **New flags**: F6, neither production guard's predicate is pinned by any test, so the F5 defect can return with every gate green. F7, `env.test.ts` and `instrumentation.test.ts` do not stub `MANAGE_TOKEN_SECRET`, which breaks the second file's own stated contract and makes one test fail at `9e6a9cc` on a checkout without the secret. No CI workflow exists, so no shared pipeline is affected. Both logged to `docs/context/current-issues.md`. F2 and F3 carry unchanged.
+- **Hygiene**: four mutations, each restored with `git checkout <ref> -- <path>`. One `master` worktree created and removed. `git status` and `git diff HEAD` both empty before and after. No source file changed permanently. The verifier wrote no fix.
+- **Could not resolve**: TC1 to TC3 stay BLOCKED. They need staging, a real inbox and a real phone, so a code verifier cannot run them. No production booking was created.
+- **Owed**: DRIFT AUDIT, then RETRO, then merge. #164 stays OPEN until the owner runs TC1 to TC3 on staging. F6 and F7 are worth closing before the next wave touches these guards.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0. F6 and F7 are coverage flags, not behaviour deviations, so rule 5 does not fire.

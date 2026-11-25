@@ -348,3 +348,215 @@ The branch now matches the `master` baseline exactly. No regression remains.
    F5 fix, so none of it is self-verifiable (rule 1). The re-verify re-runs AC-73 to AC-88, confirms that
    neutering `redactManageTokens` turns AC-88 red, and confirms the five env tests fail again if either guard
    returns to a raw `NODE_ENV` check.
+
+
+---
+
+# RE-VERIFY (2026-11-24) — independent fresh session
+
+**Verdict: PASS WITH FLAGS.** The F4 fix, its criterion AC-88, and the F1 fix all hold. The F5 fix is
+correct in the code. The evidence the F5 section cites does not hold, which is flag F6 and flag F7.
+
+**Run:** 2026-11-24, fresh session. No implementing agent took part (rule 1). This session wrote no
+source file and ran no fix.
+**Code under test:** `9e6a9cc`. **Wave base:** `e6f0559`. **Branch:** `feat/164-manage-link`.
+**Tree:** clean before the run, clean after it. `git status` and `git diff HEAD` both read empty.
+**Scope:** AC-73 to AC-88, the three gates, the two owed discriminations, the F1 fix, and the F4
+chokepoint claims.
+
+The working tree was clean at `9e6a9cc`, so the checks ran in place rather than from an archive export.
+`git status` was asserted empty before each measurement and after every restoration.
+
+## Environment
+
+| Item | State |
+|------|-------|
+| `TEST_POSTGRES_URL` | Set in `.env.test.local` |
+| Neon on TCP 5432 | Reachable. AC-73 passed on the first attempt |
+| DB-backed criteria | Ran. No criterion is BLOCKED |
+| `MANAGE_TOKEN_SECRET` | Present in `.env.local`, which `vitest.config.mts` loads. See F7 |
+
+## Criteria — 16 of 16 PASS
+
+Each command came from `docs/context/anchored-criteria.md`. Each exited 0 and reported
+`1 passed | 15 skipped`, so no criterion rests on a suite-wide pass.
+
+| ID | Result | ID | Result | ID | Result | ID | Result |
+|----|--------|----|--------|----|--------|----|--------|
+| AC-73 | PASS | AC-77 | PASS | AC-81 | PASS | AC-85 | PASS |
+| AC-74 | PASS | AC-78 | PASS | AC-82 | PASS | AC-86 | PASS |
+| AC-75 | PASS | AC-79 | PASS | AC-83 | PASS | AC-87 | PASS |
+| AC-76 | PASS | AC-80 | PASS | AC-84 | PASS | AC-88 | PASS |
+
+All 16 were re-run after every mutation was restored. All 16 exit 0.
+
+## Gates — all green
+
+| Gate | Result |
+|------|--------|
+| `pnpm check` | 0 errors, 2 warnings |
+| `pnpm test:anchored` | 106 of 106 across 13 files |
+| `BASE=e6f0559 pnpm blocklist` | Pass, 4 commits checked |
+
+The two warnings are the pre-existing import-order pair: `services/actions.ts:9` and `messages.ts:14`.
+The wave touches neither file's import placement. `git diff e6f0559..HEAD` leaves `services/actions.ts`
+untouched, so that warning pre-exists by construction.
+
+## Owed discrimination 1 — `redactManageTokens` neutered
+
+`redactManageTokens` was changed to return its input unchanged. All 16 criteria then ran.
+
+| Measurement | Result |
+|-------------|--------|
+| AC-88 under the mutation | **FAIL** |
+| AC-73 to AC-87 under the mutation | All 15 still pass |
+| AC-88 after `git checkout HEAD -- src/lib/manage-tokens.ts` | PASS |
+
+The mutation turns exactly one criterion red, and the right one. AC-88 is neither vacuous nor broad.
+**Owed discrimination 1: CONFIRMED.**
+
+## Owed discrimination 2 — a raw `NODE_ENV` guard — NOT CONFIRMED
+
+The F5 section states that five existing unit tests pin the fix. They do not pin the predicate. Three
+mutations measured it.
+
+| # | Mutation | Expected | Observed |
+|---|----------|----------|----------|
+| 1 | `env.ts:339` predicate back to `process.env.NODE_ENV === "production"` | Five tests fail | **15 of 15 pass** |
+| 2 | `manage-tokens.ts:43` predicate back to a raw `NODE_ENV` check | Five tests fail | **15 of 15 pass, and all 16 criteria pass** |
+| 3 | `git checkout 6b9cdad -- src/lib/env.ts`, the whole F5 regression | Five tests fail | **15 of 15 pass** |
+
+Mutation 3 restores the exact pre-fix file and nothing goes red. So the gate does not distinguish the
+fixed code from the unfixed code, and **the F5 section's evidence sentence is wrong**.
+
+The cause is F7 below. With `MANAGE_TOKEN_SECRET` absent from the environment, the same three
+measurements behave as the F5 section describes:
+
+| Code | `MANAGE_TOKEN_SECRET` absent | `MANAGE_TOKEN_SECRET` present |
+|------|------------------------------|-------------------------------|
+| `6b9cdad`, before the fix | 5 of 15 fail | 15 of 15 pass |
+| `9e6a9cc`, after the fix | 1 of 15 fails | 15 of 15 pass |
+
+So the five tests do discriminate the regression, by four failures, but only on a checkout that does
+not set the secret. The original verifier ran without it. The owner then set it, as the F5 fix records,
+which masked the signal. **The production code is correct. Only its evidence is unsound.**
+
+## Independent audit of the F4 fix
+
+| # | Claim | Result |
+|---|-------|--------|
+| 1 | Four chokepoints carry every `message_log` write | **CONFIRMED** |
+| 2 | `bodyHash` still hashes the body that was sent | **CONFIRMED** |
+| 3 | The customer still receives the real link | **CONFIRMED** |
+| 4 | BR-9 ordering survives the fix | **CONFIRMED** |
+
+**1.** `src/lib` holds ten `insert(messageLog)` calls: seven in `messages.ts` and three in
+`confirmation.ts`. Nine spread a `baseLog` object, and each of the three `baseLog` literals sets
+`renderedBody: redactManageTokens(...)`. The tenth is `logMessage`, which redacts at `messages.ts:201`.
+Outside those four sites, no non-test file assigns `renderedBody`. Ten of ten writes are redacted.
+
+**2.** All four sites hash the unredacted string: `messages.ts:196`, `:374`, `:931` and
+`confirmation.ts:188` each pass `renderedBody` to `hashBody` before the redaction is applied.
+
+**3.** AC-88 asserts the sent SMS body contains `${ORIGIN}/manage/${token}` with the real derived token,
+and that the stored row holds neither the token nor anything but `/manage/[redacted]`.
+
+**4.** The fix shifted line numbers, so the ordering was re-read rather than carried over. The
+confirmation SMS builds at `:289` and claims at `:291`. The confirmation email builds at `:469` and
+claims at `:471`. The reminder email builds at `:665` and claims at `:668`. The reminder SMS reads
+`checkReminderAlreadySent` at `:856`, a query and not a claim. The confirmation request builds at
+`confirmation.ts:186` and claims later. BR-9 holds on every claimed surface.
+
+## F1 — CONFIRMED CLOSED
+
+`src/app/api/bookings/create/route.test.ts` and `src/app/api/bookings/[bookingId]/route.test.ts` run
+13 tests across 2 files. All 13 pass. The three named failures are gone.
+
+## Full-suite comparison
+
+| Run | Result |
+|-----|--------|
+| Branch at `9e6a9cc` | 2 failed, 804 passed, 806 total, 92 files |
+| `master` at `e6f0559`, throwaway worktree | 3 failed, 786 passed, 789 total, 91 files |
+
+Two failures are shared and pre-exist: `email-template-rendering.test.ts` "preserves HTML structure
+after rendering" and `appointments/route.test.ts` "creates an appointment and returns 200". The third
+`master` failure is `uc-8-connect-payments.test.ts` AC-68, which the branch passes, so it is
+order-dependent and unrelated. **The branch introduces no regression.** The 18 extra passing tests are
+this wave's own.
+
+## Flags
+
+### F6 — neither production guard's predicate is pinned by any test (coverage, does not block merge)
+
+Reverting `env.ts:339` or `manage-tokens.ts:43` to `process.env.NODE_ENV === "production"` leaves all 16
+criteria green and all 15 env tests green. A future edit could reintroduce the F5 defect with every gate
+green, and the defect is invisible locally: it appears only on a Vercel Preview deployment.
+
+The guards are correct today. Nothing holds them there.
+
+Suggested close: add a test that stubs `VERCEL_ENV=preview` and `NODE_ENV=production` with
+`MANAGE_TOKEN_SECRET` unset, and asserts `checkEnv` does not throw and `deriveManageToken` returns a
+token. One test covers both guards and both halves of the owner's decision.
+
+### F7 — two test files do not stub `MANAGE_TOKEN_SECRET`, so the F5 evidence is environment-dependent
+
+`vitest.config.mts:6` loads `.env.local`, which holds `MANAGE_TOKEN_SECRET`. Neither test file stubs it.
+
+`src/lib/__tests__/instrumentation.test.ts:4` states the contract the file breaks: "Every key is stubbed
+explicitly so the tests do not depend on the contents of a local `.env`." `MANAGE_TOKEN_SECRET` is
+absent from both `REQUIRED` and `OPTIONAL`, so `stubEnv` leaves it at the ambient value.
+`env.test.ts` `stubAll` has the same gap.
+
+Two consequences follow:
+
+1. The F5 section's claim, "All five tests pass with no test edited. That is the evidence the fix matches
+   the intent the repo already held", does not hold. The identical 15 of 15 appears at `6b9cdad`.
+2. On a checkout that does not set `MANAGE_TOKEN_SECRET`, one test fails at `9e6a9cc`:
+   `instrumentation.test.ts` "logs an [env] warning in production when Google OAuth is not configured".
+   It stubs `NODE_ENV=production` with no `VERCEL_ENV`, so `isProductionRuntime()` returns true and
+   `checkEnv` throws rather than warning. That test encodes the pre-#164 contract, where no manage secret
+   existed.
+
+This repository runs no CI workflow, so no shared pipeline is affected. A new contributor, or a rebuilt
+checkout, meets the failure.
+
+The anchored suite is unaffected. `tests/anchored/uc-9-manage-link.test.ts:116` sets
+`MANAGE_TOKEN_SECRET` explicitly in `beforeEach`, so all 16 criteria are self-contained.
+
+Suggested close: add `MANAGE_TOKEN_SECRET` to `REQUIRED` in `instrumentation.test.ts` and to `FULL` in
+`env.test.ts`, then re-run the F5 discrimination and record the four-failure result.
+
+### F2 — carried forward, still open
+
+AC-87 still does not read `message_dedup`, so deviation 5 remains unguarded. This re-verify did not
+re-measure it. The original finding stands.
+
+### F3 — carried forward, still open
+
+`pnpm test:anchored` remains the only test gate. F6 and F7 are both instances of the same shape: the
+wave's non-anchored behaviour rests on tests no gate runs.
+
+## Human checks — BLOCKED
+
+TC1, TC2 and TC3 need staging, a real inbox and a real phone. A code verifier cannot run them. No
+production booking was created. **#164 stays OPEN until the owner runs TC1 to TC3.**
+
+`MANAGE_TOKEN_SECRET` is already set on Production, Preview and Development, per the F5 fix, so the
+boot guard will not stop the deploy.
+
+## Mutations and restoration
+
+Four mutations ran, each restored with `git checkout <ref> -- <path>`. One `master` worktree was created
+and removed. `git status` and `git diff HEAD` both read empty afterwards, and all 16 criteria were
+re-run and pass. No source file changed permanently.
+
+## What blocks merge now
+
+**Nothing on the code.** The F4 fix, AC-88, the F1 fix and the F5 fix all hold, and the branch matches
+the `master` baseline. The re-verify owed by rule 1 is complete.
+
+F6 and F7 are coverage flags. Neither is a behaviour deviation and neither is a vacuous criterion, so
+neither blocks merge. Both are worth closing before the next wave touches these guards.
+
+#164 stays OPEN until the owner runs TC1 to TC3 on staging.

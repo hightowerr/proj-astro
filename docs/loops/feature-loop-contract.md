@@ -23,7 +23,15 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 - Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
 - Wave: 1 of 1
 - Wave base: `e6f0559` (`master`, equal to `origin/master` at TRIGGER on 2026-11-21).
-- Phase: **IMPLEMENTED 2026-11-21 on `feat/164-manage-link`. VERIFY owed in a fresh session.** Gates green:
+- Phase: **RE-VERIFIED 2026-11-24 (independent fresh session) at `9e6a9cc`: PASS WITH FLAGS. Nothing blocks
+  merge on the code.** 16 of 16 criteria (AC-73 to AC-88) exit 0 and isolate, three gates green
+  (`pnpm check` 0 errors, `pnpm test:anchored` 106/106 across 13 files, `BASE=e6f0559 pnpm blocklist` pass),
+  and the branch matches the `master` baseline (804/806 against 786/789, the two shared failures pre-exist).
+  F4 CLOSED: neutering `redactManageTokens` turns exactly AC-88 red. F1 CLOSED: the three named route tests
+  pass. F5's code is correct, but its evidence is not — neither guard's predicate is pinned by any test
+  (new flags F6, F7; **both fixed 2026-11-25, with the discrimination shown**). F2 and F3 carry. DRIFT AUDIT and RETRO owed. **#164 stays OPEN until the owner runs
+  TC1 to TC3 on staging.** Report: `docs/shaping/manage-link/verify.md` (RE-VERIFY section).
+- Earlier phase: IMPLEMENTED 2026-11-21 on `feat/164-manage-link`. Gates green:
   `pnpm check` 0 errors (2 pre-existing warnings), `pnpm test:anchored` 105/105 across 13 files,
   `BASE=e6f0559 pnpm blocklist` pass. Eight structural deviations, all recorded on the plan. No behaviour
   deviation, so the gate stands. The owner sets `MANAGE_TOKEN_SECRET` before the deploy.
@@ -92,7 +100,7 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 ## Wave plan
 | Wave | Slices | Status |
 |------|--------|--------|
-| 1 | manage-link V1 (#164, AC-73 to AC-87). One slice: derived token issuance, the resume route, and five message surfaces. Every part touches the same link, and no part demos alone. | IMPLEMENTED 2026-11-21. Gates green, 15 criteria pass and isolate. VERIFY owed in a fresh session. |
+| 1 | manage-link V1 (#164, AC-73 to AC-88). One slice: derived token issuance, the resume route, and five message surfaces. Every part touches the same link, and no part demos alone. | **RE-VERIFIED 2026-11-24 (fresh session): PASS WITH FLAGS.** 16 criteria pass and isolate, three gates green, no regression against `master`. F1 and F4 CLOSED; **F6 and F7 CLOSED 2026-11-25** — both guards are now pinned, and three mutations each turn the new test red, including the wholesale `6b9cdad` revert that previously stayed green. F2 and F3 carry as coverage flags. Clear to merge on the code. DRIFT AUDIT + RETRO owed. TC1 to TC3 BLOCKED. |
 | 1 | booking-error-banner V1 (AC-39 to AC-44). One slice: every part touches the same component and the same banner, and no part demos alone. | IMPLEMENTED 2026-10-22. VERIFIED FAIL 2026-10-23 — all six criteria and all three gates pass, flow 3a and R4 unmet. D4 answered. |
 | 1 | booking-error-banner V2 (AC-45, AC-46). One `clearSlotSelection` chokepoint, so no site clears the selection without forgetting the attempt. | VERIFIED PASS WITH FLAGS 2026-10-24 (fresh session) across AC-39 to AC-46 + DRIFT AUDITED + RETRO applied 2026-10-23. Clear to merge (V1 + V2 together). |
 | 1 | cron-execution V1 transport (AC-16 to AC-23), then V2 schedule (AC-24). Sequential: V2 is pointless until V1 lands. | VERIFIED PASS WITH FLAGS + DRIFT AUDITED + RETRO applied. LIVE on production 2026-10-21. |

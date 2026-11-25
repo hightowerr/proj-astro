@@ -92,6 +92,7 @@ describe("production mock-switch guard", () => {
     POLAR_ACCESS_TOKEN: "polar_test",
     STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_connect_test",
     POLAR_WEBHOOK_SECRET: "polar_whsec_test",
+    MANAGE_TOKEN_SECRET: "manage_token_secret_at_least_32_chars",
   }
   const FLAGS = ["STRIPE_MOCKED", "PLAYWRIGHT", "TWILIO_TEST_MODE"]
 
@@ -144,5 +145,35 @@ describe("production mock-switch guard", () => {
     expect(stripeIsMocked()).toBe(true)
     expect(smsIsMocked()).toBe(true)
     expect(smsUsesTwilioTestApi()).toBe(true)
+  })
+
+  // #164 RE-VERIFY F6: both manage-token production guards must read
+  // `isProductionRuntime()`, not `NODE_ENV`. Vercel Preview runs with
+  // NODE_ENV=production, so a raw check refuses to boot there and refuses the
+  // BETTER_AUTH_SECRET fallback, and no manage link can be built at all.
+  //
+  // The secret is deliberately absent here. That is the only state in which
+  // either guard's predicate is reachable: with it set, both branches are dead
+  // and the test cannot tell a fixed guard from a broken one.
+  it("neither manage-token guard fires on Vercel Preview when MANAGE_TOKEN_SECRET is unset", async () => {
+    stubAll({ ...FULL, MANAGE_TOKEN_SECRET: undefined, VERCEL_ENV: "preview", NODE_ENV: "production" })
+    vi.resetModules()
+    const { checkEnv } = await loadEnv()
+    const { deriveManageToken } = await import("@/lib/manage-tokens")
+
+    expect(() => checkEnv()).not.toThrow()
+    expect(deriveManageToken("appointment-id")).toMatch(/^[0-9a-f]{64}$/)
+  })
+
+  it("both manage-token guards still fire on real production when MANAGE_TOKEN_SECRET is unset", async () => {
+    stubAll({ ...FULL, MANAGE_TOKEN_SECRET: undefined, VERCEL_ENV: "production", NODE_ENV: "production" })
+    vi.resetModules()
+    const { checkEnv } = await loadEnv()
+    const { deriveManageToken } = await import("@/lib/manage-tokens")
+
+    expect(() => checkEnv()).toThrow(/MANAGE_TOKEN_SECRET is required in production/)
+    expect(() => deriveManageToken("appointment-id")).toThrow(
+      /MANAGE_TOKEN_SECRET is required in production/
+    )
   })
 })
