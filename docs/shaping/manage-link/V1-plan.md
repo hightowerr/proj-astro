@@ -33,14 +33,18 @@ URL as its value. A code comment records why.
 | File | Change |
 |------|--------|
 | `src/lib/manage-tokens.ts` | Add `deriveManageToken(appointmentId)`: HMAC-SHA256 of the appointment id under `MANAGE_TOKEN_SECRET`, as 64 hex characters. Add `ensureManageToken(appointmentId)`: derive, read the appointment's `endsAt`, upsert `booking_manage_tokens` on the `appointment_id` conflict target with the derived hash and `expiresAt = endsAt`, return the raw token. `validateToken` and `hashToken` are unchanged. Keep `generateToken` only if a caller still needs it |
-| `src/lib/booking-url.ts` | Add `manageUrl(appointmentId)`: await `ensureManageToken`, return `<origin>/manage/<token>` from `NEXT_PUBLIC_APP_URL`, matching the normalisation the file already uses |
+| `src/lib/booking-url.ts` | Add `buildManageUrl(appointmentId)`: await `ensureManageToken`, return `<origin>/manage/<token>` from `NEXT_PUBLIC_APP_URL`, matching the normalisation the file already uses |
 | `src/lib/env.ts` | Add `MANAGE_TOKEN_SECRET` to the zod schema and the server env map. Extend `checkEnv` to throw in production when it is absent, beside the existing production guards |
-| `src/lib/messages.ts` | Replace five `bookingUrl`-derived manage links with `manageUrl(appointmentId)`: the confirmation SMS `manage_link` value (~:312, :358), the confirmation email's inline anchor and text line (~:502, :533), the reminder email template's `bookingUrl` variable value and the virtual reminder's inline anchor and text line (~:700, :724, :748), and the reminder SMS `manage_link` value (~:874, :912) |
-| `src/lib/confirmation.ts` | Replace the confirmation-request SMS `manage_link` value (~:183) with `manageUrl(appointmentId)` |
+| `src/lib/messages.ts` | Replace five `bookingUrl`-derived manage links with `buildManageUrl(appointmentId)`: the confirmation SMS `manage_link` value (~:312, :358), the confirmation email's inline anchor and text line (~:502, :533), the reminder email template's `bookingUrl` variable value and the virtual reminder's inline anchor and text line (~:700, :724, :748), and the reminder SMS `manage_link` value (~:874, :912) |
+| `src/lib/confirmation.ts` | Replace the confirmation-request SMS `manage_link` value (~:183) with `buildManageUrl(appointmentId)` |
 | `src/app/api/bookings/create/route.ts` | Call `ensureManageToken` in place of `createManageToken` (~:219). The response shape does not change |
 | `src/app/api/appointments/route.ts` | The same change (~:123) |
 | `src/app/api/bookings/[bookingId]/route.ts` | Return `ensureManageToken(appointmentId)` on every call, replacing the issue-only-when-absent branch (~:78) |
-| `docs/context/anchored-criteria.md` | Add the AC-73 to AC-87 rows |
+| `docs/context/anchored-criteria.md` | Add the AC-73 to AC-88 rows |
+| `src/lib/manage-tokens.ts` | Also add `redactManageTokens(body)`, which replaces `/manage/<64 hex>` with `/manage/[redacted]`. Added at VERIFY for flag F4 |
+| `src/app/api/bookings/create/route.test.ts`, `src/app/api/appointments/route.test.ts`, `src/app/api/bookings/[bookingId]/route.test.ts` | Each `vi.mock` factory exports `ensureManageToken`. One assertion moves from the pre-D7 contract to D7. Added at VERIFY for flag F1 |
+| `src/lib/__tests__/env.test.ts`, `src/lib/__tests__/instrumentation.test.ts` | Stub `MANAGE_TOKEN_SECRET` and `VERCEL_ENV`, and pin both production guards. Added at RE-VERIFY for flags F6 and F7 |
+| `env.example` | A documented `MANAGE_TOKEN_SECRET` row |
 
 ## Data shapes
 
@@ -53,7 +57,7 @@ export function deriveManageToken(appointmentId: string): string;
 export async function ensureManageToken(appointmentId: string): Promise<string>;
 
 // src/lib/booking-url.ts
-export async function manageUrl(appointmentId: string): Promise<string>;
+export async function buildManageUrl(appointmentId: string): Promise<string>;
 ```
 
 ## Order of work
@@ -74,7 +78,7 @@ None. The wave holds one slice.
 | A sender now writes to the database before it sends | One upsert per send, beside the `messageLog` write each sender already makes |
 | Secret rotation invalidates every derived link | The next send heals the link, because `ensureManageToken` upserts. Record this in the environment notes |
 | A rescheduled appointment moves its own expiry | The next send refreshes `expiresAt`. Reminders send before the appointment, so the link heals in time |
-| `manageUrl` is async, while the current call sites build a string | Each call site already runs inside an async sender |
+| `buildManageUrl` is async, while the current call sites build a string | Each call site already runs inside an async sender |
 
 ## Architecture context updates needed (apply in RETRO)
 
@@ -82,7 +86,8 @@ None. The wave holds one slice.
    the appointment identifier, so every sender produces the same link, and no raw token is stored.
 2. `docs/production/env-setup.md`: a `MANAGE_TOKEN_SECRET` row, with the note that rotation invalidates
    delivered links until the next send.
-3. `docs/context/api-context.md`: `GET /api/bookings/[bookingId]` returns a manage token on every call.
+3. `docs/app-breadboard.md`: `GET /api/bookings/[bookingId]` returns a manage token on every call.
+   `docs/context/api-context.md` does not exist in this repository.
 
 ## Not in this plan
 

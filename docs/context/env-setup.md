@@ -46,6 +46,18 @@ Copy `env.example` to `.env` and populate the following values.
 
 ## Test database (required for DB-backed tests)
 
+* `MANAGE_TOKEN_SECRET`: HMAC key behind every customer manage link (#164). Minimum 32 characters.
+  Generate with `openssl rand -hex 32`.
+
+  Required on real production, which `checkEnv` enforces through `isProductionRuntime()`. Vercel Preview
+  boots without it and falls back to `BETTER_AUTH_SECRET`. Set it on Preview anyway while Preview shares a
+  database with production: a link derived under a different key overwrites a real booking's stored hash,
+  and the link already in that customer's inbox stops working.
+
+  **Rotation invalidates every delivered manage link.** Each booking heals on its next message, because
+  `ensureManageToken` upserts. Reminders send before the appointment, so most links repair in time. A
+  booking with no further message keeps a dead link until it ends.
+
 * `TEST_POSTGRES_URL`: connection string for a **disposable** database. DB-backed suites require it and **never** fall back to `POSTGRES_URL`.
 
 **Why it is separate.** `.env.local` holds the production `POSTGRES_URL` so `next dev` works, and vitest loads `.env.local` too. Until 2026-10-22 the test guard read `POSTGRES_URL`, so every DB-backed suite silently read and wrote **production** — including suites that run the real `resolve-outcomes` job and insert `messageDedup` rows. `src/test/db-test-guard.ts` now demands `TEST_POSTGRES_URL`, and `src/test/setup-db-env.ts` copies it over `POSTGRES_URL` before any module imports `src/lib/db.ts`.

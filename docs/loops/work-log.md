@@ -4,6 +4,38 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 
 ---
 
+## [2026-11-25] RETRO | manage-link wave 1 (#164)
+
+- **Wave**: 1 of 1. **Duration**: one session. **Shaping minutes**: 0. **Ambiguity stops**: 0.
+- **Evolution/shortcut ratio**: PLAN 10/1, SPEC 3/0. Combined 13/1, a **7 percent shortcut share**.
+- **Patterns extracted**: 2 — `derive-the-credential-from-a-stable-id` and `redact-the-stored-copy-not-the-sent-one`.
+- **Pattern reuse recorded**: 3 — `pin-the-guarantee-not-the-fields` (AC-88 asserts the universal, not the ten log sites), `planned-divergence-in-slice-plan` (the eight-row deviation table), `spike-first-shaping` (the spike redirected the whole shape).
+- **Patterns promoted**: 3 — `pin-the-guarantee`, `planned-divergence` and `spike-first-shaping` became skills. Each names two features, which meets the threshold. **The promotion step had never fired in this repository**, so a backlog had built up; this RETRO cleared the part of it this wave touched.
+- **Anchored criteria added**: 16 for the wave (AC-73 to AC-88), of which AC-88 was added at VERIFY.
+- **Queued architecture updates applied (rule 11)**: invariant 40 in `architecture-context.md` §10; the `MANAGE_TOKEN_SECRET` row in §9 plus a note that its guard uses `isProductionRuntime()` and that rotation invalidates delivered links; a documented entry in `docs/context/env-setup.md`; and the resume-route row in `docs/app-breadboard.md`. The plan named `docs/context/api-context.md`, which does not exist here, so the breadboard took that update.
+- **Friction, both root cause LOOP, both copied upstream** as `proj-astro--anchored-only-gate-hides-unit-regressions.md` and `proj-astro--fix-invalidated-its-own-evidence.md`. The first: the wave gate runs `tests/anchored` alone, so 300-plus unit tests run in no gate. The second: a fix whose environment half silenced the tests that justified its code half, and a report that read the resulting green as proof.
+- **Shaping heuristics created** at `docs/shaping/shaping-heuristics.md`, which did not exist. H1 test the issue's own proposed fix against every surface. H2 a decision with an environment half needs an owner action item at SHAPE. H3 name the persisted copy of anything a message carries.
+- **Prune**: CLAUDE.md is 72 lines, well under the 150 budget, so nothing was removed. No `docs/context/` file needed a line removed for this wave.
+- **Self-correction during the phase**: `derive-the-credential-from-a-stable-id` was promoted and then un-promoted. It names one feature, and the threshold is three slices or two features. `planned-divergence-in-slice-plan` qualified and had been missed.
+- **Remaining for #164**: merge, deploy **from git** rather than `vercel --prod`, then TC1 to TC3 on staging. The issue stays OPEN until the owner runs them.
+
+---
+
+## [2026-11-25] DRIFT AUDIT | manage-link wave 1 (#164)
+
+- **Scope**: the V1 plan and UC-9, which are the only artifacts the loop contract lists for this feature. Code audited at `0f545bb`. The phase changed no code.
+- **14 divergences**: 11 on the PLAN layer, 3 on the SPEC layer. **13 EVOLUTION, 1 SHORTCUT. Shortcut share 7 percent**, well under the 50 percent threshold.
+- **PLAN edits applied**, because plans adapt to code: the helper is `buildManageUrl`; `createManageToken` stays as a legacy test seam; the non-production fallback is recorded; the link is unconditional; three senders build before they claim; `MANAGE_TOKEN_SECRET` is optional in the schema; the queued RETRO target is `docs/app-breadboard.md`; `redactManageTokens` and six previously unlisted files now appear in the Files table; both guards call `isProductionRuntime()`.
+- **The one SHORTCUT (P6)**: both reminder senders accept a `bookingUrl` they ignore. The wave kept the field so three call sites stayed unchanged. Logged to `current-issues.md` with the fix. Nothing depends on it.
+- **SPEC edits applied, and they need re-approval**: flow 2d said the System "releases the dedup key", but the System claims no key before the write, so none exists to release. It now reads "claims no dedup key". AC-88 joined the criteria table, where no criterion had pinned the postcondition "the database holds no raw manage token". The header moved from Status Draft to Status Reviewed and stopped citing a stale gate value.
+- **Gate reset to `shape:pending`.** Two SPEC EVOLUTION divergences need the owner to re-approve UC-9 before the wave merges. **Neither changes shipped behaviour**, so this is a paperwork gate, not a rebuild.
+- **No return to VERIFY.** S1 names a criterion the independent re-verify already ran and discriminated. S2 edits wording to match behaviour AC-87 and a dedup probe already confirmed. S3 edits a status field.
+- **Not drift, and still carrying**: F2, a coverage gap where AC-87 does not assert that a failed issue leaves no dedup row; and F3, a process gap where no wave gate runs the unit tests under `src/**`.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+- **Next**: owner re-approval, then RETRO, then merge.
+
+---
+
 ## [2026-11-25] fix | manage-link F6/F7, pinning the production guards (#164)
 
 - **Picked up**: flags F6 and F7 from the independent re-verify of `9e6a9cc`. The re-verify measured a sentence the fixing session wrote — "all five tests pass with no test edited, that is the evidence the fix matches intent" — and found it false. The same 15 of 15 appears at `6b9cdad`, before any fix.

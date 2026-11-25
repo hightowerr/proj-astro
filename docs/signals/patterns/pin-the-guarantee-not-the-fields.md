@@ -6,5 +6,6 @@
   3. a runtime full-event scan as a human TC, because the SDK attaches fields the unit test never imagined.
   The enumerated field list is still fine as the fast path; it just must not be the proof. Ask at SHAPE and in the DRIFT AUDIT: is this requirement universal? If yes, is it pinned by a property or by a list?
 - First used in: error-tracking (#145) — the R6 fix added `deepRedact` (recursive string-leaf redaction) plus a fifth anchored test that plants PII in nested breadcrumb data and an object request body; TC1 was the runtime scan that first exposed the gap.
-- Used in: error-tracking (#145) — first use.
+- Used in: error-tracking (#145) — first use. manage-link (#164) — AC-88 asserts the universal "the stored body holds no raw token and shows the redaction marker" rather than listing the ten log writes, so a new sender is covered by construction.
 - Reusable? YES — any redaction, scrubbing, allow/deny-list, or "nothing of kind X escapes" requirement. It is the complement to `diff-shipped-tests-against-plan-ac-table`: that catches a test weaker than its plan; this catches a plan (and test) weaker than a universal spec. The upstream guard stays the fit check and the business rules, which decide whether the requirement is universal in the first place.
+- Promoted to: skill — `.claude/skills/pin-the-guarantee/SKILL.md`, 2026-11-25.

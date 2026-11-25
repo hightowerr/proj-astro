@@ -1,9 +1,10 @@
 # UC-9 — Customer reaches the cancel control from a message
 
 **Rigor:** spec-anchored. **Issue:** #164. **Shaping:** [manage-link-shape.md](../shaping/manage-link/manage-link-shape.md).
-**Status:** Draft. Shape B selected by the owner on 2026-11-21, with D2 "until the appointment ends", D3
+**Status:** Reviewed. Shape B selected by the owner on 2026-11-21, with D2 "until the appointment ends", D3
 "confirmation, both reminders and the confirmation request", D4 "#157 follows in its own wave". The gate line
-in `docs/loops/feature-loop-contract.md` is authoritative, and it reads `shape:pending`.
+in `docs/loops/feature-loop-contract.md` is authoritative. DRIFT AUDIT on 2026-11-25 reset it to
+`shape:pending` for two SPEC EVOLUTION divergences, and the owner re-approved the same day.
 
 ## Actors
 
@@ -37,7 +38,7 @@ behaviour behind the cancel control does not change. The messages sent after a c
 - **2c. The appointment holds a token row from before this change.** System replaces that row's hash with the
   derived hash as it issues. Resume at step 3.
 - **2d. The System cannot issue the token, because the database write fails.** System sends no message and
-  releases the dedup key, so the next run retries. The use case ends.
+  claims no dedup key, so the next run retries. The use case ends.
 - **3a. The appointment has ended, so the token has expired.** System shows the expired state and offers no
   cancel control. The use case ends.
 - **3b. The token matches no appointment.** System shows the not-found state. The use case ends.

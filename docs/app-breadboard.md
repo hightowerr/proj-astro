@@ -192,6 +192,7 @@ Session expiry / orphaned session
 | `/api/manage/[token]/update-preferences` | POST | Update customer preferences via token |
 | `/api/availability` | GET | Get available booking slots |
 | `/api/bookings/create` | POST | Create booking (alternative endpoint) |
+| `/api/bookings/[bookingId]` | GET | Resume a booking. Returns a manage token on **every** call, derived from the appointment id, so a returning customer reaches the same link the messages carry (UC-9 D7, #164) |
 | `/api/bookings/[bookingId]` | PATCH/DELETE | Update or cancel booking |
 
 ### Background Jobs (Cron-triggered)
