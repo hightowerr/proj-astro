@@ -17,6 +17,7 @@ const REQUIRED = {
   POLAR_ACCESS_TOKEN: "polar_test",
   STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_connect_test",
   POLAR_WEBHOOK_SECRET: "polar_whsec_test",
+  MANAGE_TOKEN_SECRET: "manage_token_secret_at_least_32_chars",
 }
 const OPTIONAL = [
   "GOOGLE_CLIENT_ID",
@@ -29,7 +30,7 @@ const OPTIONAL = [
 
 // Unset keys must be undefined, as on Vercel — an empty string is a value.
 function stubEnv(vars: Record<string, string | undefined>) {
-  for (const key of [...Object.keys(REQUIRED), ...OPTIONAL, "NEXT_RUNTIME", "NODE_ENV"]) {
+  for (const key of [...Object.keys(REQUIRED), ...OPTIONAL, "NEXT_RUNTIME", "NODE_ENV", "VERCEL_ENV"]) {
     vi.stubEnv(key, vars[key])
   }
 }

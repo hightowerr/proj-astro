@@ -5,7 +5,7 @@ import {
   CalendarConflictError,
   validateBookingConflict,
 } from "@/lib/calendar-conflicts";
-import { createManageToken } from "@/lib/manage-tokens";
+import { ensureManageToken } from "@/lib/manage-tokens";
 import { sendBookingConfirmationSMS, sendBookingConfirmationEmail } from "@/lib/messages";
 import { normalizePhoneNumber } from "@/lib/phone";
 import {
@@ -217,7 +217,7 @@ export async function POST(req: Request) {
       : undefined;
 
     const [manageToken] = await Promise.all([
-      createManageToken(result.appointment.id),
+      ensureManageToken(result.appointment.id),
       smsPromise,
       emailPromise,
     ]);
