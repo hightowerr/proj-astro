@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const {
   mockGetShopBySlug,
   mockCreateAppointment,
-  mockCreateManageToken,
+  mockEnsureManageToken,
   mockNormalizePhoneNumber,
   mockBuildBookingBaseUrl,
   InvalidSlotErrorClass,
@@ -32,7 +32,7 @@ const {
   return {
     mockGetShopBySlug: vi.fn(),
     mockCreateAppointment: vi.fn(),
-    mockCreateManageToken: vi.fn(),
+    mockEnsureManageToken: vi.fn(),
     mockNormalizePhoneNumber: vi.fn(),
     mockBuildBookingBaseUrl: vi.fn(),
     InvalidSlotErrorClass,
@@ -53,7 +53,7 @@ vi.mock("@/lib/queries/appointments", () => ({
 }));
 
 vi.mock("@/lib/manage-tokens", () => ({
-  createManageToken: mockCreateManageToken,
+  ensureManageToken: mockEnsureManageToken,
 }));
 
 vi.mock("@/lib/phone", () => ({
@@ -123,7 +123,7 @@ describe("POST /api/appointments", () => {
     mockNormalizePhoneNumber.mockReturnValue("+12025551234");
     mockBuildBookingBaseUrl.mockReturnValue("http://localhost:3000/book/test-shop");
     mockCreateAppointment.mockResolvedValue(appointmentResult);
-    mockCreateManageToken.mockResolvedValue("token-abc");
+    mockEnsureManageToken.mockResolvedValue("token-abc");
   });
 
   it("creates an appointment and returns 200", async () => {

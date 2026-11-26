@@ -1,13 +1,13 @@
 # Feature Loop Contract
 
 ## Goal
-Add error tracking (#145, launch-readiness gate 01) so unhandled server and client errors in production are
-captured durably, survive Vercel log retention, and alert the owner, without breaking a request or leaking
-customer personal data. SHAPE complete 2026-10-30, Shape A (Sentry free tier), lightweight rigor,
-**shape:approved** by the owner. IMPLEMENT pending owner provisioning (`vercel integration add sentry`).
+Let a customer reach the cancel control from the confirmation email and SMS (#164, launch-readiness gate 03),
+at any time before the appointment, with manage tokens still hashed at rest. The owner ruled on 2026-11-13
+that #164 blocks launch. SHAPE complete 2026-11-21, Shape B recommended, spec-anchored rigor.
+**Decisions D1 to D4 are owed, so the slice does not proceed.**
 
-Previous goal — rate-limit the public booking-create routes (#140, UC-7): PRODUCTION-COMPLETE, #140 closed
-2026-10-29. Staging DB isolation (#144) resolved 2026-10-30. Both merged to master (PR #141, PR #142).
+Previous goal — Stripe Connect direct charges (#151, UC-8): COMPLETE. Merged 2026-11-19 (`56b31f9`), TC6 PASS
+live on `kicksnare`, #151 closed 2026-11-21. Error tracking (#145) closed 2026-11-01.
 
 UC-5 (merchant welcome and activation, #101, PR #135) — the VERIFY owed in a fresh session ran 2026-10-25:
 **PASS WITH FLAGS** (AC-33 to AC-38 exit 0, three gates green, six adversarial checks pass, welcome move
@@ -15,13 +15,44 @@ discriminated against pre-slice source). Production TC1/TC2 BLOCKED, so **#101 s
 confirms them on production. Report: `docs/shaping/signup-confirmation-email/verify.md`.
 
 ## Current state
-- Feature: booking-error-banner (#84 slot selection state not updating after date change).
-- Rigor: spec-anchored. Reason: the slice sits on the customer booking path, and UC-1 set the precedent by
-  anchoring the same class of defect (missing save feedback) on the availability form.
-- Surface: frontend
+- Feature: manage-link (#164 customers cannot cancel from the confirmation email or SMS).
+- Rigor: spec-anchored. Reason: a manage token is a bearer credential, which the Project Profile lists as
+  `auth`, and the link opens the refund path, which is payment state.
+- Surface: backend. The manage page already exists, so this wave changes issuance and message templates.
 - Loop copy: v2.3 re-copied from the second-brain vault 2026-09-24 (jumps from v2). Check with `python3 scripts/loop-copies.py` in the vault.
 - Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/` — RETRO copies friction with root cause LOOP there as `proj-astro--<topic>.md`.
 - Wave: 1 of 1
+- Wave base: `e6f0559` (`master`, equal to `origin/master` at TRIGGER on 2026-11-21).
+- Phase: **LOOP COMPLETE on the code 2026-11-25. DRIFT AUDIT and RETRO applied. Clear to merge.**
+  DRIFT AUDIT: 14 divergences, 13 EVOLUTION and 1 SHORTCUT, a 7 percent shortcut share. The one
+  shortcut (P6, an ignored `bookingUrl` parameter) is logged as a follow-up. Two SPEC EVOLUTION edits
+  reset the gate, and the owner re-approved the same day. RETRO applied all three queued architecture
+  updates (invariant 40, the `MANAGE_TOKEN_SECRET` env row and note, the resume-route breadboard row),
+  extracted 2 patterns, recorded 3 reuses, promoted 3 patterns to skills, and copied 2 LOOP friction
+  signals upstream. **Remaining: merge, deploy from git, then TC1 to TC3 on staging.**
+- Earlier phase: **RE-VERIFIED 2026-11-24 (independent fresh session) at `9e6a9cc`: PASS WITH FLAGS.** 16 of 16 criteria (AC-73 to AC-88) exit 0 and isolate, three gates green
+  (`pnpm check` 0 errors, `pnpm test:anchored` 106/106 across 13 files, `BASE=e6f0559 pnpm blocklist` pass),
+  and the branch matches the `master` baseline (804/806 against 786/789, the two shared failures pre-exist).
+  F4 CLOSED: neutering `redactManageTokens` turns exactly AC-88 red. F1 CLOSED: the three named route tests
+  pass. F5's code is correct, but its evidence is not — neither guard's predicate is pinned by any test
+  (new flags F6, F7; **both fixed 2026-11-25, with the discrimination shown**). F2 and F3 carry. DRIFT AUDIT and RETRO owed. **#164 stays OPEN until the owner runs
+  TC1 to TC3 on staging.** Report: `docs/shaping/manage-link/verify.md` (RE-VERIFY section).
+- Earlier phase: IMPLEMENTED 2026-11-21 on `feat/164-manage-link`. Gates green:
+  `pnpm check` 0 errors (2 pre-existing warnings), `pnpm test:anchored` 105/105 across 13 files,
+  `BASE=e6f0559 pnpm blocklist` pass. Eight structural deviations, all recorded on the plan. No behaviour
+  deviation, so the gate stands. The owner sets `MANAGE_TOKEN_SECRET` before the deploy.
+- Brief: docs/shaping/manage-link/feature-brief.md
+- A3: docs/shaping/manage-link/a3-manage-link.md
+- Spike: docs/shaping/manage-link/spike.md (findings S1 to S10)
+- Shaping: docs/shaping/manage-link/manage-link-shape.md (CURRENT, shapes A to D; **B selected**)
+- Use case: docs/use-cases/UC-9-manage-link.md (BR-1 to BR-9, AC-73 to AC-87, TC1 to TC3)
+- Plan: docs/shaping/manage-link/V1-plan.md (+ the IMPLEMENT deviation table)
+- Verify prompt: docs/shaping/manage-link/verify-prompt.md (fresh session; AC-73 to AC-87, eight adversarial checks, five discrimination mutations)
+- Branch: feat/164-manage-link (cut from master at `e6f0559`)
+
+### Previous wave state (manage-link replaced it 2026-11-21)
+- Feature: booking-error-banner (#84 slot selection state not updating after date change). Spec-anchored,
+  frontend. Merged as PR #137; criteria isolation as PR #138.
 - Phase: **V2 RE-VERIFIED 2026-10-27 (fresh session): PASS WITH FLAGS. All of AC-47 to AC-55 exit 0, three gates green (anchored 65/65), six adversarial checks hold; both V2 mutations now fail a test (F1–F3 closed, AC-54/AC-55 discriminate). Only F4/F5 cosmetic EVOLUTION remain. Clear to merge on the code; TC1/TC2 still BLOCKED, so #140 stays OPEN until the owner confirms them.** V1 was VERIFY PASS WITH FLAGS; DRIFT AUDIT + RETRO applied.
   - **TC1 artifact built 2026-10-27**: `bruno/TC1 Rate limit booking/` — six numbered `bookings/create` POSTs, 01–05 assert not-429, 06 asserts 429 + `Retry-After`. Cost-free by design (disposable shop + past slot + six distinct phones to isolate the per-IP 5/min cap from the per-phone 3/hour cap; `smsOptIn`/`emailOptIn` false). **TC1 PASS 2026-10-29** on the staging preview (`08c325b`, `RATE_LIMIT_MODE=enforce` scoped to Preview/`staging`): 01–05 → 400, 06 → 429 + `Retry-After`, no sends. Evidence posted on #140. **TC2 redefined 2026-10-29 (owner)**: no customers yet, so the log-only week observes nothing. Production set to `RATE_LIMIT_MODE=enforce` and redeployed 2026-10-29. Production check PASS (01–05 → 400, 06 → 429 + `retry-after: 53`). **UC-7 PRODUCTION-COMPLETE; #140 CLOSED 2026-10-29.** Follow-ups: #143 (would-block re-check after first real bookings), #144 (staging preview reads the production DB). New finding: the staging preview reads the production DB (current-issues.md).
 - Feature: rate-limit-booking (#140, JSM audit B6). Rigor: spec-anchored (public money-spending route). Surface: backend.
@@ -45,7 +76,25 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 - Branch: fix/84-booking-error-banner merged as **PR #137**; criteria-isolation merged as **PR #138**. Loop records on `chore/loop-records-oct-2026`.
 - Previous loop: cron-execution (#118) and its four follow-on slices, LIVE on master and production 2026-10-21. History in the timeline below.
 
-### Key SHAPE finding
+## Gates
+
+| Slice | Gate |
+|-------|------|
+| manage-link V1 (#164) | **`shape:approved` 2026-11-25 (owner, in session), re-approving the two SPEC EVOLUTION edits that DRIFT AUDIT raised.** History: reset to `shape:pending` by DRIFT AUDIT 2026-11-25. `shape:approved` 2026-11-21 (owner, in session); D1 to D4 answered; IMPLEMENT ran and VERIFY plus RE-VERIFY passed. Two SPEC EVOLUTION divergences now need the owner to re-approve UC-9: flow 2d now reads "claims no dedup key" in place of "releases the dedup key", and AC-88 joins the criteria table. Neither changes shipped behaviour. Re-approved, so the wave may close. |
+
+### Key SHAPE finding (manage-link, #164)
+
+The issue offers two fixes, and both rest on an assumption the spike disproves. Handing the raw token to the
+sender covers one path of four. A paid booking sends its confirmation from the Stripe webhook, and both
+reminders run from cron, so three of the four surfaces run where no raw token has ever existed (S3 to S5).
+Token issuance is single-use and caller-bound, while the messages that carry a link are recurring and
+caller-independent. A durable fix therefore derives the token from the appointment id, so any sender can
+produce the link at any time and nothing raw is stored.
+
+Second finding: every "Manage:" line in the product points at the booking page, not only the confirmation.
+The confirmation-request SMS and both reminders repeat the same promise (S5).
+
+### Key SHAPE finding (booking-error-banner, #84 — previous wave)
 
 The issue's stated cause is wrong. `booking-form.tsx:1241` derives the slot highlight from the same state the
 submit guard reads (`selectedSlot === slot.startsAt`), so the visual and the form state cannot disagree. The
@@ -57,6 +106,7 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 ## Wave plan
 | Wave | Slices | Status |
 |------|--------|--------|
+| 1 | manage-link V1 (#164, AC-73 to AC-88). One slice: derived token issuance, the resume route, and five message surfaces. Every part touches the same link, and no part demos alone. | **RE-VERIFIED 2026-11-24 (fresh session): PASS WITH FLAGS.** 16 criteria pass and isolate, three gates green, no regression against `master`. F1 and F4 CLOSED; **F6 and F7 CLOSED 2026-11-25** — both guards are now pinned, and three mutations each turn the new test red, including the wholesale `6b9cdad` revert that previously stayed green. F2 and F3 carry as coverage flags. Clear to merge on the code. DRIFT AUDIT + RETRO owed. TC1 to TC3 BLOCKED. |
 | 1 | booking-error-banner V1 (AC-39 to AC-44). One slice: every part touches the same component and the same banner, and no part demos alone. | IMPLEMENTED 2026-10-22. VERIFIED FAIL 2026-10-23 — all six criteria and all three gates pass, flow 3a and R4 unmet. D4 answered. |
 | 1 | booking-error-banner V2 (AC-45, AC-46). One `clearSlotSelection` chokepoint, so no site clears the selection without forgetting the attempt. | VERIFIED PASS WITH FLAGS 2026-10-24 (fresh session) across AC-39 to AC-46 + DRIFT AUDITED + RETRO applied 2026-10-23. Clear to merge (V1 + V2 together). |
 | 1 | cron-execution V1 transport (AC-16 to AC-23), then V2 schedule (AC-24). Sequential: V2 is pointless until V1 lands. | VERIFIED PASS WITH FLAGS + DRIFT AUDITED + RETRO applied. LIVE on production 2026-10-21. |
@@ -102,7 +152,7 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
   RE-VERIFY → TCs → DRIFT AUDIT → RETRO → MERGE). **#145 CLOSED on GitHub 2026-11-01.** An optional
   production-error smoke was not run — the DSN is confirmed set and the code path is proven, so it is not
   needed. Shaping: `error-tracking-shape.md`; plan: `V1-plan.md`.
-- **CURRENT LOOP — connect-direct-charges (#151): shape:approved 2026-11-05 (owner). IMPLEMENTED V1 to V3 2026-11-05. VERIFY PASS WITH FLAGS + DRIFT AUDIT + RETRO applied 2026-11-05 (fresh session). #151 stays OPEN pending staging TC1 to TC6 and the cutover runbook.** Rigor: spec-anchored.
+- **LOOP COMPLETE — connect-direct-charges (#151): merged + deployed 2026-11-19 (`56b31f9`); TC6 PASS live 2026-11-20/21 on `kicksnare`; #151 CLOSED 2026-11-21.** History: shape:approved 2026-11-05 (owner). IMPLEMENTED V1 to V3 2026-11-05. VERIFY PASS WITH FLAGS + DRIFT AUDIT + RETRO applied 2026-11-05 (fresh session). #151 stays OPEN pending staging TC1 to TC6 and the cutover runbook.** Rigor: spec-anchored.
   Confirmed live launch blocker: new-merchant Connect onboarding 500s under the direct-charges + managed-risk platform
   setup. Owner settled 2026-11-05: R2 re-onboard and keep old refunds; R4 must-have; R8 single staging-proven cutover;
   full dashboard. Spike done: the v1 `controller` shape on the installed SDK avoids Accounts v2 and an SDK upgrade.
@@ -110,7 +160,7 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
   every PaymentIntent and refund call. The merchant now pays Stripe's fee.
   D5 (fee shift) and D6 (external refund) accepted. The fit check passes.
   Shaping: `docs/shaping/connect-direct-charges/` (shape, spike, V1 to V3 plans). Use case: UC-8 (AC-56 to AC-70, draft).
-  Registry rows are added at IMPLEMENT. Verify prompt: `docs/shaping/connect-direct-charges/verify-prompt.md`. Wave base: `9b37f0b`. Verify report: `docs/shaping/connect-direct-charges/verify.md`. Drift: `docs/signals/drift/connect-direct-charges-wave-1.md`. **V4 2026-11-06 (F2 fix, BR-10, AC-71): RE-VERIFIED PASS WITH FLAGS (fresh session, `e75b72b`). F2 closed.** **Next (owner): run the cutover runbook — staging subscribe + TC1 to TC5, production read-only shop list, live subscribe, reset confirmed shops, merge + deploy, TC6 live. Then close #151.**
+  Registry rows are added at IMPLEMENT. Verify prompt: `docs/shaping/connect-direct-charges/verify-prompt.md`. Wave base: `9b37f0b`. Verify report: `docs/shaping/connect-direct-charges/verify.md`. Drift: `docs/signals/drift/connect-direct-charges-wave-1.md`. **V4 2026-11-06 (F2 fix, BR-10, AC-71): RE-VERIFIED PASS WITH FLAGS (fresh session, `e75b72b`). F2 closed.** **Staging TC1 to TC5 PASS 2026-11-12 (#152 to #156 closed).** **Next (owner): run the cutover runbook — staging subscribe + TC1 to TC5, production read-only shop list, live subscribe, reset confirmed shops, merge + deploy, TC6 live. Then close #151.**
 - **#150 (staging test env): stood up, but the #40/#41/#150 money sweep is BLOCKED on #151.** 9 staging-scoped
   env vars set; staging deployed manually (`vercel deploy --force` + `vercel alias set` — only `master`
   auto-deploys here). Runbook + gotchas (SSO bypass param, Turbopack stale-cache, alias) live in #150.
@@ -136,6 +186,14 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 
 ## Decisions owed
 
+- **manage-link (#164) D1 to D4 are ANSWERED (owner, 2026-11-21).** D1 Shape B, the derived token with the
+  row kept. D2 the token expires when the appointment ends. D3 the confirmation SMS and email, both
+  reminders, and the confirmation-request SMS all change; slot recovery and Sooner Alert stay out. D4 #157
+  follows in its own wave. Defaults taken, overridable: D5 a new `MANAGE_TOKEN_SECRET`; D6 manage-route rate
+  limits deferred to JSM audit B6; D7 the resume route returns the derived token every time; D8 a failed
+  token write sends no message and retries (BR-9, AC-87); D9 template placeholder names stay, because
+  merchants edit template rows. Table: `docs/shaping/manage-link/manage-link-shape.md` § Decisions.
+
 - **UC-7 (#140) D1–D7 are answered** (owner, 2026-10-25): spec-anchored; Shape A (house fixed-window); both booking-create routes; key by IP + phone; loose policy (IP 5/min + 20/hour, phone 3/hour); log-only then enforce; fail-open. Recorded in the shaping doc.
 
 - **UC-7 (#140) F1–F3: RESOLVED 2026-10-26 — owner chose the test-only V2.** AC-54 (would-block log line + unset `log` default, closing F1 + F3) and AC-55 (`bookings/create` 429, closing F2) added; both mutations the verifier used now fail a test. Re-VERIFY of AC-54/AC-55 owed in a fresh session. See `docs/signals/drift/rate-limit-booking-wave-1.md`.
@@ -150,6 +208,12 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 ## Timeline
 | Date | Wave | Phase | Duration | Notes |
 |------|------|-------|----------|-------|
+| 2026-11-25 | 1 | RETRO | one session | manage-link (#164). Applied all three queued architecture updates: invariant 40 (a manage link derives from the appointment id, nothing raw is stored, build before the dedup claim, redact the stored copy), the `MANAGE_TOKEN_SECRET` row and rotation note in `architecture-context.md` §9 and `env-setup.md`, and the resume-route row in `app-breadboard.md`. **2 patterns extracted** (`derive-the-credential-from-a-stable-id`, `redact-the-stored-copy-not-the-sent-one`), **3 reuses recorded** (`pin-the-guarantee-not-the-fields`, `planned-divergence-in-slice-plan`, `spike-first-shaping`), **3 patterns promoted to skills** — the promotion step had never fired before, so a backlog had built up. **2 LOOP friction signals copied upstream** as `proj-astro--anchored-only-gate-hides-unit-regressions.md` and `proj-astro--fix-invalidated-its-own-evidence.md`. Created `docs/shaping/shaping-heuristics.md` with H1 to H3. CLAUDE.md 72 lines, under the 150 budget. |
+| 2026-11-25 | 1 | DRIFT AUDIT | one session | manage-link (#164) at `0f545bb`. **14 divergences: 11 PLAN, 3 SPEC. 13 EVOLUTION, 1 SHORTCUT, 7 percent** — under the 50 percent threshold. Plan edits applied, because plans adapt to code. The one shortcut, P6, leaves `bookingUrl` in both reminder senders' parameter types, ignored inside; logged to `current-issues.md`. Two SPEC EVOLUTION divergences: flow 2d said the System "releases the dedup key" when it claims none, and AC-88 joined the criteria table. UC-9 moved to Status Reviewed and the gate reset to `shape:pending`; **the owner re-approved the same day**. No return to VERIFY. Signal: `docs/signals/drift/manage-link-wave-1.md`. |
+| 2026-11-25 | 1 | RE-VERIFY fix | one session | manage-link (#164) flags F6 and F7. The F5 evidence sentence was wrong: the same 15 of 15 passed at `6b9cdad`, because the owner set `MANAGE_TOKEN_SECRET` in `.env.local` and neither test file stubbed it, so both guards' falsy branch became unreachable. Stubbed the key in `REQUIRED` and `FULL`, stopped `VERCEL_ENV` leaking in `instrumentation.test.ts`, and added two tests that pin the predicate with the secret **absent**. **Three mutations each turn the new test red**, including the wholesale `6b9cdad` revert that previously stayed green. Commit `0f545bb`. |
+| 2026-11-24 | 1 | RE-VERIFY | fresh session | manage-link (#164) at `9e6a9cc`: **PASS WITH FLAGS**. 16 of 16 criteria exit 0 and isolate. F4 and F1 CONFIRMED CLOSED; neutering `redactManageTokens` turns exactly AC-88 red. F5's code is correct but its evidence is not, raising F6 and F7. Four independent audits of the F4 fix all confirmed. Report: `docs/shaping/manage-link/verify.md`, RE-VERIFY section. |
+| 2026-11-21 | 1 | IMPLEMENT | one session | manage-link V1 (#164), Shape B, `shape:approved` by the owner in session. New `deriveManageToken` (HMAC-SHA256 of the appointment id under `MANAGE_TOKEN_SECRET`) and `ensureManageToken` (idempotent upsert of the hash, `expiresAt` = the appointment's `endsAt`) in `src/lib/manage-tokens.ts`; `buildManageUrl` in `src/lib/booking-url.ts`; `MANAGE_TOKEN_SECRET` in the env schema with a production guard in `checkEnv`. Five message surfaces repointed from `bookingUrl` to the manage link (confirmation SMS and email, reminder SMS and email, confirmation request), plus both booking-create routes and the resume route, which now issues on every call (D7). `validateToken`, the table and the migration set are untouched. `tests/anchored/uc-9-manage-link.test.ts` covers AC-73 to AC-87, all DB-backed. **8 structural deviations, 0 behaviour deviations**, recorded on the plan; the notable one is that three senders now build the link **before** claiming the dedup key, because BR-9 needs a failed write to leave no claim behind. Gates: `pnpm check` 0 errors (the 2 pre-existing warnings, confirmed on master), `pnpm test:anchored` 105/105 across 13 files, `BASE=e6f0559 pnpm blocklist` pass; AC-73 and AC-87 each report `1 passed \| 14 skipped`. No self-verification (rule 1). **VERIFY owed in a fresh session.** |
+| 2026-11-21 | 1 | TRIGGER + SHAPE | one session | manage-link (#164). TRIGGER set the wave base to `e6f0559` (`master` equals `origin/master`, clean tree) and retired the stale booking-error-banner state. `/shaping` run. Spike read the issuing, sending and validating paths: findings S1 to S10. **The issue's two candidate fixes both assume a sender can hold a raw token; three of the four surfaces run where none has ever existed** (paid confirmation from the Stripe webhook, both reminders from cron). R0 to R8 negotiated. Shapes CURRENT, A (stateless signed link), B (derived token, row kept), C (identity proof), D (raw column). Fit check: A fails R6 (no expiry without state), C fails R0, R4 and R8 (flagged code store, rotation kills delivered links, extra step), D fails R2 (the issue's own acceptance line). **B passes all nine and leaves `validateToken`, the table, expiry and revocation untouched.** Breadboard detailed (U1 to U4, N1 to N4). **D1 to D4 answered by the owner in session**: Shape B; the token expires when the appointment ends; five message surfaces change (confirmation SMS and email, both reminders, confirmation request); #157 follows in its own wave. Defaults D5 to D9 recorded, including D9 — template placeholder names stay, because merchants edit template rows and a version bump would strand those edits. **UC-9 written** (BR-1 to BR-9, AC-73 to AC-87, TC1 to TC3) and **V1-plan written**. No schema change, no migration. **Gate `shape:pending`; IMPLEMENT has not started.** Docs: `feature-brief.md`, `a3-manage-link.md`, `spike.md`, `manage-link-shape.md`, `V1-plan.md`, `UC-9-manage-link.md`. |
 | 2026-11-05 | 1 | VERIFY + DRIFT AUDIT + RETRO | fresh session | connect-direct-charges (#151) V1 to V3 at `f50a61f`, base `9b37f0b`. Independent verifier, no permanent source change; each discrimination mutation restored by ref; working tree clean after. **VERIFY PASS WITH FLAGS.** Gates: `pnpm check` 0 errors + 2 expected warnings; `BASE=9b37f0b pnpm blocklist` pass (4 commits); `pnpm test:anchored` 87/87 across 12 files; AC-56 to AC-70 each exit 0 and select one test. Six adversarial checks hold (every connected-payment Stripe call addresses the account; webhook-to-booked needs no `transfer_data`; null-account refund is the pre-wave path; migration additive, journal appends idx 49 only; `charge.refunded` idempotent by amount and leaves appointment status; three merchant money strings carry BR-7). Four discrimination mutations each fail the right criteria and restore clean. **DRIFT AUDIT**: 3 divergences, all EVOLUTION, **0 SHORTCUT (0%)** — D1 helper module + `{}` return, D2 external-refund `stripeRefundId` null, D3 migration renamed to 0051 after a caught `db:generate` replay; plus O1 (stale "Express Dashboard" comment in out-of-wave `dashboard/connect-card.tsx:74`). No SPEC movement, gate stays approved. **RETRO**: applied all six queued architecture-context updates (arch §2/§4/§7/§10 invariant 39, `env-setup.md`, `current-issues.md`, `tier-pricing.ts` comment, `product-rules.md`); reuse recorded on `extract-for-testability`, `guard-by-construction`, `planned-divergence-in-slice-plan`; no new pattern; friction `drizzle-generate-replays-journaled-index.md` already logged (CODEBASE). CLAUDE.md 72 lines, no prune. Flags: TC1 to TC6 BLOCKED on staging (F1), deposit routes to platform on an incomplete account (F2, safe), external refund leaves `stripeRefundId` null (F3, documented). **#151 stays OPEN.** Reports: `verify.md`, `connect-direct-charges-wave-1.md`. |
 | 2026-11-01 | — | MERGE | one session | error-tracking (#145) merged to master as `45151bc` — `--no-ff` merge of `feat/145-error-tracking` (7 commits: shape, feat, implement/verify/re-verify/TC/drift-retro loop docs), pushed to `origin/master` (`265649b..45151bc`). Merged tree equals the re-verified branch tip (0 behind, no conflicts), so the green gates carry. All loop phases complete. **Next: close #145** (owner). |
 | 2026-11-01 | — | DRIFT AUDIT + RETRO | one session | error-tracking (#145). DRIFT AUDIT: 5 divergences — D1 init inlined, `sentry.server.config.ts`/`sentry.edge.config.ts` never created; D2 `instrumentation.test.ts` untouched (plan's config-mock moot); D3 v11 API reconciliation (`sendDefaultPii`/`disableLogger` dropped, `withSentryConfig` subpath, conditional `org`/`project`); D4 2 anchored tests planned → 5 shipped; D5 the R6 scrub was narrower than R6's "no PII" guarantee and leaked `breadcrumbs[].data`, caught by TC1 on the live project, fixed via `deepRedact`, re-verified. 4 EVOLUTION, 1 SHORTCUT (D5). **Shortcuts 20%** (1 of 5), under the 50% threshold and back to baseline after UC-6/UC-7 (40%). D5 is the limit case `diff-shipped-tests-against-plan-ac-table` does not catch: the plan and its unit test asked for less than the universal R6 guarantee, and a runtime TC — not a gate — caught it. RETRO applied both queued architecture updates (`env-setup.md` Sentry env vars; `architecture-context.md` invariant 38, DSN-guarded fail-open capture with `beforeSend` scrub on every init), added pattern `pin-the-guarantee-not-the-fields` (complement of `diff-shipped-tests-against-plan-ac-table`), and logged friction `field-list-scrub-under-covers-no-pii` (root cause LOOP, copied to the vault as `proj-astro--field-list-scrub-under-covers-no-pii.md`). CLAUDE.md 72 lines, under the 150 budget — no prune. Drift doc: `docs/signals/drift/error-tracking-wave-1.md`. Loop COMPLETE for code; merge + #145 close remain for the owner. |
@@ -198,7 +262,13 @@ C5 clear on date change / slot click ─→ V1
 ```
 
 ## Critical path
-`shape:approved` → V1 (AC-47 to AC-53) → VERIFY (fresh session, mocked redis) → DRIFT AUDIT → RETRO → merge → operator flips `RATE_LIMIT_MODE=enforce` after the log-only week.
+`shape:approved` → V1 (AC-73 to AC-87) → VERIFY (fresh session; DB-backed criteria need a network that
+reaches Neon on 5432) → DRIFT AUDIT → RETRO → merge → deploy → TC1 to TC3 on staging → #164 closed →
+flow #42 (manage, cancel and refund) re-runs in the launch sweep.
+
+The owner sets `MANAGE_TOKEN_SECRET` on Production, Preview and Development before the deploy.
+
+_Previous loop (UC-7, #140): `shape:approved` → V1 → VERIFY → DRIFT AUDIT → RETRO → V2 → re-VERIFY → merge → production enforce. #140 closed 2026-10-29._
 
 _Previous loop (UC-6, #84): ✅ shape → ✅ V1 → ❌ VERIFY FAIL → ✅ D4 → ✅ V2 → ✅ DRIFT AUDIT → ✅ RETRO → ✅ VERIFY PASS WITH FLAGS → merged PR #137._
 

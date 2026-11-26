@@ -51,6 +51,16 @@ const serverEnvSchema = z.object({
   // from the address because the address is validated as a bare email.
   EMAIL_FROM_NAME: z.string().trim().min(1).default("ShowUp"),
 
+  // Manage links
+  // HMAC key behind every customer manage link. A token derives from the
+  // appointment id, so any sender reproduces the link and nothing raw is
+  // stored (invariant 40). Rotating the key invalidates links already
+  // delivered, until each booking's next message reissues one.
+  MANAGE_TOKEN_SECRET: z
+    .string()
+    .min(32, "MANAGE_TOKEN_SECRET must be at least 32 characters")
+    .optional(),
+
   // App
   NODE_ENV: z
     .enum(["development", "production", "test"])
@@ -319,6 +329,19 @@ export function checkEnv(): void {
         throw new Error(`${flag} must not be set in production (it disables real payments or SMS)`);
       }
     }
+  }
+
+  // The HMAC key behind every manage link. Placed after the mock-switch guards
+  // so it cannot mask them: a throw here would stop `checkEnv` before it ever
+  // reached them (#164 VERIFY F5). `isProductionRuntime` decides, because
+  // Vercel Preview also runs with NODE_ENV=production and keys its own data.
+  if (!process.env.MANAGE_TOKEN_SECRET) {
+    if (isProductionRuntime()) {
+      throw new Error("MANAGE_TOKEN_SECRET is required in production");
+    }
+    warnings.push(
+      "MANAGE_TOKEN_SECRET is not set. Manage links fall back to BETTER_AUTH_SECRET outside production."
+    );
   }
 
   // Log warnings everywhere except tests, so "[env]" lines are grep-able

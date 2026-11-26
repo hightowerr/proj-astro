@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
+import { buildManageUrl } from "@/lib/booking-url";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
+import { redactManageTokens } from "@/lib/manage-tokens";
 import { checkReminderAlreadySent } from "@/lib/queries/messages";
 import {
   messageDedup,
@@ -195,7 +197,8 @@ export const logMessage = async (input: {
     templateId: input.templateId ?? null,
     templateKey: input.templateKey,
     templateVersion: input.templateVersion,
-    renderedBody: input.renderedBody,
+    // UC-9: the sent body carries the manage link, the stored copy does not.
+    renderedBody: redactManageTokens(input.renderedBody),
     retryCount: input.retryCount ?? 0,
     errorCode: input.errorCode ?? null,
     errorMessage: input.errorMessage ?? null,
@@ -280,6 +283,11 @@ export const sendBookingConfirmationSMS = async (appointmentId: string) => {
 
   if (!customer) return;
 
+  // UC-9 BR-1: cancel lives on the manage page, and the booking page carries
+  // no cancel control (#164). BR-9: build the link before the dedup key is
+  // claimed, so a failure leaves no claim and the next attempt retries.
+  const manageLink = `Manage: ${await buildManageUrl(appointment.id)} `;
+
   const dedupKey = `${BOOKING_TEMPLATE_KEY}:${appointment.id}`;
   const inserted = await db
     .insert(messageDedup)
@@ -309,8 +317,6 @@ export const sendBookingConfirmationSMS = async (appointmentId: string) => {
   let templateVersion: number;
 
   if (isVirtual) {
-    const manageUrl = appointment.bookingUrl ?? "";
-    const manageLink = manageUrl ? `Manage: ${manageUrl} ` : "";
     const serviceName = eventType?.name ?? "your appointment";
 
     renderedBody = appointment.meetLink
@@ -355,9 +361,7 @@ export const sendBookingConfirmationSMS = async (appointmentId: string) => {
         time: timeFormatter.format(appointment.startsAt),
         timezone,
         paid_line: paidLine,
-        manage_link: appointment.bookingUrl
-          ? `Manage: ${appointment.bookingUrl} `
-          : "",
+        manage_link: manageLink,
       },
       { collapseWhitespace: true, missingValue: "" }
     );
@@ -381,7 +385,8 @@ export const sendBookingConfirmationSMS = async (appointmentId: string) => {
     templateId,
     templateKey,
     templateVersion,
-    renderedBody,
+    // UC-9: the sent body carries the manage link, the stored copy does not.
+    renderedBody: redactManageTokens(renderedBody),
     retryCount: 0,
   };
 
@@ -460,6 +465,9 @@ export const sendBookingConfirmationEmail = async (
 
   if (!customer) return;
 
+  // UC-9 BR-1 and BR-9, as in the SMS sender above.
+  const manageHref = await buildManageUrl(appointment.id);
+
   const dedupKey = `${BOOKING_TEMPLATE_KEY}:email:${appointment.id}`;
   const inserted = await db
     .insert(messageDedup)
@@ -499,9 +507,7 @@ export const sendBookingConfirmationEmail = async (
     ? `<p>${escapeHtml(formatCurrency(payment.amountCents, payment.currency))} paid.</p>`
     : "";
 
-  const manageLink = appointment.bookingUrl
-    ? `<p><a href="${escapeHtml(appointment.bookingUrl)}">Manage your booking</a></p>`
-    : "";
+  const manageLink = `<p><a href="${escapeHtml(manageHref)}">Manage your booking</a></p>`;
 
   const meetSection =
     isVirtual && appointment.meetLink
@@ -530,9 +536,7 @@ export const sendBookingConfirmationEmail = async (
     isVirtual && appointment.meetLink
       ? `Join your video call: ${appointment.meetLink}`
       : null;
-  const manageText = appointment.bookingUrl
-    ? `Manage your booking: ${appointment.bookingUrl}`
-    : null;
+  const manageText = `Manage your booking: ${manageHref}`;
 
   const renderedText = [
     `Hi ${customer.fullName},`,
@@ -634,6 +638,7 @@ export const sendAppointmentReminderEmail = async (params: {
   customerEmail: string;
   startsAt: Date;
   endsAt: Date;
+  /** Kept for callers. The manage link derives from appointmentId (#164). */
   bookingUrl: string | null;
   shopName: string;
   shopTimezone: string;
@@ -649,13 +654,15 @@ export const sendAppointmentReminderEmail = async (params: {
     customerEmail,
     startsAt,
     endsAt,
-    bookingUrl,
     shopName,
     shopTimezone,
     reminderInterval,
     isVirtual,
     meetLink,
   } = params;
+
+  // UC-9 BR-1 and BR-9: the manage link, built before the dedup claim.
+  const manageHref = await buildManageUrl(appointmentId);
 
   const purpose = `appointment_reminder_${reminderInterval}` as MessagePurpose;
   const dedupKey = `${purpose}:email:${appointmentId}`;
@@ -697,7 +704,7 @@ export const sendAppointmentReminderEmail = async (params: {
     const meetLinkHtml = safeMeetLink
       ? `<p><a href="${safeMeetLink}">Join call</a></p>\n<p style="font-size:12px;color:#666;">${safeMeetLink}</p>`
       : "";
-    const safeBookingUrl = escapeHtml(bookingUrl ?? "");
+    const safeBookingUrl = escapeHtml(manageHref);
 
     renderedBody = `<!DOCTYPE html>
 <html lang="en">
@@ -721,7 +728,7 @@ export const sendAppointmentReminderEmail = async (params: {
         "Where: Video call · Google Meet",
       ].join("\n"),
       meetLink ? `Join call: ${meetLink}` : null,
-      bookingUrl ? `Move or cancel this booking: ${bookingUrl}` : null,
+      `Move or cancel this booking: ${manageHref}`,
     ]
       .filter((line): line is string => line !== null)
       .join("\n\n");
@@ -745,7 +752,9 @@ export const sendAppointmentReminderEmail = async (params: {
       shopName,
       appointmentDate,
       appointmentTime: `${startTime} - ${endTime}`,
-      bookingUrl: bookingUrl ?? "",
+      // D9: the placeholder name stays, because merchants edit this row. The
+      // value is now the manage link (#164).
+      bookingUrl: manageHref,
     };
 
     subject = renderTemplate(
@@ -820,6 +829,7 @@ export const sendAppointmentReminderSMS = async (params: {
   customerName: string;
   customerPhone: string;
   startsAt: Date;
+  /** Kept for callers. The manage link derives from appointmentId (#164). */
   bookingUrl: string | null;
   shopName: string;
   shopTimezone: string;
@@ -835,7 +845,6 @@ export const sendAppointmentReminderSMS = async (params: {
     customerName,
     customerPhone,
     startsAt,
-    bookingUrl,
     shopName,
     shopTimezone,
     reminderInterval,
@@ -871,7 +880,7 @@ export const sendAppointmentReminderSMS = async (params: {
   let templateVersion: number;
 
   if (isVirtual) {
-    const manageLink = bookingUrl ? `Manage: ${bookingUrl} ` : "";
+    const manageLink = `Manage: ${await buildManageUrl(appointmentId)} `;
     const service = serviceName ?? "your appointment";
 
     renderedBody = meetLink
@@ -909,7 +918,7 @@ export const sendAppointmentReminderSMS = async (params: {
         customer_name: customerName,
         shop_name: shopName,
         time: timeFormatter.format(startsAt),
-        manage_link: bookingUrl ? `Manage: ${bookingUrl} ` : "",
+        manage_link: `Manage: ${await buildManageUrl(appointmentId)} `,
       },
       { collapseWhitespace: true, missingValue: "" }
     );
@@ -933,7 +942,8 @@ export const sendAppointmentReminderSMS = async (params: {
     templateId,
     templateKey,
     templateVersion,
-    renderedBody,
+    // UC-9: the sent body carries the manage link, the stored copy does not.
+    renderedBody: redactManageTokens(renderedBody),
     retryCount: 0,
   };
 

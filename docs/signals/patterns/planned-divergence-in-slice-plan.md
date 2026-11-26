@@ -3,3 +3,5 @@
 - Solution: Record the divergence in the slice plan under a "Planned divergence from specs" heading before IMPLEMENT, with the reason and the pattern it applies. The drift audit then classifies it as EVOLUTION with no ambiguity.
 - First used in: resend-emails wave 1 (`shape/wave-1/auth-emails-plan.md` — handlers moved from `auth.ts` to `auth-emails.ts`, pattern extract-for-testability). Drift audit D1 cited the plan directly.
 - Reusable? YES — any time a refreshed or re-shaped plan overrides an older spec's structure. Costs one paragraph; saves a classification argument later.
+- Used in: resend-emails wave 1 — first use. manage-link (#164) — the V1 plan carried an eight-row deviation table written at IMPLEMENT, and the DRIFT AUDIT classified all eight without a single argument.
+- Promoted to: skill — `.claude/skills/planned-divergence/SKILL.md`, 2026-11-25.

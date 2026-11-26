@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
-// Anchored test for UC-8 (Connect direct charges and managed risk), AC-56 to AC-70. #151.
+// Anchored test for UC-8 (Connect direct charges and managed risk), AC-56 to AC-72. #151.
 //
-// This file holds the criteria that need jsdom: AC-56, AC-57, AC-58, AC-62.
+// This file holds the criteria that need jsdom: AC-56, AC-57, AC-58, AC-62, AC-72.
 // uc-8-connect-payments.test.ts holds the criteria that need the test database.
 // Stripe is mocked: real Stripe behaviour is proven by the staging Human Checks.
 import type React from "react";
@@ -108,6 +108,17 @@ describe("onboarding under managed risk", () => {
     expect(stripeMock.accountLinks.create).toHaveBeenCalledWith(
       expect.objectContaining({ account: "acct_new", type: "account_onboarding" }),
     );
+  });
+
+  it("AC-72 sends the shop name as the business name when it creates a connected account", async () => {
+    shopState.shop = { ...pendingShop, name: "Bob's Barbers" };
+    const { POST } = await import("@/app/api/settings/stripe-connect/create-account/route");
+
+    const res = await POST();
+
+    expect(res.status).toBe(200);
+    const params = stripeMock.accounts.create.mock.calls[0]?.[0];
+    expect(params.business_profile.name).toBe("Bob's Barbers");
   });
 
   it("AC-57 gives a connected merchant the dashboard address without a login link", async () => {

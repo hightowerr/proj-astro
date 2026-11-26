@@ -1,0 +1,11 @@
+- Pattern name: Redact the stored copy, not the sent one — an audit log of messages is a credential store nobody designed
+- Problem it solves: A system that sends messages usually keeps what it sent, for support, for deduplication, and for proof. The moment a message carries a bearer credential — a manage link, a reset link, a one-time code — that archive silently becomes a store of working credentials, with none of the protection the real credential store has. #164 hit this exactly: `booking_manage_tokens` stored only a hash, and the same token sat in clear text in `message_log.rendered_body` for every message ever sent, readable in a dump and rendered to the merchant in the dashboard. The spec said "the database holds no raw manage token" and the implementation made that sentence false without anyone deciding to.
+- Solution: Split what you send from what you keep, at the point of the write, and keep the fingerprint honest.
+  1. Find every write of the rendered body. Reduce them to a small number of chokepoints first; ten scattered inserts cannot be audited, four can.
+  2. At each chokepoint, store `redact(body)`. A single regex over the credential's shape (`/manage/<64 hex>` → `/manage/[redacted]`) covers every surface at once and needs no per-template work.
+  3. Pass the **unredacted** body to the delivery call, so the customer experience does not change.
+  4. Pass the **unredacted** body to the hash, so `bodyHash` still describes what was actually sent. A fingerprint of the edited copy is an audit trail that lies.
+  5. Pin it with a criterion that asserts the universal — the stored row holds neither the token nor anything but the marker — not a list of the log sites.
+- First used in: manage-link (#164) — `redactManageTokens` in `src/lib/manage-tokens.ts`, applied at `logMessage` and the three `baseLog` literals that carry all ten `message_log` writes. AC-88 pins it; neutering the redactor turns exactly AC-88 red.
+- Used in: manage-link (#164) — first use.
+- Reusable? YES — any message log, webhook delivery log, outbound email archive, or support transcript that may carry a credential. Ask at SHAPE: does this message contain anything that grants access, and where does the body get persisted? The answer is almost always "a table nobody thought of as a secret store".

@@ -5,6 +5,10 @@
 
 **Spec EVOLUTION 2026-11-06 (owner approved):** BR-10 and AC-71 added after VERIFY flag F2. V4 re-verified PASS WITH FLAGS 2026-11-06.
 
+**Spec EVOLUTION 2026-11-13 (owner: "do it at cutover", #163):** BR-11 and AC-72 added as slice V5. **V5 approved by the owner and implemented 2026-11-13. V5 re-verified PASS WITH FLAGS.**
+
+**Merged and deployed 2026-11-19** (`56b31f9`, production `proj-astro-qmk1j7lja`). **TC6 PASS 2026-11-20/21 (owner, live, shop `kicksnare`).** **PRODUCTION-COMPLETE — #151 CLOSED 2026-11-21.**
+
 ## Actors
 
 - **Merchant**: a shop owner who connects Stripe and receives deposits.
@@ -56,6 +60,7 @@ Deposit amounts, cancellation policy and booking logic do not change.
 | BR-8 | A refund issued outside ShowUp updates the payment record and financial outcome, and leaves the appointment status unchanged. |
 | BR-9 | A repeated webhook event changes nothing. |
 | BR-10 | Every booking route takes a deposit only when the shop's Connect status is complete. |
+| BR-11 | Every new connected account carries the shop's name as its business name, so card statements name the shop. |
 
 ## Success Postconditions
 
@@ -70,6 +75,7 @@ Deposit amounts, cancellation policy and booking logic do not change.
 - The System never leaves a paid direct deposit pending because the event arrived on the Connect endpoint.
 - The System never reports a failed Stripe refund as refunded.
 - The System never shows a merchant a payout figure that omits Stripe's fee without saying so.
+- The System never creates a connected account whose card statement names the platform's domain in place of a usable shop name.
 
 ## Acceptance Criteria
 
@@ -94,10 +100,12 @@ Stripe behaviour is proven by the Human Checks.
 | AC-69 | System records a refund issued in Stripe and leaves the appointment status unchanged. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-69"` |
 | AC-70 | System marks a direct payment disputed and emails the owner the Stripe dashboard address. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-70"` |
 | AC-71 | System charges a deposit on the public booking route only when the shop's Connect status is complete. | V4 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-71"` |
+| AC-72 | System sends the shop name as the business name when it creates a connected account. | V5 | `pnpm vitest run tests/anchored/uc-8-connect-direct-charges.test.tsx -t "AC-72"` |
 
 ## Human Checks (VERIFY)
 
 Run on the staging preview with the #151 platform's test keys.
+Step-by-step issues: TC1 #152 (PASS 2026-11-07, closed), TC2 #153 (PASS 2026-11-08, closed), TC3 #154 (PASS 2026-11-09, closed), TC4 #155 (PASS 2026-11-11, closed), TC5 #156 (PASS 2026-11-12, closed).
 
 | # | Check |
 |---|-------|
@@ -106,7 +114,7 @@ Run on the staging preview with the #151 platform's test keys.
 | TC3 | A cancellation refunds the customer and returns the 50p. Repeat with a low merchant balance and record the result. |
 | TC4 | A dispute test card opens a dispute. The appointment shows disputed, the owner gets the email, and the link opens Stripe. |
 | TC5 | The merchant refunds in their Stripe dashboard. ShowUp shows the refund, and the appointment status holds. |
-| TC6 | One real onboarding in live mode, as #40 already requires. |
+| TC6 | One real onboarding in live mode, as #40 already requires. **PASS 2026-11-20/21** on `www.showup.dev`: `kicksnare` onboarded ("Astro", no 500), shows connected, live `account.updated` deliveries 200. Money path: a real deposit booked, `payment_intent.succeeded` 200, appointment booked, dashboard refund sent `charge.refunded` 200 and ShowUp showed it, statement reads Kicksnare. |
 
 ## Architecture Context Updates Needed (APPLIED in RETRO 2026-11-05)
 

@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { createManageToken } from "@/lib/manage-tokens";
+import { ensureManageToken } from "@/lib/manage-tokens";
 import { paymentStripeOptions } from "@/lib/payment-stripe-options";
 import { appointments, payments } from "@/lib/schema";
 import { getStripeClient, stripeIsMocked } from "@/lib/stripe";
@@ -69,14 +69,9 @@ export async function GET(
 
   let manageToken: string | null = null;
   try {
-    // Check if a manage token already exists
-    const existingToken = await db.query.bookingManageTokens.findFirst({
-      where: (table, { eq }) => eq(table.appointmentId, row.appointmentId),
-    });
-
-    if (!existingToken) {
-      manageToken = await createManageToken(row.appointmentId);
-    }
+    // UC-9 D7: issue on every call. The token derives from the appointment id,
+    // so a returning customer reaches the same link the messages carry (#164).
+    manageToken = await ensureManageToken(row.appointmentId);
   } catch (error) {
     console.error("Failed to handle manage token for booking resume", {
       bookingId: row.appointmentId,

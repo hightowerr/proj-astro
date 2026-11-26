@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { buildBookingBaseUrl } from "@/lib/booking-url";
-import { createManageToken } from "@/lib/manage-tokens";
+import { ensureManageToken } from "@/lib/manage-tokens";
 import { sendBookingConfirmationSMS, sendBookingConfirmationEmail } from "@/lib/messages";
 import { normalizePhoneNumber } from "@/lib/phone";
 import {
@@ -121,7 +121,7 @@ export async function POST(req: Request) {
       : undefined;
 
     const [manageToken] = await Promise.all([
-      createManageToken(result.appointment.id),
+      ensureManageToken(result.appointment.id),
       smsPromise,
       emailPromise,
     ]);

@@ -44,3 +44,7 @@ The wave base stays `9b37f0b`. Run the gates and AC-56 to AC-71. Add one discrim
 `paymentsEnabled` from `src/app/api/bookings/create/route.ts` and confirm that AC-71 fails. Find every
 `createAppointment` caller and confirm that each derives `paymentsEnabled`. Append the result to `verify.md`.
 
+## Re-verify for V5 (AC-72, #163)
+
+The wave base stays `9b37f0b`. Run the gates and AC-56 to AC-72. The DB-backed suites need a network that reaches Neon on TCP 5432. Discrimination: remove `name: shop.name` from `create-account/route.ts` and confirm that AC-72 fails. Append the result to `verify.md`.
+
