@@ -92,6 +92,7 @@ Criteria marked DB run against the test database, as UC-4, UC-5 and UC-8 do.
 | AC-86 | System returns a manage token from the booking resume route on every call. (DB) | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-86"` |
 | AC-87 | System sends no confirmation when it cannot issue a manage token. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-87"` |
 | AC-88 | System stores no raw manage token in the message log. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-88"` |
+| AC-89 | System records a policy version for a booking that requires no payment. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-89"` |
 
 No criterion covers step 5: the cancel route's refund behaviour is unchanged and out of scope.
 No criterion covers flows 3a and 3b: `validateToken` already enforces them, and AC-78 and AC-79 pin both

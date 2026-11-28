@@ -560,3 +560,100 @@ F6 and F7 are coverage flags. Neither is a behaviour deviation and neither is a 
 neither blocks merge. Both are worth closing before the next wave touches these guards.
 
 #164 stays OPEN until the owner runs TC1 to TC3 on staging.
+
+---
+
+# TC1 local rehearsal (2026-11-27)
+
+**Not TC1.** TC1 requires staging, which will not build — `next/font/google` fails to resolve under
+Turbopack, recorded in `current-issues.md`. This ran the same flow locally, against the `dev` Neon branch,
+with Stripe in test mode and **Resend sending a real email**. The link-building code is identical in every
+environment apart from the origin, so the substance carries; the environment does not.
+
+## What ran
+
+A free booking on `trimz` through an ngrok tunnel, so the emailed link was reachable from a phone.
+`trimz` has no connected account, so no deposit was taken.
+
+## Result
+
+| Step | Result |
+|------|--------|
+| 1. Book | PASS, after extending the shop's trial by hand |
+| 2. Confirmation email arrives | PASS, delivered by Resend |
+| 3. The email's manage link addresses the manage page | **PASS** — `/manage/<64 hex>`, not `/book/trimz?appointment=…` |
+| 4. The token is the derived one | **PASS** — equals `deriveManageToken(appointmentId)` exactly |
+| 5. The token resolves | **PASS** — `validateToken` returns the right appointment |
+| 6. Nothing raw is stored | **PASS** — both logged bodies hold `/manage/[redacted]` and no token |
+| 7. Open the manage page | **FAIL** — "Booking not found", from a valid token. See below |
+| 8. Cancel and refund | NOT RUN — blocked by step 7, and no usable test-mode connected account exists |
+
+Steps 3, 4 and 6 are the ones that matter. They confirm in a delivered message what AC-73, AC-74, AC-82
+and AC-88 assert in the suite: the customer receives a working link, every sender reproduces it, and the
+database keeps no copy.
+
+## The failure at step 7 — a real defect
+
+The token validates. `validateToken` returns the appointment, status `booked`, expiry 12:00Z against a
+06:43Z clock. The page still renders "Booking not found".
+
+`src/lib/queries/appointments.ts:852` creates the `policyVersions` row only inside `if (paymentsEnabled)`.
+`src/app/manage/[token]/page.tsx:83` calls `notFound()` when `policyId` is null. So a booking taken by a
+shop that does not charge a deposit has no policy version, and its manage link is dead on arrival.
+
+12 of 78 appointments on the dev branch carry a null `policyVersionId`.
+
+This is not a regression, and no criterion could have caught it: UC-9 states that the manage page's
+rendered states are human checks TC1 and TC2, not criteria. The first run of TC1 found it.
+
+Logged as a decision owed in `docs/context/current-issues.md`.
+
+## Three findings the suite could not have produced
+
+**Resend click tracking rewrites the href.** The delivered link is
+`https://us-east-1.resend-clicks.com/CL0/<url-encoded manage link>/…`, so the raw token reaches Resend's
+click-tracking logs. This is the exposure F4 closed, one hop out, and outside UC-9's threat model. A
+decision is owed on whether click metrics are worth it.
+
+**No test shop can produce a booking without hand-editing.** Every shop without a connected account has an
+expired trial, and all three bookable shops fail at Stripe. The run proceeded only after extending
+`trimz`'s trial in the dev database.
+
+Both are logged in `docs/context/current-issues.md`.
+
+## Still owed
+
+TC1 proper, TC2 and TC3 on staging, once the font build failure is fixed. The cancel and refund half of
+TC1 needs a genuine test-mode connected account.
+
+---
+
+# Step 7 defect — FIXED 2026-11-28
+
+**Owner decision**: create a policy version for every booking, rather than making the manage page
+tolerate a null policy.
+
+`createAppointment` now calls `ensureShopPolicy` and inserts the `policyVersions` row unconditionally.
+Only the tier-pricing and deposit computation stays behind `if (paymentsEnabled)`, so a paid booking
+produces the identical snapshot it did before. A free booking snapshots `paymentMode: "none"`,
+`depositAmountCents: null`, and the shop's real `cancelCutoffMinutes`, and `paymentRequired` stays false.
+
+| Measurement | Result |
+|-------------|--------|
+| Free booking's `policyVersionId` | present, `mode=none deposit=null cutoffMin=1440` |
+| Free booking's manage page | **HTTP 200**, cancel control present |
+| Pre-fix booking from the TC1 email | **HTTP 404**, unchanged |
+| `paymentRequired` on a free booking | false |
+
+**AC-89** pins the precondition the page needs, not the page itself, because UC-9 assigns the page's
+rendered states to human checks. Gating the snapshot again turns AC-89 red with
+`expected null not to be null`; restoring it turns AC-89 green.
+
+Gates: `pnpm check` 0 errors with the two pre-existing warnings; 17 criteria AC-73 to AC-89 each exit 0
+and isolate; `pnpm test:anchored` 107 of 107 across 13 files; `BASE=e6f0559 pnpm blocklist` pass.
+
+**Not repaired**: the 12 appointments carrying a null `policyVersionId`, including the one from the TC1
+email. That follows from the option chosen, and a backfill is a separate decision.
+
+**Owed**: independent verification. This session found the defect, wrote the fix, and wrote its
+criterion, so none of it is self-verifiable (rule 1).

@@ -163,3 +163,4 @@ is covered by Human Checks TC1 and TC2.
 | AC-86 | System returns a manage token from the booking resume route on every call. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-86"` |
 | AC-87 | System sends no confirmation when it cannot issue a manage token. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-87"` |
 | AC-88 | System stores no raw manage token in the message log. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-88"` |
+| AC-89 | System records a policy version for a booking that requires no payment. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-89"` |
