@@ -657,3 +657,74 @@ email. That follows from the option chosen, and a backfill is a separate decisio
 
 **Owed**: independent verification. This session found the defect, wrote the fix, and wrote its
 criterion, so none of it is self-verifiable (rule 1).
+
+---
+
+# TC1 local rehearsal, re-run after the fix (2026-11-28)
+
+Run through the browser by the owner, on a booking made after `41d07de`, with the link taken from the
+delivered confirmation email.
+
+| Step | Result |
+|------|--------|
+| 1. Book on `trimz` | PASS |
+| 2. Confirmation email arrives | PASS, delivered by Resend |
+| 3. The email's link addresses the manage page | PASS |
+| 4. The page renders the booking | **PASS** — this returned 404 before the fix |
+| 5. Cancel from the page | **PASS** — `93ceb1a8` reads `status=cancelled`, `financialOutcome=settled` |
+| 6. Refund | BLOCKED — no shop has a usable test-mode connected account |
+| 7. Cancellation message | **NONE SENT — expected, this is #157** |
+
+The contrast is recorded in the data. `93ceb1a8`, created after the fix, carries a policy version and
+cancelled cleanly. `d18c5fa1`, the booking from the first TC1 email, still carries a null
+`policyVersionId` and still returns 404.
+
+## No cancellation message, and that is correct
+
+The message log for the cancelled booking holds `sms/booking_confirmation` and
+`email/booking_confirmation`, both sent, and no cancellation message of any kind. Nothing sends one: the
+`cancellation_confirmation` purpose exists in `message_purpose` and no code writes it. UC-9 scopes this
+out in its own words — "The messages sent after a cancellation are #157" — and D4 records that #157
+follows in its own wave.
+
+**#164 raises the priority of #157.** Until now few customers could cancel themselves, so the silence
+was rarely reached. Every customer can now, and the only confirmation they receive is the page in front
+of them.
+
+## Still owed
+
+TC2 on a phone with no session. TC3's reminder SMS. TC1 proper on staging, which is blocked on the font
+build failure. The refund half of TC1, which needs a genuine test-mode connected account.
+
+---
+
+# TC2 — PASS (2026-11-28, owner, on a phone)
+
+**Check**: "Open the same link on a phone, in a browser with no session, and reach the cancel control."
+
+The owner opened a derived manage link for an upcoming booked appointment on `trimz` on a phone, and
+reported seeing the booking and the cancellation button.
+
+| Condition | Result |
+|-----------|--------|
+| A different device from the one that booked | PASS |
+| No merchant session on that device | PASS |
+| The page renders the booking | PASS |
+| The cancel control is present | PASS |
+
+The first attempt failed at the network, not the product. The phone could not resolve the ngrok tunnel,
+because a DNS-layer filter blocks `*.ngrok-free.app`; the same filter had already rewritten the desktop
+click through `redirect.whalebone.io`. From the public internet the same URL answered 200, including
+under an iPhone user agent, so the tunnel and the page were healthy throughout.
+
+**Recorded as a local rehearsal of TC2**, not TC2 proper, for the same reason as TC1: it ran against the
+dev branch through a tunnel rather than against staging. The condition TC2 actually tests — a phone with
+no session reaching a cancel control from a derived link — was met.
+
+## Remaining
+
+- TC3: trigger the reminder job and confirm the reminder SMS link reaches the manage page. Blocked
+  locally, because `TWILIO_TEST_MODE=true` means no SMS is delivered.
+- TC1's refund half, which needs a shop with a usable test-mode connected account.
+- All three on staging, once a build succeeds there. The production build of 2026-11-28 passed with no
+  font failure, so the staging failure now looks like a transient window rather than a structural fault.

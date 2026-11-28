@@ -29,7 +29,13 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
   reset the gate, and the owner re-approved the same day. RETRO applied all three queued architecture
   updates (invariant 40, the `MANAGE_TOKEN_SECRET` env row and note, the resume-route breadboard row),
   extracted 2 patterns, recorded 3 reuses, promoted 3 patterns to skills, and copied 2 LOOP friction
-  signals upstream. **Remaining: merge, deploy from git, then TC1 to TC3 on staging.**
+  signals upstream. **Merged `0f37335`, pushed, live on `showup.dev`.**
+  TC1 then found a defect that 107 passing tests could not: `createAppointment` created a policy version
+  only for paid bookings, and the manage page 404s without one, so every free booking's manage link was
+  dead on arrival. Fixed in `41d07de`, pinned by **AC-89**. **TC1 and TC2 both PASS as local rehearsals** —
+  book, real email, link, page, cancel; and a phone with no session reaching the cancel control.
+  **Remaining: TC1 to TC3 on staging; TC1's refund half, which needs a usable test-mode connected account;
+  and TC3's reminder SMS, which needs `TWILIO_TEST_MODE` off.**
 - Earlier phase: **RE-VERIFIED 2026-11-24 (independent fresh session) at `9e6a9cc`: PASS WITH FLAGS.** 16 of 16 criteria (AC-73 to AC-88) exit 0 and isolate, three gates green
   (`pnpm check` 0 errors, `pnpm test:anchored` 106/106 across 13 files, `BASE=e6f0559 pnpm blocklist` pass),
   and the branch matches the `master` baseline (804/806 against 786/789, the two shared failures pre-exist).
