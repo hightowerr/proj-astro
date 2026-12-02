@@ -2569,3 +2569,19 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: TC1 to TC3 stay BLOCKED. They need staging, a real inbox and a real phone, so a code verifier cannot run them. No production booking was created.
 - **Owed**: DRIFT AUDIT, then RETRO, then merge. #164 stays OPEN until the owner runs TC1 to TC3 on staging. F6 and F7 are worth closing before the next wave touches these guards.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0. F6 and F7 are coverage flags, not behaviour deviations, so rule 5 does not fire.
+
+## [2026-12-02] shape | stripe-billing (#167) — SHAPE started, Shape A recommended
+
+- **Picked up**: Polar denied payment access and rejected the appeal on 2026-12-02. Subscriptions move to Stripe Billing. Launch blocker.
+- **Did**: wrote the feature brief, a code-reading spike (S1 to S14) and the shaping doc in `docs/shaping/stripe-billing/`. R0 to R7, CURRENT, shapes A to D, fit check. Shape A (Stripe Checkout, Billing portal, platform webhook) passes every row. B and D each fail a row. Opened #167. Recorded the denial in `current-issues.md`.
+- **Could not resolve**: D1 to D5 are owed to the owner. Spike S12 (the 48-hour `trial_end` floor) needs confirmation against current Stripe docs. S14 needs the owner to confirm `kicksnare` is the only Polar-linked shop.
+- **Next**: owner confirms Shape A and answers D1 to D5; then breadboard Detail A, slice, and write UC-10.
+- **Shaping minutes**: not timed. **Ambiguity stops**: 0. Nothing committed; the files sit uncommitted on `master`.
+
+## [2026-12-02] shape | stripe-billing (#167) — SHAPE complete, gates pending
+
+- **Owner decisions**: Shape A. D1 no VAT line (sole trader, not incorporated). D2 lean: charge at checkout, R4.1 Out. D3 remove Polar code, keep columns. D4 cancel after about two weeks of retries. D5 Upgrade link ships. Each reasoned with one mental model, recorded in the shape doc.
+- **Did**: Detail A breadboard (U1 to U9, N1 to N10). UC-10 written (BR-1 to BR-10, AC-90 to AC-106, TC1 to TC4). Slices V0 to V4 with plans; waves V0, V1, V2+V3, V4. Five `shape:pending` gate rows added to the contract.
+- **Found**: drizzle snapshots stop at `0049` while the journal runs to `0051`. V0 repairs this before V1 adds columns.
+- **Owed**: owner approves each gate; owner creates the test-mode Product, Prices, portal config and webhook events before the V1 and V2 demos.
+- **Ambiguity stops**: 0. Nothing committed.

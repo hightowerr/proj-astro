@@ -1,6 +1,10 @@
 # Feature Loop Contract
 
 ## Goal
+**Next wave, SHAPE complete 2026-12-02: stripe-billing (#167, UC-10), launch blocker.** Polar denied payment
+access, so ShowUp Pro moves to Stripe Billing. Shape A, slices V0 to V4 in `docs/shaping/stripe-billing/`.
+All five gates read `shape:pending`. TRIGGER sets the wave base. manage-link (#164) staging checks still carry.
+
 Let a customer reach the cancel control from the confirmation email and SMS (#164, launch-readiness gate 03),
 at any time before the appointment, with manage tokens still hashed at rest. The owner ruled on 2026-11-13
 that #164 blocks launch. SHAPE complete 2026-11-21, Shape B recommended, spec-anchored rigor.
@@ -86,6 +90,11 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 
 | Slice | Gate |
 |-------|------|
+| stripe-billing V0 (#167) | `shape:pending` — snapshot repair, prerequisite to V1 |
+| stripe-billing V1 (#167) | `shape:pending` — UC-10 main, 2a, 3a, 4a to 4d; AC-90 to AC-98 |
+| stripe-billing V2 (#167) | `shape:pending` — UC-10 1b, 4e to 4g; AC-99 to AC-102 |
+| stripe-billing V3 (#167) | `shape:pending` — UC-10 1a; AC-103, AC-104 |
+| stripe-billing V4 (#167) | `shape:pending` — UC-10 BR-10; AC-105, AC-106 |
 | manage-link V1 (#164) | **`shape:approved` 2026-11-25 (owner, in session), re-approving the two SPEC EVOLUTION edits that DRIFT AUDIT raised.** History: reset to `shape:pending` by DRIFT AUDIT 2026-11-25. `shape:approved` 2026-11-21 (owner, in session); D1 to D4 answered; IMPLEMENT ran and VERIFY plus RE-VERIFY passed. Two SPEC EVOLUTION divergences now need the owner to re-approve UC-9: flow 2d now reads "claims no dedup key" in place of "releases the dedup key", and AC-88 joins the criteria table. Neither changes shipped behaviour. Re-approved, so the wave may close. |
 
 ### Key SHAPE finding (manage-link, #164)
