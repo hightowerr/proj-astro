@@ -2585,3 +2585,16 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Found**: drizzle snapshots stop at `0049` while the journal runs to `0051`. V0 repairs this before V1 adds columns.
 - **Owed**: owner approves each gate; owner creates the test-mode Product, Prices, portal config and webhook events before the V1 and V2 demos.
 - **Ambiguity stops**: 0. Nothing committed.
+
+## [2026-12-03] implement | stripe-billing (#167) — TRIGGER and all four waves
+
+- **Picked up**: owner approved the five gates in session; TRIGGER at wave base `ba088d4`.
+- **V0** `fa95b30`: `db:generate` emitted nothing, so no repair. The snapshot issue was already closed.
+- **V1** `7c2a3ae`: Stripe Checkout, one Billing Customer per shop, sync from Stripe's current state, "You're live" on return, prices read from Stripe. Migration `0052` (renamed from a generated `0050`; friction signal filed). Test database only.
+- **V2 + V3** `a4a008c`: billing emails on transitions with the pause date, Billing portal from the banner and settings, trial Upgrade link, trial-aware subscribe copy.
+- **V4** `b0c2b97`: Polar plugin, client, module, env vars and packages removed; heal uses the Stripe sync.
+- **Gates**: AC-90 to AC-112 pass (AC-106 is a grep). `pnpm check` 0 errors. Full suite 831 of 833 at V4; the 2 failures pre-exist at the wave base.
+- **Could not resolve**: `resolve-outcomes` failed in 4 full-suite runs once the UC-10 DB file existed and passed in the V4 run; logged as open, likely file-order pollution, not proven. AC-103 is covered at component level.
+- **Deviations**: structural only, recorded per plan (V1 8, V2 4, V3 2, V4 3). No behaviour deviation, so no gate reset.
+- **Owed**: VERIFY in a fresh session with `docs/shaping/stripe-billing/verify-prompt.md`; then DRIFT AUDIT and RETRO. Owner Stripe test-mode setup before the staging checks.
+- **Ambiguity stops**: 0.
