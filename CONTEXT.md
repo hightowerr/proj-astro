@@ -13,7 +13,7 @@ A 14-day period of full access beginning at shop creation, no credit card requir
 _Avoid_: Free tier, freemium, Polar trial (Polar has native trials but ShowUp doesn't use them)
 
 **Soft Lock**:
-The state a shop enters when `subscriptionStatus = 'canceled'`. Only `canceled` triggers soft lock — `past_due` does not. New bookings are blocked (booking page shows "temporarily unavailable"). Config changes blocked. Existing appointments complete their full lifecycle — reminders, confirmations, outcomes, deposits, refunds, and scoring all continue. Dashboard redirects to paywall via `requireShopAuth()`. All background jobs run uninterrupted for in-flight appointments.
+The state a shop is in when it is Canceled or Trial Expired. `past_due` does not trigger soft lock. New bookings are blocked (booking page shows "temporarily unavailable"). Config changes blocked. Existing appointments complete their full lifecycle — reminders, confirmations, outcomes, deposits, refunds, and scoring all continue. Dashboard redirects to paywall via `requireShopAuth()`. All background jobs run uninterrupted for in-flight appointments.
 _Avoid_: Hard lock, account freeze, deactivation
 
 **Subscription Status**:
@@ -21,16 +21,20 @@ The merchant's billing state, stored on the `shops` table. One of: `trialing`, `
 _Avoid_: Plan status, account status, `expired` (not a Polar state — use `canceled`), `cancelled` (British spelling — Polar uses American)
 
 **Past Due**:
-A subscription state triggered when the merchant's payment method fails on renewal. Polar manages the retry window (4 retries over 21 days). Full dashboard access with an in-app banner ("Your payment failed — update your card"). Booking page stays live. If all retries fail, Polar revokes the subscription → `canceled` (soft lock activates). ShowUp does not manage its own grace period.
-_Avoid_: Payment failed (that's the event, not the state), grace period (Polar owns it)
+A subscription state after a renewal payment fails. Stripe Billing owns the retry window: two weeks, then it cancels the subscription and the shop becomes Canceled. Full dashboard access with a banner; the booking page stays live. ShowUp runs no grace period of its own.
+_Avoid_: Payment failed (that is the event, not the state), grace period (Stripe Billing owns it)
 
 **Reactivation**:
 When a soft-locked merchant subscribes (or resubscribes). Merchant goes through Polar checkout again — no special reactivation flow. Polar fires `onSubscriptionActive`, webhook sets `subscriptionStatus = 'active'`, booking page goes live immediately. All data preserved: customers, scores, history, policies, Stripe Connect, calendar connection. No re-onboarding required. Polar reuses the existing customer record (matched via `externalId` = Better Auth user ID).
 _Avoid_: Resubscribe (the action), restore
 
 **Canceled**:
-Terminal subscription state. Covers two distinct scenarios: (1) trial expired without subscribing (`polarCustomerId = NULL`), and (2) actual subscription ended — either merchant-initiated cancellation after period end, or Polar revocation after failed payment retries (`polarCustomerId` present). Both result in soft lock. Distinguishable by the presence of `polarCustomerId`.
-_Avoid_: Expired (not a Polar state), deactivated
+A paid subscription that has ended, by the merchant cancelling or by failed renewal retries. Only a merchant who has paid at least once can be Canceled.
+_Avoid_: Expired (that is Trial Expired), deactivated
+
+**Trial Expired**:
+A derived condition, not a Subscription Status: the shop is still `trialing` and its trial end has passed. Never stored. Puts the shop in Soft Lock exactly as Canceled does.
+_Avoid_: Canceled (reserved for an ended paid subscription), lapsed
 
 ## End-Customer Lifecycle
 
@@ -48,13 +52,33 @@ _Avoid_: Trust score, reputation score, credit score
 
 ## Billing & Payments
 
-**Polar**:
-The billing engine for merchant SaaS subscriptions. Integrates with Better Auth via plugin system. Handles checkout, customer portal, subscription lifecycle, and webhooks. Polar customer created at checkout time (not at signup). `polarCustomerId` stored on `shops` table. Separate from Stripe (which handles appointment deposit payments via Connect).
-_Avoid_: Stripe Billing (that's a different product, not used)
+**Stripe Billing**:
+The engine for merchant subscriptions to ShowUp Pro, run on ShowUp's own Stripe account. Replaced Polar on 2026-12-02 after Polar refused ShowUp.
+_Avoid_: Polar (removed), "Stripe" on its own
+
+**Billing Customer**:
+The merchant's customer record on ShowUp's own Stripe account. A subscription charges it. One per shop.
+_Avoid_: Stripe customer, Stripe ID
+
+**Subscription Receipt**:
+The receipt or invoice for each ShowUp Pro payment, sent by Stripe Billing and listed in the Billing portal. Shows the trading name and contact address, and no VAT number while ShowUp is unregistered.
+_Avoid_: Renewal receipt, renewal email (ShowUp sends neither)
+
+**Money-Back Guarantee**:
+A full refund of an annual subscription requested within 14 days of payment. Applies to annual only; monthly cancels at period end with no refund.
+_Avoid_: Cooling-off period (a consumer-law term), trial
+
+**Live Subscription**:
+A subscription that is active, past due or not yet complete. A shop holds at most one; a second is refused, not created.
+_Avoid_: Current subscription, open subscription
+
+**Connected Account**:
+The merchant's own Stripe account, which receives deposits through Stripe Connect. Unrelated to the Billing Customer.
+_Avoid_: Stripe account, Express account
 
 **Stripe Connect**:
-Handles appointment deposit payments between end-customers and merchants. Express accounts, GBP, card payments + transfers. Stays active even when merchant is soft-locked — existing deposits settle normally, refunds still work. New payment intents blocked by soft lock (no new bookings).
-_Avoid_: Stripe (too generic — Stripe is also the parent company of Connect)
+Handles appointment deposit payments between end-customers and merchants, through each merchant's Connected Account. GBP, card payments + transfers. Stays active even when merchant is soft-locked — existing deposits settle normally, refunds still work. New payment intents blocked by soft lock (no new bookings).
+_Avoid_: "Stripe" on its own (Stripe also runs Stripe Billing)
 
 ## Service Delivery
 
@@ -79,5 +103,5 @@ A 7-email sequence sent during the 14-day trial, guiding merchants through setup
 _Avoid_: Marketing emails, nurture sequence, campaign
 
 **Merchant Transactional Message**:
-Email-only messages to merchants about their SaaS subscription state: welcome, trial warning (day 12), trial expired (day 14), payment failed, subscription canceled, subscription renewed. Sent via Resend. Not SMS. Trial warning and trial expired ship with the drip in Phase 2; payment failed and renewal receipt are Phase 3.
+Email-only messages ShowUp sends to merchants about their SaaS subscription state: welcome, trial warning (day 12), trial expired (day 14), payment failed, payment recovered, subscription ended. Sent via Resend. Not SMS. Receipts and invoices are not among them: Stripe Billing sends those.
 _Avoid_: Notification (too vague), alert

@@ -91,7 +91,7 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 | Slice | Gate |
 |-------|------|
 | stripe-billing V0 (#167) | `shape:pending` — snapshot repair, prerequisite to V1 |
-| stripe-billing V1 (#167) | `shape:pending` — UC-10 main, 2a, 3a, 4a to 4d; AC-90 to AC-98 |
+| stripe-billing V1 (#167) | `shape:pending` — UC-10 main, 1c, 2a, 2b, 3a, 4a to 4d, 4h, 4i; AC-90 to AC-98, AC-107 to AC-112 |
 | stripe-billing V2 (#167) | `shape:pending` — UC-10 1b, 4e to 4g; AC-99 to AC-102 |
 | stripe-billing V3 (#167) | `shape:pending` — UC-10 1a; AC-103, AC-104 |
 | stripe-billing V4 (#167) | `shape:pending` — UC-10 BR-10; AC-105, AC-106 |

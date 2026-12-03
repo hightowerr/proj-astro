@@ -8,7 +8,7 @@
 | Slice | Name | Flows | Affordances | Criteria | Demo |
 |-------|------|-------|-------------|----------|------|
 | V0 | Migration snapshot repair | none (chore) | — | `pnpm drizzle-kit generate` emits nothing | A new column generates a clean migration |
-| V1 | Subscribe with a card | main, 2a, 3a, 4a to 4d | U1, U2, U4, U5, N1 to N4, N6, N8, N10 (Prices) | AC-90 to AC-98 | Test card 4242 on staging unlocks the dashboard |
+| V1 | Subscribe with a card | main, 1c, 2a, 2b, 3a, 4a to 4d, 4h, 4i | U1, U2, U4, U5, N1 to N4, N6, N8, N10 (Prices) | AC-90 to AC-98, AC-107 to AC-112 | Test card 4242 on staging unlocks the dashboard |
 | V2 | Failed payments and self-serve billing | 1b, 4e, 4f, 4g | U6, U7, U8, N5, N7 | AC-99 to AC-102 | A test-clock renewal fails, the banner opens the portal, the card update recovers |
 | V3 | Upgrade during the trial | 1a | U3, U9 | AC-103, AC-104 | A trialing merchant clicks Upgrade and reads "charged today" |
 | V4 | Remove Polar | BR-10 | N9, N10 (Polar removal) | AC-105, AC-106 | The app boots with no `POLAR_*` variable set |
@@ -45,7 +45,7 @@ flowchart TB
         N1["N1: startSubscriptionCheckout"]
         U4["U4: Stripe Checkout"]
         N3["N3: platform webhook"]
-        N4["N4: applySubscriptionEvent"]
+        N4["N4: syncShopSubscription"]
         N6["N6: status mapping"]
         N2[("N2: stripe ids")]
         N8[("N8: subscription_status")]
@@ -92,7 +92,7 @@ flowchart TB
 
 |  |  |  |
 |:--|:--|:--|
-| **[V0: SNAPSHOT REPAIR](./V0-plan.md)**<br>⏳ PENDING<br><br>• Regenerate drizzle snapshots<br>• Keep no new SQL<br>• &nbsp;<br><br>*Demo: generate emits nothing* | **[V1: SUBSCRIBE WITH A CARD](./V1-plan.md)**<br>⏳ PENDING<br><br>• Checkout server action<br>• Two Stripe columns<br>• Subscription events on the platform webhook<br>• Status mapping<br><br>*Demo: card 4242 unlocks the dashboard* | **[V2: FAILED PAYMENTS](./V2-plan.md)**<br>⏳ PENDING<br><br>• Billing emails on transitions<br>• Billing portal action<br>• Banner and settings link<br><br>*Demo: failed renewal recovers through the portal* |
+| **[V0: SNAPSHOT REPAIR](./V0-plan.md)**<br>⏳ PENDING<br><br>• Regenerate drizzle snapshots<br>• Keep no new SQL<br>• &nbsp;<br><br>*Demo: generate emits nothing* | **[V1: SUBSCRIBE WITH A CARD](./V1-plan.md)**<br>⏳ PENDING<br><br>• Checkout server action<br>• Two Stripe columns<br>• Subscription events on the platform webhook<br>• Status mapping<br>• One live subscription per shop<br>• Sync on return, "You're live"<br><br>*Demo: pay, see "You're live" in under 5 seconds* | **[V2: FAILED PAYMENTS](./V2-plan.md)**<br>⏳ PENDING<br><br>• Billing emails on transitions<br>• Billing portal action<br>• Banner and settings link<br><br>*Demo: failed renewal recovers through the portal* |
 | **[V3: UPGRADE IN TRIAL](./V3-plan.md)**<br>⏳ PENDING<br><br>• Dashboard Upgrade link<br>• Trial-aware copy<br>• &nbsp;<br><br>*Demo: trialing merchant reads "charged today"* | **[V4: REMOVE POLAR](./V4-plan.md)**<br>⏳ PENDING<br><br>• Plugin, client and env removed<br>• Heal reads Stripe<br>• &nbsp;<br><br>*Demo: boots with no Polar variable* | |
 
 ## Architecture context updates needed (RETRO applies them)

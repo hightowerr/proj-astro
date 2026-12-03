@@ -7,7 +7,7 @@
 
 | # | Decision | Answer (owner, 2026-12-02) |
 |---|----------|----------------------------|
-| D4 | After retries fail | Stripe cancels the subscription after about two weeks of retries. The owner sets this in the Stripe dashboard |
+| D4 | After retries fail | Stripe Billing owns a two-week window, then cancels. The owner sets this in the Stripe dashboard. The payment-failed email names the pause date (grill Q4) |
 
 ## Files to create
 
@@ -20,8 +20,8 @@
 
 | File | Change |
 |------|--------|
-| `src/lib/stripe-subscription-events.ts` | Return the previous and new status in the outcome |
-| `src/app/api/stripe/webhook/route.ts` | After commit, send the email for the transition: to `past_due` payment-failed; `past_due` to `active` payment-recovered; to `canceled` subscription-ended. Copy as the Polar handlers use now, with "Polar will retry" replaced by "we will retry" |
+| `src/lib/stripe-subscription-events.ts` | No change: V1 already returns the previous and new status that the emails need |
+| `src/app/api/stripe/webhook/route.ts` | After commit, send the email for the transition: to `past_due` payment-failed; `past_due` to `active` payment-recovered; to `canceled` subscription-ended. Copy as the Polar handlers use now, with "Polar will retry automatically over the next few days" replaced by "We will retry over the next two weeks. Your booking page stays live until <date>." The date is the event time plus `BILLING_RETRY_WINDOW_DAYS` (14), a display-only constant in `billing-emails.ts` whose comment names the Stripe dashboard setting it mirrors |
 | `src/components/past-due-banner.tsx` | Call `openBillingPortal()` in place of `authClient.customer.portal()` |
 | `src/app/app/settings/billing/page.tsx` | A "ShowUp Pro subscription" row with a "Manage subscription" button, shown when the shop has a `stripe_customer_id` |
 | `src/lib/auth.ts` | Import `sendBillingEmail` from `billing-emails.ts`. The Polar handlers keep working until V4 |
@@ -30,5 +30,5 @@
 
 ## Owner inputs before the demo
 
-- Test-mode Billing portal configured: card update on, cancel on.
+- Test-mode Billing portal configured per the shape doc's owner setup (grill Q9): cancel at period end with reasons, upgrade immediate, downgrade at renewal.
 - Smart Retries on, with "cancel the subscription" after the final retry, in test and live mode.

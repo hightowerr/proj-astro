@@ -23,7 +23,7 @@
 | `src/lib/auth-client.ts` | Remove `polarClient()` from the plugins |
 | `src/lib/env.ts` | Remove the four Polar variables from the schema and their `checkEnv` guards |
 | `src/lib/__tests__/env.test.ts`, `src/lib/__tests__/instrumentation.test.ts` | Remove Polar stubs and expectations |
-| `src/app/app/billing/subscribe/page.tsx` | Heal: when `stripe_subscription_id` is set, retrieve the subscription, map its status, and write `active` when it maps to `active`. Pick the welcome-back variant by `stripe_customer_id` |
+| `src/app/app/billing/subscribe/page.tsx` | Heal: when `stripe_subscription_id` is set, call `syncShopSubscription` from V1 in place of the Polar lookup. Pick the welcome-back variant by `stripe_customer_id` |
 | `src/lib/schema.ts` | Comment on `polar_customer_id` and `processed_polar_events`: unused, drop after the first live renewal (D3) |
 | `package.json`, `pnpm-lock.yaml` | Remove `@polar-sh/better-auth` and `@polar-sh/sdk` |
 | `env.example` | Remove the Polar variables |

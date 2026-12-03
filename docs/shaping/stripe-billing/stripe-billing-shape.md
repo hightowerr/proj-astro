@@ -61,10 +61,14 @@ on 2026-12-02.
 | A1.2 | 🟡 Charge at checkout. Pass no `trial_end`, so Stripe creates no trial (D2). Prices are tax-exclusive with no tax rate (D1) | |
 | A1.3 | Reuse one Stripe Customer per shop; store `stripe_customer_id` and `stripe_subscription_id` on `shops` | |
 | A1.4 | Success URL stays `/app/billing/processing`, which polls the stored status as now | |
+| A1.6 | 🟡 `getProPrices()`: read amount and currency of both Stripe Prices, cached for one hour. The subscribe card and the landing pricing section render from it; no price is hard-coded. On a Stripe error the landing page hides the amount and logs to Sentry (grill Q8) | |
+| A1.7 | 🟡 Pricing card states "Save £120 a year" on annual and "14-day money-back guarantee" under the annual price (grill Q9, BR-14) | |
+| A1.5 | 🟡 One live subscription per shop: the subscribe page sends an active or past-due shop to the dashboard; the checkout action opens the portal when the Billing Customer already holds a live subscription; the webhook ignores a second subscription while the stored one is live (grill Q3) | |
 | **A2** | **Webhook intake on `/api/stripe/webhook`** | |
 | A2.1 | 🟡 Route `customer.subscription.created`, `.updated` and `.deleted` to a new subscription handler beside the payment-intent handler. The status change in `.updated` carries failure and recovery, so no `invoice.*` event is needed | |
 | A2.2 | Dedup by event id through the existing `processed_stripe_events` table | |
-| A2.3 | Drop an event older than `last_webhook_event_at`, as the Polar handlers do now | |
+| A2.3 | 🟡 `syncShopSubscription(shop)`: read the subscription's current state from Stripe and write the mapped status. Called by the webhook, by the processing page on return from Checkout, and by the subscribe-page heal. Event order stops mattering; `last_webhook_event_at` is kept for logging only (grill Q5) | |
+| A2.4 | 🟡 Processing page: on return with the Checkout session id, call A2.3 at once, then show "You're live" with the next charge date. Polling stays as the fallback | |
 | **A3** | **Status mapping** | |
 | A3.1 | `active` and `trialing` → `active`; `past_due` → `past_due`; `canceled`, `unpaid`, `incomplete_expired`, `paused` → `canceled`; `incomplete` → no change | |
 | A3.2 | Billing emails fire on the same transitions as now, after commit, with `stripe-billing:` dedup keys | |
@@ -161,12 +165,12 @@ of Polar. C passes too, but builds four screens that A gets from Stripe. B and D
 | N1 | `startSubscriptionCheckout(plan)` server action: get or create the Stripe Customer, create a Checkout Session in `subscription` mode, redirect | N2, U4 |
 | N2 | `shops.stripe_customer_id` and `shops.stripe_subscription_id` (new columns) | — |
 | N3 | `/api/stripe/webhook`: verify signature, dedup in `processed_stripe_events`, dispatch by event type (exists, extended) | N4 |
-| N4 | `applySubscriptionEvent(tx, event)`: find the shop by customer id, drop stale events, map the status, write the shop | N6, N8, N7 |
+| N4 | `syncShopSubscription(shop)`: read the current subscription from Stripe, map the status, write the shop. Called from N3, U5 and N9 | N6, N8, N7 |
 | N5 | `openBillingPortal()` server action: create a Billing Portal session for the shop's customer, redirect | U8 |
 | N6 | `mapStripeSubscriptionStatus(status)`: pure mapping per R2.1 | — |
 | N7 | `sendBillingEmail` after commit (exists in `auth.ts`, moves to its own module) | — |
 | N8 | `shops.subscription_status` (exists), read by `requireShopAuth`, `isBookingBlocked` and the processing page | — |
-| N9 | Subscribe-page heal: read the Stripe subscription by `stripe_subscription_id` | N8 |
+| N9 | Subscribe-page heal: calls N4 | N4 |
 | N10 | Env: `STRIPE_PRICE_ID_MONTHLY`, `STRIPE_PRICE_ID_ANNUAL`; Polar variables and guards removed | — |
 
 ### Wiring
@@ -192,7 +196,7 @@ flowchart TB
     subgraph server["Server"]
         N1["N1: startSubscriptionCheckout"]
         N3["N3: platform webhook"]
-        N4["N4: applySubscriptionEvent"]
+        N4["N4: syncShopSubscription"]
         N5["N5: openBillingPortal"]
         N6["N6: mapStripeSubscriptionStatus"]
         N7["N7: sendBillingEmail"]
@@ -214,7 +218,8 @@ flowchart TB
     U7 --> N5
     N5 --> U8
     U9 --> subscribe
-    N9 --> N8
+    N9 --> N4
+    U5 -->|return from Checkout| N4
     N8 -.-> U5
     N2 -.-> N4
 
@@ -233,8 +238,15 @@ flowchart TB
 | D1 | Is ShowUp VAT-registered? | No. Sole trader, not incorporated. Charge £40 with no VAT line; tax-exclusive Prices |
 | D2 | Does an early subscriber keep the remaining trial days? | No. Keep it lean: charge at checkout. R4.1 is Out |
 | D3 | Drop `polar_customer_id` and `processed_polar_events` in this wave, or later? | Later. Remove the Polar code now; drop the columns after the first live renewal |
-| D4 | What happens after Stripe's retries fail? | Cancel the subscription after a retry window of about two weeks |
+| D4 | What happens after Stripe's retries fail? | Stripe Billing owns a two-week window, then cancels. The payment-failed email names the pause date (grill Q4) |
 | D5 | Does the "Upgrade" entry point for trialing merchants ship in this wave? | Yes |
+
+### Cutover rule — stranded trials (grill Q7, owner 2026-12-03)
+
+No merchant could pay before this wave ships. At the V1 release, any real shop that is `trialing` with
+`trial_ends_at` in the past gets a new trial end of release time plus 7 days and one apology email.
+Test shops, including `kicksnare`, are excluded. **Owner confirmed zero real merchants on 2026-12-03**, so
+the rule carries no work now. Re-check it with the query in the V1 plan if a merchant signs up first.
 
 ### Decision reasoning — mental models, 2026-12-02
 
@@ -260,11 +272,12 @@ Part A5.2 adds columns, so the snapshot repair must land first, or as slice zero
 
 ## Owner setup owed before IMPLEMENT
 
-- Create the ShowUp Pro product with a monthly and an annual Price, in Stripe test mode and live mode.
-- Configure the Billing customer portal in both modes: card update and cancel on.
+- Create the ShowUp Pro product with a **£49 monthly** and a **£468 annual** Price, tax-exclusive, in test and live mode (grill Q8).
+- 🟡 Configure the Billing portal in both modes (grill Q9): card update and invoice history on; cancel at period end with the reason prompt and no retention offer; monthly to annual immediate and prorated; annual to monthly at renewal.
 - Add `customer.subscription.created`, `.updated` and `.deleted` to the platform webhook endpoint in both modes.
-- Set Smart Retries and the end-of-retries action per D4.
+- Set Smart Retries to 2 weeks and the end-of-retries action to "cancel the subscription", in test and live mode (D4).
 - Confirm that only `kicksnare` has a `polar_customer_id` (spike S14).
+- 🟡 Turn on Stripe's successful-payment receipts and invoice emails in both modes. Set the public business name, logo and contact address; no VAT number (grill Q6).
 
 ## Next
 
