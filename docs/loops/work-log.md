@@ -2615,3 +2615,21 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Hygiene**: 12 mutations across 7 files and 3 throwaway test files, every one reverted or deleted; `git status` empty after each. No source file changed permanently and the verifier wrote no fix.
 - **Owed**: DRIFT AUDIT, then RETRO. #167 stays OPEN until the owner runs TC1 to TC5 on staging.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0. The flags are coverage and evidence, not behaviour deviations, so rule 5 does not fire.
+
+## [2026-12-03] re-verify | stripe-billing (#167) at `a6a6f69` — PASS
+
+- **Picked up**: the independent re-verify rule 1 owes for the implementing session's F1 to F5 post-verify fixes. Fresh session, verifier wrote none of the fixes and wrote no fix.
+- **Method**: `git archive` exports of `a6a6f69` and the wave base `ba088d4` in the session scratchpad, each a one-commit repo with `alternates` to the project object store (skill `verify-from-archive-export`). Shared checkout left on `master`, untouched. `.env.local` never copied, so no production `POSTGRES_URL` was read. Contract V4 gate line confirmed `shape:approved`, re-approved the same day for the AC-106 SPEC EVOLUTION.
+- **Gates**: `pnpm check` 0 errors with the 2 pre-existing warnings. `BASE=ba088d4 pnpm blocklist` pass, 8 commits. `pnpm test:anchored` **131 of 131**, both runs — the `uc-8-connect-payments` flake did not appear.
+- **Criteria**: **23 of 23 exit 0**, each reporting `1 passed | N skipped`. AC-106 now runs the widened grep over `src tests package.json`.
+- **No regression**: branch 834 of 837 across 94 files, base 806 of 809 across 92. Same two deterministic pre-existing failures on both trees; an earlier branch run failed only those two. The slice now adds 28 tests, 4 more than at `43e4a8a`.
+- **F1 closed**: both UC-10 files pass **22 of 22** with `STRIPE_WEBHOOK_SECRET` and `MANAGE_TOKEN_SECRET` set to empty strings.
+- **F2 closed, both halves**: deleting the `checkEnv` Price loop turns the two "throws on real production" tests red; moving it above the mock-switch block turns the masking test red. Restored, 17 of 17. Position and predicate are both pinned now.
+- **F3 closed as a criterion, residual judged acceptable**: the `?? 1` mutation turns AC-103 red and restoring it green, so F-B's real defect — every shop shown the trial link — is now covered. The stated residual holds (deleting the `<TrialUpgradeLink>` line still passes AC-103), but that edit fails `pnpm typecheck` with two `TS6133` errors, so a required gate catches the naive shape.
+- **F4 closed**: the rewritten `current-issues.md` entry reads true against § F-A on every count, and this session's runs are consistent with it.
+- **F5 closed**: nothing matches `@polar-sh|@/lib/polar`, `src/lib/polar.ts` is gone, and the widened grep **fails** on `git show a237ce7:tests/anchored/uc-10-subscription-ui.test.tsx` while the old narrow grep passes it — the widening is load-bearing.
+- **Nits**: AC-106's paths still omit `env.example` and the lockfile (checked clean by hand). The corrected `current-issues.md` entry calls file order a cause where § F-A only proves non-determinism; its own hedge covers it. F6 untouched by design and still behaving as described.
+- **Could not run**: TC1 to TC5 stay **BLOCKED** — staging in Stripe test mode is still owed to the owner, and no staging evidence exists in the repository. No production or live Stripe call was made.
+- **Hygiene**: 6 mutations across 3 files, each reverted with `git checkout --`; `git status` and `git diff HEAD` empty after every one and at the end. No throwaway test file needed. Nothing changed permanently.
+- **Owed**: DRIFT AUDIT, then RETRO. #167 stays OPEN until the owner runs TC1 to TC5 on staging. F2's root cause stays a loop-level signal (#164 F6 on new code) for RETRO.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0. No behaviour deviation, so rule 5 does not fire.

@@ -210,3 +210,100 @@ Written by the implementing session, not the verifier. Each fix needs an indepen
 | F5 | The stale `vi.mock("@/lib/polar")` is removed. **AC-106 widened** (SPEC EVOLUTION, owner re-approved V4 in session 2026-12-03): `! grep -rE "@polar-sh\|@/lib/polar" src tests package.json` | The widened command fails on the pre-fix test file (1 match) and passes now |
 
 F6 needs no change in this wave.
+
+## RE-VERIFY — post-verify fixes at `a6a6f69`
+
+**Verdict: PASS.** All five fixes hold. The three gates are green, 23 of 23 criteria exit 0 and isolate,
+each of the four discrimination mutations asked for turns its named test red and restoring it green, the F4
+correction reads true against § F-A, and F5's widened AC-106 both passes now and fails on the pre-fix file.
+The F3 residual is **acceptable** — reasoning below. Two nits, neither blocking. Nothing new is owed beyond
+what § 10 already lists.
+
+Run 2026-12-03, 17:52Z to 18:03Z, in a fresh session by a verifier who wrote none of these fixes and wrote
+no fix here. Both trees are `git archive` exports in the session scratchpad with `alternates` to the
+project's object store (skill `verify-from-archive-export`); the shared checkout stayed on `master`.
+`.env.local` was never copied, so no production `POSTGRES_URL` was read; `TEST_POSTGRES_URL` came from
+`.env.test.local`. Under test `a6a6f69`; wave base `ba088d4`. The contract's V4 gate line reads
+`shape:approved` 2026-12-03, **re-approved the same day for the AC-106 SPEC EVOLUTION (#167 VERIFY F5)**, so
+the widened criterion is covered by an approved gate.
+
+### Gates
+
+| Gate | Result |
+|---|---|
+| `pnpm check` | **PASS.** 0 errors, exactly the 2 pre-existing `import/order` warnings; `tsc --noEmit` exit 0. Re-run after every mutation was reverted: same |
+| `BASE=ba088d4 pnpm blocklist` | **PASS.** 8 commits checked against `ba088d4` (6 at the previous VERIFY, plus the VERIFY and fix commits) |
+| `pnpm test:anchored` | **131 of 131** across 15 files, both runs. Better than the previous VERIFY's 130 of 131: the order-flaky `uc-8-connect-payments` (F6) passed in both runs here |
+| Full suite, branch `a6a6f69` | 834 of 837 across 94 files. The 2 known base failures, plus `resolve-outcomes` |
+| Full suite, base `ba088d4` | 806 of 809 across 92 files. The 2 known base failures, plus `uc-8-connect-payments` AC-68 |
+
+**No regression.** The two deterministic pre-existing failures appear on both trees and nowhere else:
+`src/app/api/appointments/route.test.ts` "creates an appointment and returns 200" and
+`src/lib/__tests__/email-template-rendering.test.ts` "preserves HTML structure after rendering". An earlier
+branch run in this session failed **only** those two. Test count rises 837 against 809, so the slice now
+adds 28 tests — 4 more than at `43e4a8a`, which is the F2 and F3 coverage.
+
+### Criteria
+
+Each command from `docs/context/anchored-criteria.md` was run alone and its exit code read. **23 of 23
+exit 0.** AC-90 to AC-102, AC-105, AC-107 to AC-110 report `1 passed | 17 skipped`; AC-103, AC-104, AC-111,
+AC-112 report `1 passed | 3 skipped`; AC-106's grep exits 0. No criterion rests on a suite-wide pass.
+AC-106 in the criteria file now reads `! grep -rE "@polar-sh|@/lib/polar" src tests package.json`, matching
+the SPEC EVOLUTION the contract re-approves.
+
+### The five fixes
+
+| Flag | Independent result |
+|---|---|
+| **F1** | **CLOSED.** Both UC-10 files with `STRIPE_WEBHOOK_SECRET=` and `MANAGE_TOKEN_SECRET=` set to empty strings: **22 of 22 pass**, 2 files, exit 0. The `beforeEach` in `uc-10-subscription.test.ts:101` stubs `STRIPE_WEBHOOK_SECRET` beside the two Price ids. `MANAGE_TOKEN_SECRET` is not stubbed and is not needed by either file |
+| **F2** | **CLOSED, both halves.** Deleting the `STRIPE_PRICE_ID_*` loop from `checkEnv`: `env.test.ts` 2 failed of 17 — the two "throws on real production when %s is unset" tests. Restored, then the loop **moved above** the mock-switch block: 1 failed of 17 — "a missing Price cannot mask the mock-switch guard (#164 F5)". Restored: **17 of 17**, and `instrumentation.test.ts` 4 of 4. The guard's position *and* its predicate are now both pinned, which is exactly what F2 said nothing pinned |
+| **F3** | **CLOSED as a criterion; residual confirmed and judged acceptable.** Replacing `dashboardTrialDaysLeft`'s body with `return trialDaysLeft(shop.trialEndsAt, now) ?? 1` turns **AC-103 red**; restored, green. The stated residual is real: deleting `{daysLeft !== null ? <TrialUpgradeLink daysLeft={daysLeft} /> : null}` from `dashboard/page.tsx` leaves AC-103 **passing** |
+| **F4** | **CLOSED.** The rewritten `current-issues.md` entry reads true against § F-A on every count: pre-existing and flaky at the base, "fails 1 of 2 at the wave base `ba088d4`, where no UC-10 file exists, and passes 1 of 2 on the branch", the implementing session's two wrong claims named as wrong, the shared-database diagnosis kept, both fix options kept, and § F-A cited as evidence. This session's runs are consistent with it: `resolve-outcomes` failed in one branch run and passed in another, and passed in the base run |
+| **F5** | **CLOSED.** `grep -rE "@polar-sh\|@/lib/polar" src tests package.json` finds nothing, and `src/lib/polar.ts` does not exist. Restoring `git show a237ce7:tests/anchored/uc-10-subscription-ui.test.tsx` into the tree makes the **widened** AC-106 exit 1 on `vi.mock("@/lib/polar", …)` at line 44, while the **old narrow** `! grep -rE "@polar-sh" src package.json` still exits 0 on the same file. The widening is therefore load-bearing, not cosmetic. What remains under `grep -i polar` is the owner's D3 decision and is commented as such: `shops.polar_customer_id` with its unique index, `processed_polar_events`, a `billing-emails.ts` comment, one `polarCustomerId: null` fixture field and a `describe("Polar removed")` block |
+
+### Why the F3 residual is acceptable
+
+Deleting the `<TrialUpgradeLink>` line alone does not ship: it leaves `TrialUpgradeLink` and `daysLeft`
+unused, and `pnpm typecheck` — a required gate — fails with two `TS6133` errors on
+`src/app/app/dashboard/page.tsx` lines 11 and 175. The naive deletion is caught, by a gate rather than by
+AC-103. Escaping would need the import removed in the same edit, which is a deliberate removal of the
+feature rather than the accidental shape a criterion exists to catch.
+
+More to the point, the residual is not the defect F-B was about. F-B's second mutation — every shop, paid
+merchants included, shown "Free trial: N days left · Upgrade to ShowUp Pro" — is now red, because AC-103
+asserts `dashboardTrialDaysLeft` returns null for `active`, `past_due` and `canceled`. The gate that was
+covered by nothing is covered. What is left uncovered is only whether the dashboard renders at all, and the
+fix already notes that catching it needs a rendered dashboard. That is a known, bounded and gate-adjacent
+gap, not a live risk to a paying merchant.
+
+### Nits
+
+- **N1 — the widened AC-106 still does not cover `env.example` or the lockfile.** Its paths are `src tests
+  package.json`. § 4 check 5 of the VERIFY above checked both by hand and found them clean, so nothing is
+  wrong today, but a `POLAR_*` line reappearing in `env.example` would stay invisible to the criterion. Not
+  worth a further SPEC EVOLUTION this wave.
+- **N2 — the corrected `current-issues.md` entry says the count depends "on rows other files leave behind
+  and on file order".** § F-A proves the shared-database part and proves the failure is non-deterministic;
+  file order is the plausible mechanism, not something either session demonstrated. The entry's own "as far
+  as known" hedge covers it.
+- **F6 is untouched, by design.** Both flakes still behave as F6 describes: `uc-8-connect-payments` failed
+  AC-68 in the base full-suite run and passed in every branch run here.
+
+### Hygiene
+
+Six mutations across three files (`src/lib/env.ts` ×2, `src/components/dashboard/trial-upgrade-link.tsx`,
+`src/app/app/dashboard/page.tsx` ×2, `tests/anchored/uc-10-subscription-ui.test.tsx`), each applied by
+exact-string replacement with a single-match assertion and reverted with `git checkout -- <path>`.
+`git status` and `git diff HEAD` both read empty after every one and at the end. No throwaway test file was
+needed. No source file changed permanently, in the export or in the project. Nothing was written to the
+production database and no live Stripe key was read.
+
+### Owed, unchanged
+
+- **TC1 to TC5 stay BLOCKED**, as § 8. They need staging in Stripe test mode with the Product, both Prices,
+  the portal configuration and the webhook events created; the contract still lists that as owed to the
+  owner. No staging evidence exists in the repository.
+- DRIFT AUDIT, then RETRO. **#167 stays OPEN until the owner runs TC1 to TC5 on staging.**
+- F2's root cause remains a **loop-level signal** (#164 F6 recurring on new code), even though the project
+  instance is now closed: the guard-ordering comment convention is load-bearing and nothing structural stops
+  the next wave repeating it. Worth carrying into RETRO.
