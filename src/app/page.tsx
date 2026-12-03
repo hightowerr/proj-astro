@@ -6,8 +6,11 @@ import { HowItWorksSectionClient } from "@/components/landing/how-it-works-secti
 import IntegrationBar from "@/components/landing/integration-bar";
 import PricingSection from "@/components/landing/pricing-section";
 import ThreeProtections from "@/components/landing/three-protections";
+import { getProPrices } from "@/lib/stripe-prices";
 
-export default function Home() {
+export default async function Home() {
+  const prices = await getProPrices();
+
   return (
     <div style={{ background: "var(--al-surface)" }}>
       <HeroSectionClient />
@@ -15,7 +18,7 @@ export default function Home() {
       <HowItWorksSectionClient />
       <ThreeProtections />
       <FeaturesCarousel />
-      <PricingSection />
+      <PricingSection prices={prices} />
       <FaqSection />
       <CtaSection />
     </div>

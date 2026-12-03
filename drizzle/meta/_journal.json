@@ -351,6 +351,13 @@
       "when": 1793862022650,
       "tag": "0051_payment_stripe_account_id",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796307825520,
+      "tag": "0052_shop_stripe_billing",
+      "breakpoints": true
     }
   ]
 }

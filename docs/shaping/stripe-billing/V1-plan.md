@@ -56,3 +56,26 @@ On 2026-12-03 the owner confirmed zero real merchants.
 select id, name, created_at, trial_ends_at from shops
 where subscription_status = 'trialing' and trial_ends_at < now();
 ```
+
+## IMPLEMENT deviations (2026-12-03)
+
+Structural only. No behaviour deviation from UC-10, so the gate stands.
+
+| # | Plan said | Code does | Why |
+|---|-----------|-----------|-----|
+| 1 | Migration `<NNNN>_shop_stripe_billing.sql` | `0052_shop_stripe_billing.sql`, renamed by hand from the generated `0050_*` | drizzle-kit names a file by snapshot count. `0050` and `0051` have no snapshots, so it chose `0050`, colliding with `0050_slot_offers_source_check`. The journal order (idx 50) was already right. V0's "generate emits nothing" check could not see this. Friction signal filed |
+| 2 | `checkEnv` requires both Price ids | Throws only when `isProductionRuntime()`; warns elsewhere. Placed after the mock-switch guards | A throw before them would mask three guards (#164 F5). Dev and Preview boot without Prices |
+| 3 | — | `env.test.ts` and `instrumentation.test.ts` production fixtures gain the two Price ids | Those fixtures define a complete production environment, and the Prices are now required there |
+| 4 | `startSubscriptionCheckout` redirects | Returns `{ url }` or `{ error }`; the button sets the location | Keeps the button's existing error state |
+| 5 | — | `src/lib/pro-price-format.ts` holds `formatAmount` | Client components need it; `stripe-prices.ts` imports the Stripe client |
+| 6 | `getProPrices()` cached for one hour | A failure throws inside the cache and returns null outside it | A cached null would hide prices for an hour after one Stripe error |
+| 7 | Poll fallback opens the dashboard | Poll fallback shows the same "You're live" screen | One outcome screen whichever path confirms first |
+| 8 | — | The landing page is now an async server component | It reads `getProPrices()`; the page revalidates with the price cache |
+
+## IMPLEMENT gates (2026-12-03)
+
+- `pnpm check`: 0 errors, 2 pre-existing warnings (`services/actions.ts`, `messages.ts`).
+- UC-10 V1 criteria: 15 of 15 pass (13 server and DB, 2 rendered).
+- Full suite: 823 of 826 pass. Two failures pre-exist at the wave base (`appointments/route.test.ts`, `email-template-rendering.test.ts`). The third, `resolve-outcomes` "resolves non-cancelled outcomes", failed three times between about 14:20 and 14:30, then passed 3 of 3 paired with UC-10 at 14:38. Each UC-10 half passes beside it. It passes in the wave-base full suite. Recorded for VERIFY as a suspected time-dependent flake, not ruled out.
+- Migration applied to the test database only, with `POSTGRES_URL` set from `TEST_POSTGRES_URL`.
+

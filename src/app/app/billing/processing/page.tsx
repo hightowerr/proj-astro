@@ -1,18 +1,21 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { useRouter } from "next/navigation"
-import { getSubscriptionStatus } from "./actions"
+import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
+import { confirmCheckoutSession, getSubscriptionStatus } from "./actions"
 
 const POLL_INTERVAL = 2_000
 const FALLBACK_THRESHOLD = 7  // ~14 seconds (7 polls x 2s)
 const MAX_POLLS = 60          // stop after ~2 minutes (60 polls x 2s)
 
-type Phase = "processing" | "fallback"
+type Phase = "processing" | "fallback" | "live"
 
 export default function ProcessingPage() {
   const router = useRouter()
+  const sessionId = useSearchParams().get("session_id")
   const [phase, setPhase] = useState<Phase>("processing")
+  const [nextChargeAt, setNextChargeAt] = useState<string | null>(null)
   const [checking, setChecking] = useState(false)
   const pollCount = useRef(0)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -21,7 +24,7 @@ export default function ProcessingPage() {
     try {
       const status = await getSubscriptionStatus()
       if (status === "active") {
-        router.replace("/app/dashboard")
+        setPhase("live")
         return
       }
     } catch {
@@ -38,7 +41,24 @@ export default function ProcessingPage() {
   }
 
   useEffect(() => {
-    poll()
+    // UC-10 step 4: confirm with Stripe on return, so a paid shop is live at
+    // once without waiting for a webhook. Polling stays as the fallback.
+    const start = async () => {
+      if (sessionId) {
+        try {
+          const confirmed = await confirmCheckoutSession(sessionId)
+          if (confirmed.status === "active") {
+            setNextChargeAt(confirmed.nextChargeAt)
+            setPhase("live")
+            return
+          }
+        } catch {
+          // Fall through to polling
+        }
+      }
+      poll()
+    }
+    start()
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current)
     }
@@ -50,7 +70,7 @@ export default function ProcessingPage() {
     try {
       const status = await getSubscriptionStatus()
       if (status === "active") {
-        router.replace("/app/dashboard")
+        setPhase("live")
         return
       }
     } catch {
@@ -62,12 +82,55 @@ export default function ProcessingPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-al-surface-low px-4 py-12 sm:px-6 lg:px-8">
       <div className="w-full max-w-[440px] text-center">
-        {phase === "processing" ? (
+        {phase === "live" ? (
+          <LiveState nextChargeAt={nextChargeAt} onContinue={() => router.replace("/app/dashboard")} />
+        ) : phase === "processing" ? (
           <ProcessingState />
         ) : (
           <FallbackState checking={checking} onCheckAgain={handleCheckAgain} />
         )}
       </div>
+    </div>
+  )
+}
+
+/* ---------- Live state (UC-10 step 5) ---------- */
+
+function formatChargeDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })
+}
+
+function LiveState({
+  nextChargeAt,
+  onContinue,
+}: {
+  nextChargeAt: string | null
+  onContinue: () => void
+}) {
+  return (
+    <div className="flex flex-col items-center">
+      <span className="mb-6 inline-grid h-[60px] w-[60px] place-items-center rounded-full bg-[#0e7a55]/10">
+        <span className="material-symbols-outlined text-[30px] text-[#0e7a55]">check_circle</span>
+      </span>
+      <div className="mb-3 text-[11px] font-extrabold uppercase tracking-[.2em] text-[#0e7a55]">
+        ShowUp Pro
+      </div>
+      <h2 className="mb-3.5 text-[28px] font-extrabold leading-[1.15] tracking-tight text-al-primary [text-wrap:pretty]">
+        You&rsquo;re live
+      </h2>
+      <p className="mb-7 max-w-[400px] text-[15px] leading-relaxed text-al-on-surface-variant [text-wrap:pretty]">
+        Your booking page is taking bookings.
+        {nextChargeAt ? <> Next charge on {formatChargeDate(nextChargeAt)}.</> : null}
+      </p>
+      <button
+        onClick={onContinue}
+        className="inline-flex items-center gap-[9px] rounded-xl bg-[image:var(--al-gradient-cta)] px-7 py-3.5 text-[15px] font-extrabold tracking-[.01em] text-al-on-primary shadow-[var(--al-shadow-cta)] transition-opacity hover:opacity-90"
+      >
+        Go to my dashboard
+      </button>
+      <Link href="/app/settings/billing" className="mt-4 text-[13px] text-al-on-surface-variant underline">
+        Billing settings
+      </Link>
     </div>
   )
 }

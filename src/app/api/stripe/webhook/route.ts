@@ -6,6 +6,7 @@ import {
 } from "@/lib/payment-intent-events";
 import { processedStripeEvents } from "@/lib/schema";
 import { getStripeClient, getStripeWebhookSecret } from "@/lib/stripe";
+import { isSubscriptionEvent, syncShopSubscription } from "@/lib/stripe-subscription-events";
 import type Stripe from "stripe";
 
 export const runtime = "nodejs";
@@ -45,6 +46,13 @@ export async function POST(req: Request) {
 
       if (isPaymentIntentEvent(event)) {
         return applyPaymentIntentEvent(tx, event);
+      }
+
+      // UC-10: the event names the subscription; the shop records Stripe's
+      // current state for it, never the event's copy (BR-5).
+      if (isSubscriptionEvent(event)) {
+        await syncShopSubscription(tx, event.data.object.id);
+        return null;
       }
 
       console.warn("Unexpected event type at platform webhook — check Stripe webhook configuration", {

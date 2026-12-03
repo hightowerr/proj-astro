@@ -5,6 +5,7 @@ import { getCustomerSubscriptionStatus } from "@/lib/polar"
 import { getShopByOwnerId } from "@/lib/queries/shops"
 import { shops } from "@/lib/schema"
 import { requireAuth } from "@/lib/session"
+import { getProPrices } from "@/lib/stripe-prices"
 import { PricingCard } from "./pricing-card"
 
 /* ---------- Variant copy ---------- */
@@ -61,6 +62,12 @@ export default async function SubscribePage() {
     redirect("/app")
   }
 
+  // UC-10 BR-11 (flow 1c): a shop with a live subscription never sees the
+  // paywall, so it cannot buy a second subscription from here.
+  if (shop.subscriptionStatus === "active" || shop.subscriptionStatus === "past_due") {
+    redirect("/app/dashboard")
+  }
+
   // Reconciliation: if merchant was a subscriber, verify with Polar API
   if (shop.polarCustomerId) {
     const polarStatus = await getCustomerSubscriptionStatus(shop.polarCustomerId)
@@ -75,6 +82,8 @@ export default async function SubscribePage() {
     // If API fails (returns null) or status is not active, fall through to paywall
   }
   // If no polarCustomerId (trial expiry, never subscribed), render paywall directly
+
+  const prices = await getProPrices()
 
   // Choose variant based on whether this merchant ever had a paid subscription
   const variant = shop.polarCustomerId ? VARIANT_B : VARIANT_A
@@ -138,7 +147,7 @@ export default async function SubscribePage() {
           </div>
 
           {/* Right: pricing card */}
-          <PricingCard ctaLabel={variant.ctaLabel} />
+          <PricingCard ctaLabel={variant.ctaLabel} prices={prices} />
         </div>
       </div>
     </div>

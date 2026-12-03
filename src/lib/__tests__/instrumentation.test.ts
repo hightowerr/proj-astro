@@ -18,6 +18,9 @@ const REQUIRED = {
   STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_connect_test",
   POLAR_WEBHOOK_SECRET: "polar_whsec_test",
   MANAGE_TOKEN_SECRET: "manage_token_secret_at_least_32_chars",
+  // UC-10: required in production by checkEnv.
+  STRIPE_PRICE_ID_MONTHLY: "price_test_monthly",
+  STRIPE_PRICE_ID_ANNUAL: "price_test_annual",
 }
 const OPTIONAL = [
   "GOOGLE_CLIENT_ID",

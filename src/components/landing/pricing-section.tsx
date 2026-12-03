@@ -2,8 +2,8 @@
 
 import { useCallback, useState } from "react";
 import Link from "next/link";
-
-const MONTHLY_PRICE = 49;
+import { formatAmount } from "@/lib/pro-price-format";
+import type { ProPrices } from "@/lib/stripe-prices";
 
 const FEATURES = [
   "Unlimited bookings",
@@ -16,9 +16,10 @@ const FEATURES = [
   "Email support",
 ];
 
-export default function PricingSection() {
+/** `prices` come from the Stripe Prices Checkout charges (UC-10 BR-13); null hides the amount. */
+export default function PricingSection({ prices }: { prices: ProPrices | null }) {
   const [period, setPeriod] = useState<"monthly" | "annual">("monthly");
-  const price = period === "annual" ? Math.round(MONTHLY_PRICE * 0.8) : MONTHLY_PRICE;
+  const price = prices ? (period === "annual" ? prices.annualPerMonth : prices.monthly) : null;
 
   const handleRadioKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -62,7 +63,7 @@ export default function PricingSection() {
                 {value}
                 {value === "annual" ? (
                   <span className="font-mono rounded-full bg-primary/15 px-2.5 py-0.5 text-[12px] font-[700] text-primary" style={{ fontVariantNumeric: "tabular-nums" }}>
-                    Save 20%
+                    {prices ? `Save ${prices.savePercent}%` : "Save"}
                   </span>
                 ) : null}
               </button>
@@ -72,14 +73,20 @@ export default function PricingSection() {
 
         <div className="rounded-2xl border border-[var(--al-primary)]/20 p-8 shadow-2xl lg:p-10" style={{ background: "var(--al-surface-container)" }}>
           <p className="mb-4 text-[14px] font-[800] tracking-[.16em] text-primary uppercase">ShowUp Pro</p>
-          <div className="mb-2 flex items-end gap-2">
-            <span aria-live="polite" className="font-mono text-[34px] font-[800]" style={{ color: "var(--al-on-surface)", fontVariantNumeric: "tabular-nums" }}>
-              &pound;{price}
-            </span>
-            <span className="mb-2 text-[18px]" style={{ color: "var(--al-on-surface-variant)" }}>/mo</span>
-          </div>
+          {price !== null && prices ? (
+            <div className="mb-2 flex items-end gap-2">
+              <span aria-live="polite" className="font-mono text-[34px] font-[800]" style={{ color: "var(--al-on-surface)", fontVariantNumeric: "tabular-nums" }}>
+                {prices.currencySymbol}
+                {formatAmount(price)}
+              </span>
+              <span className="mb-2 text-[18px]" style={{ color: "var(--al-on-surface-variant)" }}>/mo</span>
+            </div>
+          ) : null}
           {period === "annual" ? (
-            <p className="mb-6 text-sm" style={{ color: "var(--al-on-surface-variant)" }}>billed annually</p>
+            <p className="mb-6 text-sm" style={{ color: "var(--al-on-surface-variant)" }}>
+              {prices ? `billed ${prices.currencySymbol}${formatAmount(prices.annual)} annually` : "billed annually"}
+              {" · 14-day money-back guarantee"}
+            </p>
           ) : null}
 
           <ul className="mb-8 space-y-3">

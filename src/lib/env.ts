@@ -26,6 +26,9 @@ const serverEnvSchema = z.object({
   STRIPE_SECRET_KEY: z.string().min(1, "STRIPE_SECRET_KEY is required"),
   STRIPE_WEBHOOK_SECRET: z.string().min(1, "STRIPE_WEBHOOK_SECRET is required"),
   STRIPE_CONNECT_WEBHOOK_SECRET: z.string().min(1).optional(),
+  // Stripe Billing: the two ShowUp Pro Prices (UC-10). Required in production by checkEnv.
+  STRIPE_PRICE_ID_MONTHLY: z.string().min(1).optional(),
+  STRIPE_PRICE_ID_ANNUAL: z.string().min(1).optional(),
 
   // Polar
   POLAR_ACCESS_TOKEN: z.string().min(1, "POLAR_ACCESS_TOKEN is required"),
@@ -342,6 +345,17 @@ export function checkEnv(): void {
     warnings.push(
       "MANAGE_TOKEN_SECRET is not set. Manage links fall back to BETTER_AUTH_SECRET outside production."
     );
+  }
+
+  // UC-10: Checkout and every displayed price read these two Stripe Prices.
+  // After the mock-switch guards, so a missing Price cannot mask them (#164 F5).
+  for (const key of ["STRIPE_PRICE_ID_MONTHLY", "STRIPE_PRICE_ID_ANNUAL"] as const) {
+    if (!process.env[key]) {
+      if (isProductionRuntime()) {
+        throw new Error(`${key} is required in production`);
+      }
+      warnings.push(`${key} is not set. ShowUp Pro checkout and prices will be unavailable.`);
+    }
   }
 
   // Log warnings everywhere except tests, so "[env]" lines are grep-able
