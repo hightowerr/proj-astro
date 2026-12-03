@@ -9,23 +9,24 @@ The salon owner, barber, PT, or service provider who subscribes to ShowUp Pro. T
 _Avoid_: User (ambiguous with end-customer), client, provider
 
 **Trial**:
-A 14-day period of full access beginning at shop creation, no credit card required. ShowUp-managed — no Polar involvement during the trial. Tracked via `trialEndsAt` on the shop (set at shop creation as `createdAt + 14 days`). Polar only enters the picture when the merchant clicks "Subscribe" on the paywall.
-_Avoid_: Free tier, freemium, Polar trial (Polar has native trials but ShowUp doesn't use them)
+A 14-day period of full access beginning at shop creation, no credit card required. ShowUp-managed: Stripe Billing creates no trial, and subscribing early ends the trial and charges at once.
+_Avoid_: Free tier, freemium, Stripe trial (ShowUp does not use one)
 
 **Soft Lock**:
 The state a shop is in when it is Canceled or Trial Expired. `past_due` does not trigger soft lock. New bookings are blocked (booking page shows "temporarily unavailable"). Config changes blocked. Existing appointments complete their full lifecycle — reminders, confirmations, outcomes, deposits, refunds, and scoring all continue. Dashboard redirects to paywall via `requireShopAuth()`. All background jobs run uninterrupted for in-flight appointments.
 _Avoid_: Hard lock, account freeze, deactivation
 
 **Subscription Status**:
-The merchant's billing state, stored on the `shops` table. One of: `trialing`, `active`, `past_due`, `canceled`. Mirrors Polar's state machine exactly. `trialing` is ShowUp-managed (no Polar involvement); the other three are Polar-driven via webhooks. Gated by `requireShopAuth()` on all dashboard routes.
-_Avoid_: Plan status, account status, `expired` (not a Polar state — use `canceled`), `cancelled` (British spelling — Polar uses American)
+The merchant's billing state on the shop. One of: `trialing`, `active`, `past_due`, `canceled`. `trialing` is ShowUp-managed; the other three follow Stripe Billing. Trial Expired is derived from `trialing`, never stored.
+_Avoid_: Plan status, account status, `expired` (use Trial Expired or Canceled), `cancelled` (British spelling; Stripe uses American)
+
 
 **Past Due**:
 A subscription state after a renewal payment fails. Stripe Billing owns the retry window: two weeks, then it cancels the subscription and the shop becomes Canceled. Full dashboard access with a banner; the booking page stays live. ShowUp runs no grace period of its own.
 _Avoid_: Payment failed (that is the event, not the state), grace period (Stripe Billing owns it)
 
 **Reactivation**:
-When a soft-locked merchant subscribes (or resubscribes). Merchant goes through Polar checkout again — no special reactivation flow. Polar fires `onSubscriptionActive`, webhook sets `subscriptionStatus = 'active'`, booking page goes live immediately. All data preserved: customers, scores, history, policies, Stripe Connect, calendar connection. No re-onboarding required. Polar reuses the existing customer record (matched via `externalId` = Better Auth user ID).
+When a Canceled or Trial Expired merchant subscribes. The merchant goes through the same checkout as a first subscription, reusing the shop's Billing Customer; there is no special reactivation flow. The booking page goes live at once, and all data is kept: customers, scores, history, policies, Connected Account and calendar connection. No re-onboarding.
 _Avoid_: Resubscribe (the action), restore
 
 **Canceled**:
