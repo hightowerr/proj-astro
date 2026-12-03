@@ -2598,3 +2598,20 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Deviations**: structural only, recorded per plan (V1 8, V2 4, V3 2, V4 3). No behaviour deviation, so no gate reset.
 - **Owed**: VERIFY in a fresh session with `docs/shaping/stripe-billing/verify-prompt.md`; then DRIFT AUDIT and RETRO. Owner Stripe test-mode setup before the staging checks.
 - **Ambiguity stops**: 0.
+
+## [2026-12-03] verify | stripe-billing (#167) at `43e4a8a` — PASS WITH FLAGS
+
+- **Picked up**: the VERIFY owed by rule 1, in a fresh session, from `docs/shaping/stripe-billing/verify-prompt.md`.
+- **Method**: `git archive` exports of `43e4a8a` and of the wave base `ba088d4` in the session scratchpad, each a one-commit repo with `alternates` to the project object store, so history-reading checks work. The shared checkout stays on `master` and was never touched. `.env.local` was deliberately not copied; `STRIPE_WEBHOOK_SECRET` and `MANAGE_TOKEN_SECRET` were supplied as dummies (F1).
+- **Criteria**: **23 of 23 exit 0**, each reporting `1 passed | N skipped`, so no criterion rests on a suite-wide pass. AC-106's grep exits 0.
+- **Gates**: `pnpm check` 0 errors with the 2 pre-existing warnings. `BASE=ba088d4 pnpm blocklist` pass, 6 commits. `pnpm test:anchored` 130 of 131 — the one failure is the order-flaky `uc-8-connect-payments`, which the base also fails.
+- **No regression**: branch 831 and 830 of 833 across two runs; base 805 and 806 of 809. The same two tests fail deterministically on both trees (`appointments/route`, `email-template-rendering`). The branch adds 24 tests and passes `uc-8-connect-payments`, which the base fails in both runs.
+- **Discrimination**: all 8 mutations and all 10 criterion-mutation pairs turn the named criterion red and green again. Migration 0052's hand-rename verified safe: journal idx 50 matches the tag, the snapshot exists, `db:generate` reports no changes and writes nothing.
+- **Adversarial**: 5 of 5 hold. Two were proved with throwaway tests (another shop's Checkout Session is refused with no Stripe retrieve; a rolled-back transaction leaves the status unchanged and sends no email). The `getProPrices` error-caching claim was settled against the installed `next@16.1.6` `unstable_cache` source, because `unstable_cache` cannot run outside a Next render scope.
+- **F-A REFUTED as stated**: `resolve-outcomes` fails about half the time **at the wave base**, where the UC-10 test files do not exist (fails 1 of 2 runs at base, passes 1 of 2 on the branch). Pre-existing and non-deterministic, not caused by the UC-10 DB file. The entry's own diagnosis — the job reads every ended appointment in a shared database — stands; its two factual claims do not (F4).
+- **F-B settled: NOT ENOUGH.** Deleting the dashboard's Upgrade link entirely, and separately rendering it for every shop including paid ones, each leave AC-103 green. The component is covered; the wiring and the `trialing` gate are not.
+- **New flags**: F1 seven criteria go red on a checkout without `STRIPE_WEBHOOK_SECRET`, which no test stubs (#164 F7 recurring). F2 the `checkEnv` Price guard can be deleted **or moved above the mock-switch guards** with every test green (#164 F6 recurring, now on new code — a loop signal). F3 AC-103's gap. F4 correct the `current-issues` entry. F5 a stale `vi.mock("@/lib/polar")` AC-106's grep cannot see. F6 two pre-existing order-flaky tests.
+- **Could not run**: TC1 to TC5 stay **BLOCKED** — all five need staging in Stripe test mode, which the contract still lists as owed to the owner. No production or live Stripe call was made.
+- **Hygiene**: 12 mutations across 7 files and 3 throwaway test files, every one reverted or deleted; `git status` empty after each. No source file changed permanently and the verifier wrote no fix.
+- **Owed**: DRIFT AUDIT, then RETRO. #167 stays OPEN until the owner runs TC1 to TC5 on staging.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0. The flags are coverage and evidence, not behaviour deviations, so rule 5 does not fire.
