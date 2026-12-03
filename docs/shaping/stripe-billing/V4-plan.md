@@ -34,3 +34,18 @@
 
 - Remove the Polar variables from Vercel in all three environments.
 - Add a tripwire to current-issues: drop the two Polar database objects after the first live renewal.
+
+## IMPLEMENT deviations (2026-12-03)
+
+Structural only. No behaviour deviation.
+
+| # | Plan said | Code does | Why |
+|---|-----------|-----------|-----|
+| 1 | Heal writes `active` when the sync maps to `active` | The heal calls `syncShopSubscription` and redirects when the result is `active` or `past_due` | The sync already writes the mapped status; a past-due shop belongs on the dashboard too (BR-11) |
+| 2 | Remove the plugin and helpers from `auth.ts` | Also removes `requireEnv`, used only for the Polar product ids, and four now-unused imports | Dead code after the plugin left |
+| 3 | — | `auth-emails.ts` and `billing-emails.ts` comments no longer point at Polar code | The code they named is gone |
+
+## IMPLEMENT gates (2026-12-03)
+
+- AC-105 passes. AC-106 (`! grep -rE "@polar-sh" src package.json`) exits 0.
+- `pnpm check` 0 errors, 2 pre-existing warnings. Full suite: 831 of 833; the 2 failures pre-exist at the wave base. `resolve-outcomes` passed in this run.

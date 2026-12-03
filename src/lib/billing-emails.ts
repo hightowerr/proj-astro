@@ -7,7 +7,7 @@ import type { SubscriptionSyncOutcome } from "./stripe-subscription-events"
 
 /**
  * Merchant billing emails (UC-10 BR-8). Moved unchanged from `auth.ts` in #167 V2,
- * except the log prefix; the Polar handlers there still call it until V4.
+ * except the log prefix. V4 removed the Polar handlers that first used it.
  */
 
 

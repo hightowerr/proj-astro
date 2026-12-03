@@ -51,7 +51,7 @@ const MUTED_STYLE = "font-size:13px;line-height:1.55;color:#737780"
 
 /**
  * Render the HTML for a ShowUp account-security email (password reset,
- * verification). Layout follows the Polar billing email in `auth.ts` and the
+ * verification). Layout follows the billing email in `billing-emails.ts` and the
  * design prototypes under `docs/shaping/resend-emails/design/`. Plain text is
  * built by each sender from its spec, not here.
  */

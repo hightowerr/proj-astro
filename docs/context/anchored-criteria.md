@@ -190,3 +190,5 @@ is covered by Human Checks TC1 and TC2.
 | AC-102 | System opens a Stripe Billing portal session for the shop's customer. | V2 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-102"` |
 | AC-103 | Merchant sees an Upgrade link on the dashboard while the shop is in its trial. | V3 | `pnpm vitest run tests/anchored/uc-10-subscription-ui.test.tsx -t "AC-103"` |
 | AC-104 | Merchant in a trial sees immediate-charge copy, not trial-ended copy, on the subscribe page. | V3 | `pnpm vitest run tests/anchored/uc-10-subscription-ui.test.tsx -t "AC-104"` |
+| AC-105 | System passes `checkEnv` in production with no Polar variable set. | V4 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-105"` |
+| AC-106 | System source imports no Polar package. | V4 | `! grep -rE "@polar-sh" src package.json` |

@@ -14,9 +14,7 @@ const REQUIRED = {
   TWILIO_PHONE_NUMBER: "+15550001111",
   RESEND_API_KEY: "re_test",
   EMAIL_FROM_ADDRESS: "noreply@example.com",
-  POLAR_ACCESS_TOKEN: "polar_test",
   STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_connect_test",
-  POLAR_WEBHOOK_SECRET: "polar_whsec_test",
   MANAGE_TOKEN_SECRET: "manage_token_secret_at_least_32_chars",
   // UC-10: required in production by checkEnv.
   STRIPE_PRICE_ID_MONTHLY: "price_test_monthly",

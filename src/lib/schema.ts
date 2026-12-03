@@ -224,6 +224,7 @@ export const shops = pgTable(
     }),
     subscriptionStatus: subscriptionStatusEnum('subscription_status').default('trialing').notNull(),
     trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }),
+    // Unused since #167 V4 (Polar removed). Drop after the first live Stripe renewal (D3).
     polarCustomerId: text('polar_customer_id'),
     lastWebhookEventAt: timestamp('last_webhook_event_at', { withTimezone: true }),
     // Stripe Billing (UC-10). The Billing Customer is the merchant's record on
@@ -1103,6 +1104,7 @@ export const processedStripeEvents = pgTable("processed_stripe_events", {
     .notNull(),
 });
 
+// Unused since #167 V4 (Polar removed). Drop after the first live Stripe renewal (D3).
 export const processedPolarEvents = pgTable("processed_polar_events", {
   id: text("id").primaryKey(),
   processedAt: timestamp("processed_at", { withTimezone: true })

@@ -1,6 +1,7 @@
 // Anchored test for UC-10 (Merchant subscribes to ShowUp Pro), server and DB criteria. #167.
 //
-// V1: AC-90 to AC-98 and AC-107 to AC-110. V2: AC-99 to AC-102. These walk the real server actions,
+// V1: AC-90 to AC-98 and AC-107 to AC-110. V2: AC-99 to AC-102. V4: AC-105.
+// AC-106 is a grep, run from the registry. These walk the real server actions,
 // the platform webhook route and the sync against the test database, with only
 // the Stripe client and the session mocked. Real Stripe behaviour is proven by
 // the staging Human Checks TC1 to TC5.
@@ -379,6 +380,42 @@ describe("failed payments and self-serve billing", () => {
     expect(mocks.portalCreate).toHaveBeenCalledWith(
       expect.objectContaining({ customer: customerId, return_url: "https://showup.test/app/dashboard" })
     );
+  });
+});
+
+describe("Polar removed", () => {
+  it("AC-105 passes checkEnv in production with no Polar variable set", async () => {
+    // A complete production environment, with every Polar variable unset.
+    const production: Record<string, string | undefined> = {
+      POSTGRES_URL: "postgresql://uc10/prod",
+      BETTER_AUTH_SECRET: "better_auth_secret_at_least_32_chars_long",
+      NEXT_PUBLIC_APP_URL: "https://showup.test",
+      STRIPE_SECRET_KEY: "sk_test_uc10",
+      STRIPE_WEBHOOK_SECRET: "whsec_uc10",
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_uc10",
+      STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_connect_uc10",
+      STRIPE_PRICE_ID_MONTHLY: MONTHLY,
+      STRIPE_PRICE_ID_ANNUAL: ANNUAL,
+      TWILIO_ACCOUNT_SID: "AC_uc10",
+      TWILIO_AUTH_TOKEN: "tok_uc10",
+      TWILIO_PHONE_NUMBER: "+15550001111",
+      RESEND_API_KEY: "re_uc10",
+      EMAIL_FROM_ADDRESS: "noreply@example.com",
+      MANAGE_TOKEN_SECRET: "manage_token_secret_at_least_32_chars",
+      NODE_ENV: "production",
+      VERCEL_ENV: "production",
+      POLAR_ACCESS_TOKEN: undefined,
+      POLAR_WEBHOOK_SECRET: undefined,
+      POLAR_PRODUCT_ID_MONTHLY: undefined,
+      POLAR_PRODUCT_ID_ANNUAL: undefined,
+      STRIPE_MOCKED: undefined,
+      PLAYWRIGHT: undefined,
+      TWILIO_TEST_MODE: undefined,
+    };
+    for (const [key, value] of Object.entries(production)) vi.stubEnv(key, value);
+    const { checkEnv } = await import("@/lib/env");
+
+    expect(() => checkEnv()).not.toThrow();
   });
 });
 

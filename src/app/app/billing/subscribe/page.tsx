@@ -1,11 +1,9 @@
 import { redirect } from "next/navigation"
-import { eq } from "drizzle-orm"
 import { db } from "@/lib/db"
-import { getCustomerSubscriptionStatus } from "@/lib/polar"
 import { getShopByOwnerId } from "@/lib/queries/shops"
-import { shops } from "@/lib/schema"
 import { requireAuth } from "@/lib/session"
 import { getProPrices } from "@/lib/stripe-prices"
+import { syncShopSubscription } from "@/lib/stripe-subscription-events"
 import { PricingCard } from "./pricing-card"
 
 /* ---------- Variant copy ---------- */
@@ -79,20 +77,20 @@ export default async function SubscribePage() {
     redirect("/app/dashboard")
   }
 
-  // Reconciliation: if merchant was a subscriber, verify with Polar API
-  if (shop.polarCustomerId) {
-    const polarStatus = await getCustomerSubscriptionStatus(shop.polarCustomerId)
-    if (polarStatus === "active") {
-      // Polar says active — heal our DB and redirect to dashboard
-      await db
-        .update(shops)
-        .set({ subscriptionStatus: "active" })
-        .where(eq(shops.id, shop.id))
-      redirect("/app/dashboard")
+  // Heal: a missed webhook can leave a paid shop marked canceled. Ask Stripe
+  // for the stored subscription's current state before showing the paywall.
+  if (shop.stripeSubscriptionId) {
+    const subscriptionId = shop.stripeSubscriptionId
+    let healed = false
+    try {
+      const outcome = await db.transaction((tx) => syncShopSubscription(tx, subscriptionId))
+      healed = outcome?.newStatus === "active" || outcome?.newStatus === "past_due"
+    } catch (error) {
+      // Stripe or the DB failed: fall through to the paywall
+      console.error("[stripe-billing] subscribe-page heal failed", { shopId: shop.id, error })
     }
-    // If API fails (returns null) or status is not active, fall through to paywall
+    if (healed) redirect("/app/dashboard")
   }
-  // If no polarCustomerId (trial expiry, never subscribed), render paywall directly
 
   const prices = await getProPrices()
 
@@ -103,7 +101,7 @@ export default async function SubscribePage() {
   const inTrial = shop.subscriptionStatus === "trialing" && new Date() <= trialEnd
 
   // Otherwise choose by whether this merchant ever had a paid subscription
-  const variant = inTrial ? VARIANT_TRIAL : shop.polarCustomerId ? VARIANT_B : VARIANT_A
+  const variant = inTrial ? VARIANT_TRIAL : shop.stripeCustomerId ? VARIANT_B : VARIANT_A
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-al-surface-low px-4 py-12 sm:px-6 lg:px-8">
