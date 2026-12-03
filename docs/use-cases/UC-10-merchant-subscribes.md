@@ -117,7 +117,7 @@ Criteria marked DB run against the test database. Stripe calls run against a moc
 | AC-103 | Merchant sees an Upgrade link on the dashboard while the shop is in its trial. | V3 | `pnpm vitest run tests/anchored/uc-10-subscription-ui.test.tsx -t "AC-103"` |
 | AC-104 | Merchant in a trial sees immediate-charge copy, not trial-ended copy, on the subscribe page. | V3 | `pnpm vitest run tests/anchored/uc-10-subscription-ui.test.tsx -t "AC-104"` |
 | AC-105 | System passes `checkEnv` in production with no Polar variable set. | V4 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-105"` |
-| AC-106 | System source imports no Polar package. | V4 | `! grep -rE "@polar-sh" src package.json` |
+| AC-106 | System source and tests import no Polar package or module. | V4 | `! grep -rE "@polar-sh|@/lib/polar" src tests package.json` |
 | AC-107 | System sends an active or past-due shop from the subscribe page to the dashboard. | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-107"` |
 | AC-108 | System opens the Billing portal, not Checkout, when the shop already holds a live subscription. | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-108"` |
 | AC-109 | System changes no shop for an event naming a second subscription while the stored one is live. (DB) | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-109"` |

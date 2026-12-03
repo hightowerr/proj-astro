@@ -96,6 +96,9 @@ beforeEach(async () => {
   vi.stubEnv("STRIPE_PRICE_ID_MONTHLY", MONTHLY);
   vi.stubEnv("STRIPE_PRICE_ID_ANNUAL", ANNUAL);
   vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://showup.test");
+  // #167 VERIFY F1: the webhook route reads this before the mocked constructEvent
+  // runs. Stubbed here so no criterion depends on an untracked local .env file.
+  vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_uc10");
 
   mocks.userId = randomUUID();
   customerId = `cus_uc10_${randomUUID().slice(0, 8)}`;

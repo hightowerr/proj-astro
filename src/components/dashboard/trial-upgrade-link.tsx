@@ -10,6 +10,17 @@ export function trialDaysLeft(trialEndsAt: Date | null, now: Date = new Date()):
 }
 
 /**
+ * The dashboard's gate for the Upgrade link (#167 VERIFY F3): days left only
+ * for a shop still in its trial. A paid, past-due or canceled shop gets null.
+ */
+export function dashboardTrialDaysLeft(
+  shop: { subscriptionStatus: string; trialEndsAt: Date | null },
+  now: Date = new Date()
+): number | null {
+  return shop.subscriptionStatus === "trialing" ? trialDaysLeft(shop.trialEndsAt, now) : null
+}
+
+/**
  * UC-10 flow 1a: a way to subscribe while the trial runs, before bookings stop.
  * Rendered only for a trialing shop whose trial has not ended.
  */

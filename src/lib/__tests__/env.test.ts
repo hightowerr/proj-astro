@@ -177,4 +177,43 @@ describe("production mock-switch guard", () => {
       /MANAGE_TOKEN_SECRET is required in production/
     )
   })
+
+  // #167 VERIFY F2: the Stripe Price guard (UC-10). Each test enters a branch
+  // the fixtures above never reach, because they always set both Prices.
+  it.each(["STRIPE_PRICE_ID_MONTHLY", "STRIPE_PRICE_ID_ANNUAL"])(
+    "checkEnv throws on real production when %s is unset",
+    async (key) => {
+      stubAll({ ...FULL, [key]: undefined, VERCEL_ENV: "production", NODE_ENV: "production" })
+      const { checkEnv } = await loadEnv()
+
+      expect(() => checkEnv()).toThrow(new RegExp(`${key} is required in production`))
+    }
+  )
+
+  it("checkEnv only warns on Vercel Preview when both Prices are unset", async () => {
+    stubAll({
+      ...FULL,
+      STRIPE_PRICE_ID_MONTHLY: undefined,
+      STRIPE_PRICE_ID_ANNUAL: undefined,
+      VERCEL_ENV: "preview",
+      NODE_ENV: "production",
+    })
+    const { checkEnv } = await loadEnv()
+
+    expect(() => checkEnv()).not.toThrow()
+  })
+
+  it("a missing Price cannot mask the mock-switch guard (#164 F5)", async () => {
+    stubAll({
+      ...FULL,
+      STRIPE_PRICE_ID_MONTHLY: undefined,
+      STRIPE_PRICE_ID_ANNUAL: undefined,
+      VERCEL_ENV: "production",
+      NODE_ENV: "production",
+      STRIPE_MOCKED: "true",
+    })
+    const { checkEnv } = await loadEnv()
+
+    expect(() => checkEnv()).toThrow(/STRIPE_MOCKED must not be set in production/)
+  })
 })

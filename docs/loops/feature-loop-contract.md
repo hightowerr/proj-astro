@@ -25,7 +25,7 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 - Loop copy: v2.3. Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/`.
 - Waves: 4. Wave 1 = V0, wave 2 = V1, wave 3 = V2 + V3, wave 4 = V4. Critical path V0 → V1 → V2 → V4.
 - Wave base: `ba088d4` (`feat/167-stripe-billing`, the last SHAPE commit, at TRIGGER on 2026-12-03). Every Verify line and guard diffs from this base.
-- Phase: **IMPLEMENTED 2026-12-03, all four waves. VERIFY owed in a fresh session (rule 1).** V0 `fa95b30`, V1 `7c2a3ae`, V2+V3 `a4a008c`, V4 this commit. AC-90 to AC-112 pass; AC-106 is a grep. `pnpm check` 0 errors. Full suite 831 of 833, 2 pre-existing failures. Open for VERIFY: `resolve-outcomes` order-dependence (current-issues), AC-103 coverage at component level (V3 plan deviation 2). DRIFT AUDIT and RETRO follow VERIFY; RETRO applies the slices doc's architecture-context updates.
+- Phase: **VERIFY PASS WITH FLAGS 2026-12-03 (`a237ce7`, fresh session). Flags F1 to F5 fixed by the implementing session; RE-VERIFY owed in a fresh session (rule 1), then DRIFT AUDIT and RETRO.** Report: docs/shaping/stripe-billing/verify.md (Post-verify fixes section). F2 repeats #164 F6: RETRO takes it upstream as a loop signal. TC1 to TC5 BLOCKED on the owner's Stripe test-mode setup.
 - Branch: `feat/167-stripe-billing`, worked in the worktree `../proj-astro-167`. The shared checkout stays on `master`.
 - Brief: docs/shaping/stripe-billing/feature-brief.md · Spike: spike.md · Shape: stripe-billing-shape.md (A selected) · Slices: stripe-billing-slices.md · Plans: V0-plan.md to V4-plan.md
 - Use case: docs/use-cases/UC-10-merchant-subscribes.md (BR-1 to BR-15, AC-90 to AC-112, TC1 to TC5) · ADR: docs/adr/0003-stripe-billing-over-merchant-of-record.md
@@ -107,7 +107,7 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 | stripe-billing V1 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 main, 1c, 2a, 2b, 3a, 4a to 4d, 4h, 4i; AC-90 to AC-98, AC-107 to AC-112 |
 | stripe-billing V2 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 1b, 4e to 4g; AC-99 to AC-102 |
 | stripe-billing V3 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 1a; AC-103, AC-104 |
-| stripe-billing V4 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 BR-10; AC-105, AC-106 |
+| stripe-billing V4 (#167) | **`shape:approved` 2026-12-03 (owner, in session); re-approved the same day for the AC-106 SPEC EVOLUTION (#167 VERIFY F5)** — UC-10 BR-10; AC-105, AC-106 |
 | manage-link V1 (#164) | **`shape:approved` 2026-11-25 (owner, in session), re-approving the two SPEC EVOLUTION edits that DRIFT AUDIT raised.** History: reset to `shape:pending` by DRIFT AUDIT 2026-11-25. `shape:approved` 2026-11-21 (owner, in session); D1 to D4 answered; IMPLEMENT ran and VERIFY plus RE-VERIFY passed. Two SPEC EVOLUTION divergences now need the owner to re-approve UC-9: flow 2d now reads "claims no dedup key" in place of "releases the dedup key", and AC-88 joins the criteria table. Neither changes shipped behaviour. Re-approved, so the wave may close. |
 
 ### Key SHAPE finding (manage-link, #164)

@@ -41,7 +41,6 @@ vi.mock("@/lib/queries/shops", () => ({
   getShopByOwnerId: vi.fn(async () => mocks.shop),
 }));
 vi.mock("@/lib/db", () => ({ db: {} }));
-vi.mock("@/lib/polar", () => ({ getCustomerSubscriptionStatus: vi.fn(async () => null) }));
 vi.mock("@/lib/stripe", () => ({
   getStripeClient: () => ({ prices: { retrieve: mocks.pricesRetrieve } }),
 }));
@@ -116,7 +115,9 @@ describe("upgrade during the trial", () => {
   const DAY = 24 * 60 * 60 * 1000;
 
   it("AC-103 Merchant sees an Upgrade link on the dashboard while the shop is in its trial", async () => {
-    const { TrialUpgradeLink, trialDaysLeft } = await import("@/components/dashboard/trial-upgrade-link");
+    const { TrialUpgradeLink, dashboardTrialDaysLeft, trialDaysLeft } = await import(
+      "@/components/dashboard/trial-upgrade-link"
+    );
     const now = new Date("2026-12-03T12:00:00.000Z");
 
     const daysLeft = trialDaysLeft(new Date(now.getTime() + 5 * DAY), now);
@@ -129,6 +130,13 @@ describe("upgrade during the trial", () => {
     expect(screen.getByText("Free trial: 5 days left")).toBeVisible();
     // An ended trial gets no link: the dashboard renders it only for a number.
     expect(trialDaysLeft(new Date(now.getTime() - DAY), now)).toBeNull();
+
+    // #167 VERIFY F3: the dashboard's own gate. Only a shop in its trial gets days left.
+    const trialEndsAt = new Date(now.getTime() + 5 * DAY);
+    expect(dashboardTrialDaysLeft({ subscriptionStatus: "trialing", trialEndsAt }, now)).toBe(5);
+    for (const subscriptionStatus of ["active", "past_due", "canceled"]) {
+      expect(dashboardTrialDaysLeft({ subscriptionStatus, trialEndsAt }, now)).toBeNull();
+    }
   });
 
   it("AC-104 Merchant in a trial sees immediate-charge copy, not trial-ended copy, on the subscribe page", async () => {

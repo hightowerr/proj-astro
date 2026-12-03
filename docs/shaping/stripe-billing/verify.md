@@ -196,3 +196,17 @@ project. Nothing was written to the production database and no live Stripe key w
 - F4: correct the `resolve-outcomes` entry in `current-issues.md`; its fix options stand.
 - DRIFT AUDIT, then RETRO. **#167 stays OPEN until the owner runs TC1 to TC5 on staging**, which needs the
   Stripe test-mode setup first.
+
+## Post-verify fixes (implementing session, 2026-12-03)
+
+Written by the implementing session, not the verifier. Each fix needs an independent re-verify (rule 1).
+
+| Flag | Fix | Discrimination shown |
+|---|---|---|
+| F1 | `uc-10-subscription.test.ts` `beforeEach` stubs `STRIPE_WEBHOOK_SECRET` | With `STRIPE_WEBHOOK_SECRET` and `MANAGE_TOKEN_SECRET` blank: 7 failed before, 22 of 22 pass after, across both UC-10 files |
+| F2 | `env.test.ts` gains three tests: each Price unset on real production throws; both unset on Preview only warns; a missing Price cannot mask `STRIPE_MOCKED` | Guard deleted: the two "throws" tests fail. Guard moved above the mock switches: the masking test fails. Restored: 17 of 17 |
+| F3 | The gate moves into `dashboardTrialDaysLeft(shop)`; the dashboard calls it; AC-103 asserts it for `trialing`, `active`, `past_due` and `canceled` | Gate replaced with `trialDaysLeft(...) ?? 1` (link shown to every shop): AC-103 fails. Restored: passes. **Residual**: deleting the `<TrialUpgradeLink>` line from `dashboard/page.tsx` still passes AC-103; only a rendered dashboard would catch it |
+| F4 | The `resolve-outcomes` entry in `current-issues.md` is rewritten: pre-existing and flaky at the base, with the implementing session's wrong claims named | — |
+| F5 | The stale `vi.mock("@/lib/polar")` is removed. **AC-106 widened** (SPEC EVOLUTION, owner re-approved V4 in session 2026-12-03): `! grep -rE "@polar-sh\|@/lib/polar" src tests package.json` | The widened command fails on the pre-fix test file (1 match) and passes now |
+
+F6 needs no change in this wave.
