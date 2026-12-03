@@ -28,6 +28,7 @@ export function isSubscriptionEvent(event: Stripe.Event): event is SubscriptionE
 
 export type SubscriptionSyncOutcome = {
   shopId: string;
+  subscriptionId: string;
   ownerUserId: string;
   previousStatus: "trialing" | "active" | "past_due" | "canceled";
   newStatus: StoredSubscriptionStatus;
@@ -100,6 +101,7 @@ export async function syncShopSubscription(
 
   return {
     shopId: shop.id,
+    subscriptionId: subscription.id,
     ownerUserId: shop.ownerUserId,
     previousStatus: shop.subscriptionStatus,
     newStatus: mapped,

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
+import { ManageSubscriptionButton } from "@/components/billing/manage-subscription-button";
 import { PaymentsTable } from "@/components/billing/payments-table";
 import type { BillingStats } from "@/lib/queries/billing";
 import { getBillingData } from "@/lib/queries/billing";
@@ -119,6 +120,18 @@ export default async function BillingPage() {
             {shop.name}.
           </p>
         </section>
+
+        {shop.stripeCustomerId ? (
+          <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-al-surface-container-lowest p-6 shadow-[var(--al-shadow-float)]">
+            <div>
+              <h3 className="text-[15px] font-semibold text-al-on-surface">ShowUp Pro subscription</h3>
+              <p className="mt-1 text-[13.5px] text-al-on-surface-variant">
+                Update your card, download invoices, switch plan or cancel.
+              </p>
+            </div>
+            <ManageSubscriptionButton />
+          </section>
+        ) : null}
 
         <BillingSummaryCards stats={stats} currency={currency} />
 

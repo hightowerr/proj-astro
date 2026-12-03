@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Anchored test for UC-10 (Merchant subscribes to ShowUp Pro), criteria the Merchant reads. #167.
 //
-// V1: AC-111 and AC-112. V3 adds AC-103 and AC-104. Each renders the real
+// V1: AC-111 and AC-112. V3: AC-103 and AC-104. Each renders the real
 // component and asserts visible text. AC-111 pairs with AC-110, which proves on
 // the test database that the return path records the shop active with no webhook.
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -14,9 +14,13 @@ const mocks = vi.hoisted(() => ({
   pricesRetrieve: vi.fn(),
   replace: vi.fn(),
   sessionId: "cs_uc10" as string | null,
+  shop: null as unknown,
 }));
 
 vi.mock("next/navigation", () => ({
+  redirect: (url: string) => {
+    throw new Error(`REDIRECT:${url}`);
+  },
   useRouter: () => ({ replace: mocks.replace, push: vi.fn() }),
   useSearchParams: () => new URLSearchParams(mocks.sessionId ? { session_id: mocks.sessionId } : {}),
 }));
@@ -30,6 +34,14 @@ vi.mock("@/app/app/billing/subscribe/actions", () => ({
 vi.mock("next/cache", () => ({
   unstable_cache: (fn: (...args: unknown[]) => unknown) => fn,
 }));
+vi.mock("@/lib/session", () => ({
+  requireAuth: vi.fn(async () => ({ user: { id: "user_uc10", email: "uc10@example.com" } })),
+}));
+vi.mock("@/lib/queries/shops", () => ({
+  getShopByOwnerId: vi.fn(async () => mocks.shop),
+}));
+vi.mock("@/lib/db", () => ({ db: {} }));
+vi.mock("@/lib/polar", () => ({ getCustomerSubscriptionStatus: vi.fn(async () => null) }));
 vi.mock("@/lib/stripe", () => ({
   getStripeClient: () => ({ prices: { retrieve: mocks.pricesRetrieve } }),
 }));
@@ -99,3 +111,42 @@ describe("prices", () => {
     expect(screen.getByText(/billed £468 annually/)).toBeVisible();
   });
 });
+
+describe("upgrade during the trial", () => {
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it("AC-103 Merchant sees an Upgrade link on the dashboard while the shop is in its trial", async () => {
+    const { TrialUpgradeLink, trialDaysLeft } = await import("@/components/dashboard/trial-upgrade-link");
+    const now = new Date("2026-12-03T12:00:00.000Z");
+
+    const daysLeft = trialDaysLeft(new Date(now.getTime() + 5 * DAY), now);
+    expect(daysLeft).toBe(5);
+    render(<TrialUpgradeLink daysLeft={daysLeft as number} />);
+
+    const link = screen.getByRole("link", { name: "Upgrade to ShowUp Pro" });
+    expect(link).toBeVisible();
+    expect(link).toHaveAttribute("href", "/app/billing/subscribe");
+    expect(screen.getByText("Free trial: 5 days left")).toBeVisible();
+    // An ended trial gets no link: the dashboard renders it only for a number.
+    expect(trialDaysLeft(new Date(now.getTime() - DAY), now)).toBeNull();
+  });
+
+  it("AC-104 Merchant in a trial sees immediate-charge copy, not trial-ended copy, on the subscribe page", async () => {
+    mocks.shop = {
+      id: "shop_uc10",
+      subscriptionStatus: "trialing",
+      trialEndsAt: new Date(Date.now() + 5 * DAY),
+      createdAt: new Date(Date.now() - 9 * DAY),
+      polarCustomerId: null,
+      stripeCustomerId: null,
+    };
+    const { default: SubscribePage } = await import("@/app/app/billing/subscribe/page");
+
+    render(await SubscribePage());
+
+    expect(screen.getByText("Subscribe to ShowUp Pro")).toBeVisible();
+    expect(screen.getByText(/Your card is charged today and your free trial ends now\./)).toBeVisible();
+    expect(screen.queryByText(/trial has ended/i)).toBeNull();
+  });
+});
+

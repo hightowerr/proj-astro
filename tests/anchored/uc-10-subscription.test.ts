@@ -1,6 +1,6 @@
 // Anchored test for UC-10 (Merchant subscribes to ShowUp Pro), server and DB criteria. #167.
 //
-// V1: AC-90 to AC-98 and AC-107 to AC-110. These walk the real server actions,
+// V1: AC-90 to AC-98 and AC-107 to AC-110. V2: AC-99 to AC-102. These walk the real server actions,
 // the platform webhook route and the sync against the test database, with only
 // the Stripe client and the session mocked. Real Stripe behaviour is proven by
 // the staging Human Checks TC1 to TC5.
@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   checkoutRetrieve: vi.fn(),
   portalCreate: vi.fn(),
   constructEvent: vi.fn(),
+  sendEmail: vi.fn(async () => ({ success: true })),
   userId: "",
 }));
 
@@ -39,6 +40,10 @@ vi.mock("@/lib/session", async (importOriginal) => ({
   requireAuth: vi.fn(async () => ({
     user: { id: mocks.userId, email: `uc10_${mocks.userId}@example.com` },
   })),
+}));
+vi.mock("@/lib/email", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/email")>()),
+  sendEmail: mocks.sendEmail,
 }));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -319,3 +324,61 @@ describe("subscription sync", () => {
     expect((await loadShop()).subscriptionStatus).toBe("active");
   });
 });
+
+describe("failed payments and self-serve billing", () => {
+  const subscribedAs = async (status: "active" | "past_due") => {
+    await linkBillingCustomer();
+    await db
+      .update(shops)
+      .set({ subscriptionStatus: status, stripeSubscriptionId: "sub_a" })
+      .where(eq(shops.id, shopId));
+  };
+  const subjects = () =>
+    mocks.sendEmail.mock.calls.map((call) => (call as unknown as [{ subject: string }])[0].subject);
+
+  it("AC-99 records past due and sends one payment-failed email naming the pause date", async () => {
+    await subscribedAs("active");
+    stripeState.set("sub_a", subscription("sub_a", "past_due"));
+
+    await postEvent("customer.subscription.updated", subscription("sub_a", "past_due"));
+    await postEvent("customer.subscription.updated", subscription("sub_a", "past_due"));
+
+    expect((await loadShop()).subscriptionStatus).toBe("past_due");
+    expect(subjects()).toEqual(["Payment failed"]);
+    const sent = (mocks.sendEmail.mock.calls[0] as unknown as [{ text: string }])[0];
+    expect(sent.text).toMatch(/Your booking page stays live until \d{1,2} [A-Z][a-z]+ \d{4}\./);
+  });
+
+  it("AC-100 records active after past due and sends the payment-recovered email", async () => {
+    await subscribedAs("past_due");
+    stripeState.set("sub_a", subscription("sub_a", "active"));
+
+    await postEvent("customer.subscription.updated", subscription("sub_a", "active"));
+
+    expect((await loadShop()).subscriptionStatus).toBe("active");
+    expect(subjects()).toEqual(["Payment recovered"]);
+  });
+
+  it("AC-101 records canceled and sends the subscription-ended email when the subscription ends", async () => {
+    await subscribedAs("active");
+    stripeState.set("sub_a", subscription("sub_a", "canceled"));
+
+    await postEvent("customer.subscription.deleted", subscription("sub_a", "canceled"));
+
+    expect((await loadShop()).subscriptionStatus).toBe("canceled");
+    expect(subjects()).toEqual(["Subscription ended"]);
+  });
+
+  it("AC-102 opens a Stripe Billing portal session for the shop's Billing Customer", async () => {
+    await linkBillingCustomer();
+    const { openBillingPortal } = await import("@/app/app/billing/portal-actions");
+
+    const result = await openBillingPortal();
+
+    expect(result).toEqual({ url: "https://billing.stripe.test/portal" });
+    expect(mocks.portalCreate).toHaveBeenCalledWith(
+      expect.objectContaining({ customer: customerId, return_url: "https://showup.test/app/dashboard" })
+    );
+  });
+});
+

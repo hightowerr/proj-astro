@@ -43,6 +43,17 @@ const VARIANT_B: VariantCopy = {
   ctaLabel: "Reactivate my shop",
 }
 
+const VARIANT_TRIAL: VariantCopy = {
+  icon: "rocket_launch",
+  iconGradient: "linear-gradient(135deg, #d5e3ff, #a7c8ff)",
+  iconColor: "var(--al-primary)",
+  label: "YOU'RE ON A FREE TRIAL",
+  heading: "Subscribe to ShowUp Pro",
+  body: "Your card is charged today and your free trial ends now. Your shop, clients and policies carry straight over \u2014 nothing to set up again.",
+  sectionLabel: "EVERYTHING YOU'VE SET UP STAYS",
+  ctaLabel: "Subscribe now",
+}
+
 const FEATURES = [
   "Your client roster & reliability scores",
   "Deposit & cancellation policies",
@@ -85,8 +96,14 @@ export default async function SubscribePage() {
 
   const prices = await getProPrices()
 
-  // Choose variant based on whether this merchant ever had a paid subscription
-  const variant = shop.polarCustomerId ? VARIANT_B : VARIANT_A
+  // UC-10 flow 1a: a shop still in its trial reads that the charge is
+  // immediate (D2), never "Your 14-day trial has ended".
+  const trialEnd =
+    shop.trialEndsAt ?? new Date(shop.createdAt.getTime() + 14 * 24 * 60 * 60 * 1000)
+  const inTrial = shop.subscriptionStatus === "trialing" && new Date() <= trialEnd
+
+  // Otherwise choose by whether this merchant ever had a paid subscription
+  const variant = inTrial ? VARIANT_TRIAL : shop.polarCustomerId ? VARIANT_B : VARIANT_A
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-al-surface-low px-4 py-12 sm:px-6 lg:px-8">

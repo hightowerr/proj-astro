@@ -32,3 +32,18 @@
 
 - Test-mode Billing portal configured per the shape doc's owner setup (grill Q9): cancel at period end with reasons, upgrade immediate, downgrade at renewal.
 - Smart Retries on, with "cancel the subscription" after the final retry, in test and live mode.
+
+## IMPLEMENT deviations (2026-12-03)
+
+Structural only. No behaviour deviation.
+
+| # | Plan said | Code does | Why |
+|---|-----------|-----------|-----|
+| 1 | `stripe-subscription-events.ts` returns previous and new status | Also returns `subscriptionId` | The dedup key names the subscription, so a repeated sync sends nothing (BR-8) |
+| 2 | Email copy in the webhook route | `subscriptionTransitionEmail` and `sendSubscriptionTransitionEmail` in `billing-emails.ts`; the route calls one function after commit | One place owns the transition table |
+| 3 | — | `src/components/billing/manage-subscription-button.tsx` | The settings row needs a client button for the server action |
+| 4 | — | `auth.ts` drops four imports that only `sendBillingEmail` used | The function moved |
+
+## IMPLEMENT gates (2026-12-03)
+
+- AC-99 to AC-102 pass. `pnpm check` 0 errors, 2 pre-existing warnings.

@@ -27,3 +27,16 @@
 ## Note
 
 V3 and V4 both edit `subscribe/page.tsx`. V3 changes the copy only. V4 changes the heal block only.
+
+## IMPLEMENT deviations (2026-12-03)
+
+Structural only. No behaviour deviation.
+
+| # | Plan said | Code does | Why |
+|---|-----------|-----------|-----|
+| 1 | Upgrade link "beside the trial indicator" | New `TrialUpgradeLink` in the dashboard header: "Free trial: N days left · Upgrade to ShowUp Pro" | The dashboard had no visible trial indicator; `trialDay` only gates the Connect card |
+| 2 | AC-103 on the dashboard | AC-103 renders `TrialUpgradeLink` and tests `trialDaysLeft`; the dashboard renders the link only for a `trialing` shop with days left | Rendering the whole dashboard needs a dozen DB queries. VERIFY should judge whether this coverage is enough |
+
+## IMPLEMENT gates (2026-12-03)
+
+- AC-103 and AC-104 pass. `pnpm check` 0 errors, 2 pre-existing warnings.
