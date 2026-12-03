@@ -25,7 +25,7 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 - Loop copy: v2.3. Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/`.
 - Waves: 4. Wave 1 = V0, wave 2 = V1, wave 3 = V2 + V3, wave 4 = V4. Critical path V0 → V1 → V2 → V4.
 - Wave base: `ba088d4` (`feat/167-stripe-billing`, the last SHAPE commit, at TRIGGER on 2026-12-03). Every Verify line and guard diffs from this base.
-- Phase: **IMPLEMENT, wave 1 (V0).** TRIGGER 2026-12-03.
+- Phase: **IMPLEMENT, wave 2 (V1).** TRIGGER 2026-12-03. V0 DONE 2026-12-03: `db:generate` emits nothing on the unchanged schema, so no repair was needed; `pnpm check` 0 errors, 2 pre-existing warnings.
 - Branch: `feat/167-stripe-billing`, worked in the worktree `../proj-astro-167`. The shared checkout stays on `master`.
 - Brief: docs/shaping/stripe-billing/feature-brief.md · Spike: spike.md · Shape: stripe-billing-shape.md (A selected) · Slices: stripe-billing-slices.md · Plans: V0-plan.md to V4-plan.md
 - Use case: docs/use-cases/UC-10-merchant-subscribes.md (BR-1 to BR-15, AC-90 to AC-112, TC1 to TC5) · ADR: docs/adr/0003-stripe-billing-over-merchant-of-record.md
