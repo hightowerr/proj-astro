@@ -19,6 +19,19 @@ discriminated against pre-slice source). Production TC1/TC2 BLOCKED, so **#101 s
 confirms them on production. Report: `docs/shaping/signup-confirmation-email/verify.md`.
 
 ## Current state
+- Feature: stripe-billing (#167, UC-10). ShowUp Pro subscriptions move from Polar to Stripe Billing. Launch blocker.
+- Rigor: spec-anchored. Reason: subscription state gates bookings, which is payment state.
+- Surface: fullstack. Checkout and portal are Stripe-hosted; the app changes a webhook, server actions, the processing page, the pricing cards and the dashboard.
+- Loop copy: v2.3. Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/`.
+- Waves: 4. Wave 1 = V0, wave 2 = V1, wave 3 = V2 + V3, wave 4 = V4. Critical path V0 → V1 → V2 → V4.
+- Wave base: `ba088d4` (`feat/167-stripe-billing`, the last SHAPE commit, at TRIGGER on 2026-12-03). Every Verify line and guard diffs from this base.
+- Phase: **IMPLEMENT, wave 1 (V0).** TRIGGER 2026-12-03.
+- Branch: `feat/167-stripe-billing`, worked in the worktree `../proj-astro-167`. The shared checkout stays on `master`.
+- Brief: docs/shaping/stripe-billing/feature-brief.md · Spike: spike.md · Shape: stripe-billing-shape.md (A selected) · Slices: stripe-billing-slices.md · Plans: V0-plan.md to V4-plan.md
+- Use case: docs/use-cases/UC-10-merchant-subscribes.md (BR-1 to BR-15, AC-90 to AC-112, TC1 to TC5) · ADR: docs/adr/0003-stripe-billing-over-merchant-of-record.md
+- Owner inputs owed: Stripe test-mode setup before the V1 demo (Product, Prices, webhook events) and before the V2 demo (portal, retries, receipts). See the shape doc, Owner setup.
+
+### Previous wave state (stripe-billing replaced it 2026-12-03)
 - Feature: manage-link (#164 customers cannot cancel from the confirmation email or SMS).
 - Rigor: spec-anchored. Reason: a manage token is a bearer credential, which the Project Profile lists as
   `auth`, and the link opens the refund path, which is payment state.
@@ -90,11 +103,11 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 
 | Slice | Gate |
 |-------|------|
-| stripe-billing V0 (#167) | `shape:pending` — snapshot repair, prerequisite to V1 |
-| stripe-billing V1 (#167) | `shape:pending` — UC-10 main, 1c, 2a, 2b, 3a, 4a to 4d, 4h, 4i; AC-90 to AC-98, AC-107 to AC-112 |
-| stripe-billing V2 (#167) | `shape:pending` — UC-10 1b, 4e to 4g; AC-99 to AC-102 |
-| stripe-billing V3 (#167) | `shape:pending` — UC-10 1a; AC-103, AC-104 |
-| stripe-billing V4 (#167) | `shape:pending` — UC-10 BR-10; AC-105, AC-106 |
+| stripe-billing V0 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — snapshot repair, prerequisite to V1 |
+| stripe-billing V1 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 main, 1c, 2a, 2b, 3a, 4a to 4d, 4h, 4i; AC-90 to AC-98, AC-107 to AC-112 |
+| stripe-billing V2 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 1b, 4e to 4g; AC-99 to AC-102 |
+| stripe-billing V3 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 1a; AC-103, AC-104 |
+| stripe-billing V4 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 BR-10; AC-105, AC-106 |
 | manage-link V1 (#164) | **`shape:approved` 2026-11-25 (owner, in session), re-approving the two SPEC EVOLUTION edits that DRIFT AUDIT raised.** History: reset to `shape:pending` by DRIFT AUDIT 2026-11-25. `shape:approved` 2026-11-21 (owner, in session); D1 to D4 answered; IMPLEMENT ran and VERIFY plus RE-VERIFY passed. Two SPEC EVOLUTION divergences now need the owner to re-approve UC-9: flow 2d now reads "claims no dedup key" in place of "releases the dedup key", and AC-88 joins the criteria table. Neither changes shipped behaviour. Re-approved, so the wave may close. |
 
 ### Key SHAPE finding (manage-link, #164)
