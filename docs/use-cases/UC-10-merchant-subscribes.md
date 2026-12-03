@@ -1,7 +1,7 @@
 # UC-10 — Merchant subscribes to ShowUp Pro and keeps the subscription current
 
 **Rigor:** spec-anchored. **Issue:** #167. **Shaping:** [stripe-billing-shape.md](../shaping/stripe-billing/stripe-billing-shape.md).
-**Status:** Reviewed. Shape A selected by the owner on 2026-12-02, with D1 "no VAT line", D2 "charge at
+**Status:** Approved (gates `shape:approved` 2026-12-03, V4 re-approved for the AC-106 EVOLUTION). Implemented, VERIFY PASS WITH FLAGS, RE-VERIFY PASS, DRIFT AUDIT and RETRO applied 2026-12-03. TC1 to TC5 owed. Shape A selected by the owner on 2026-12-02, with D1 "no VAT line", D2 "charge at
 checkout", D3 "remove Polar code, keep the columns", D4 "cancel after about two weeks of retries", D5
 "Upgrade link in this wave". The gate lines in `docs/loops/feature-loop-contract.md` are authoritative.
 

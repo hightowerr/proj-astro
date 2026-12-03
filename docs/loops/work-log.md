@@ -2633,3 +2633,13 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Hygiene**: 6 mutations across 3 files, each reverted with `git checkout --`; `git status` and `git diff HEAD` empty after every one and at the end. No throwaway test file needed. Nothing changed permanently.
 - **Owed**: DRIFT AUDIT, then RETRO. #167 stays OPEN until the owner runs TC1 to TC5 on staging. F2's root cause stays a loop-level signal (#164 F6 on new code) for RETRO.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0. No behaviour deviation, so rule 5 does not fire.
+
+## [2026-12-03] drift audit + retro | stripe-billing (#167) — LOOP COMPLETE on the code
+
+- **Picked up**: VERIFY PASS WITH FLAGS (`a237ce7`), fixed F1 to F5 (`a6a6f69`), RE-VERIFY PASS (`e1de0c7`).
+- **Fixes**: F1 webhook secret stubbed in UC-10; F2 three env tests pin the Price guard; F3 `dashboardTrialDaysLeft` extracted and asserted by AC-103; F4 my wrong `resolve-outcomes` claims corrected; F5 stale Polar mock removed and AC-106 widened (owner re-approved V4 in session). Discrimination shown for each.
+- **DRIFT AUDIT**: 20 divergences, 19 PLAN and 1 SPEC; 18 EVOLUTION, 2 SHORTCUT (10 percent). P9: price errors do not reach Sentry, open in current-issues. P15: AC-103 component-only, returned to IMPLEMENT via F3.
+- **RETRO**: architecture-context and env-setup rewritten for Stripe Billing (state machine, stack, webhooks, env, invariants 20/23/24/41/42). Pattern record-current-state-not-the-event. Reuses recorded. LOOP friction (env guards ride the ambient env, second wave running) copied upstream. Two shaping heuristics. drizzle snapshot gap logged as PROJECT friction.
+- **Could not resolve**: TC1 to TC5 need the owner's Stripe test-mode setup and staging. #167 stays OPEN.
+- **Owed**: owner merges `feat/167-stripe-billing`; Stripe setup; TC1 to TC5; live setup and TC4; remove Polar vars from Vercel.
+- **Ambiguity stops**: 0.

@@ -61,7 +61,7 @@ on 2026-12-02.
 | A1.2 | 🟡 Charge at checkout. Pass no `trial_end`, so Stripe creates no trial (D2). Prices are tax-exclusive with no tax rate (D1) | |
 | A1.3 | Reuse one Stripe Customer per shop; store `stripe_customer_id` and `stripe_subscription_id` on `shops` | |
 | A1.4 | Success URL stays `/app/billing/processing`, which polls the stored status as now | |
-| A1.6 | 🟡 `getProPrices()`: read amount and currency of both Stripe Prices, cached for one hour. The subscribe card and the landing pricing section render from it; no price is hard-coded. On a Stripe error the landing page hides the amount and logs to Sentry (grill Q8) | |
+| A1.6 | 🟡 `getProPrices()`: read amount and currency of both Stripe Prices, cached for one hour. The subscribe card and the landing pricing section render from it; no price is hard-coded. On a Stripe error the landing page hides the amount and logs to the console; no Sentry capture yet (grill Q8; DRIFT P9) | |
 | A1.7 | 🟡 Pricing card states "Save £120 a year" on annual and "14-day money-back guarantee" under the annual price (grill Q9, BR-14) | |
 | A1.5 | 🟡 One live subscription per shop: the subscribe page sends an active or past-due shop to the dashboard; the checkout action opens the portal when the Billing Customer already holds a live subscription; the webhook ignores a second subscription while the stored one is live (grill Q3) | |
 | **A2** | **Webhook intake on `/api/stripe/webhook`** | |

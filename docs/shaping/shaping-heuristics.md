@@ -51,3 +51,20 @@ every message sent, which made a stated postcondition false.
 
 **The test**: for each new value in a message, ask "which tables keep a copy of this body, and who can
 read them?" Decide the answer at SHAPE, not at VERIFY.
+
+## Grep every place a customer reads a number the wave touches
+
+#167 found three different prices for one product — £49 on the landing page, $49 in the app, £40 charged —
+only because a grill question asked which price was real. Each was hard-coded in its own file.
+
+**The test**: at SHAPE, for every amount, date or limit the feature charges or enforces, list every file
+that displays it. If more than one source exists, a slice makes the provider the single source.
+
+## Grill the shape from the customer's outcome, not the mechanism
+
+The #167 shape passed its fit check, yet a grill from "what does the merchant get out of it" found five
+gaps: a double subscription, a paid-but-locked race, no receipts, three prices and stranded trials. Every
+acceptance criterion had tested a write the System made, none what the Merchant saw.
+
+**The test**: before approval, write at least one criterion per use case in the form "Merchant sees ..."
+or "Customer receives ...", verified on the rendered page or the sent message.
