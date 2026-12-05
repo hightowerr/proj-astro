@@ -138,3 +138,22 @@ unfinished draft fail the test suite. Cost: two small dependencies (`react-markd
 | N3 | `assertPublishable(text)` | Throws on placeholder, REVIEW or DRAFT | — |
 | N4 | `SUPPORT_EMAIL` constant | `support@showup.dev`, used by U3 and U6 | — |
 | N5 | `sitemap.ts` | Adds the three routes | — |
+
+## Gate review — mental models, 2026-12-05
+
+Three models from the Mental Models library, applied to the V1 to V3 plans and specs before approval.
+Amendments marked **applied** are already in the plans and specs.
+
+| # | Model | Finding | Amendment |
+|---|-------|---------|-----------|
+| I1 | Inversion | The planned guard matched only upper-case placeholders. Against the real drafts it missed `[90]` ×4, `[2]`, two `[REGION — …]` and `[ICO REGISTRATION NUMBER]`, which wraps a line. "[90] days" would have gone live | **Applied:** reject any bracketed text that is not a Markdown link, across line breaks; fixtures cover each missed shape |
+| I2 | Inversion | The pages read files with `fs`. If a route ever renders at request time on Vercel, the files may be missing from the function bundle and the page 500s | **Applied:** `force-static`; VERIFY confirms the build marks both routes static |
+| I3 | Inversion | Nobody flips `status: published`, so go-live ships with the footer still 404 | **Owner:** add "both files `status: published`" to #174 step 0 |
+| I4 | Inversion | `/contact` links `/privacy#11-your-rights`; a hand-typed id breaks silently if the heading changes | **Applied:** one `slugifyHeading`; AC-LP-12 follows the link to the heading |
+| M1 | Map is not the territory | Support email and reply time live in two places: the Markdown and the `support.ts` constant | **Applied:** `{{support_email}}` and `{{support_reply_time}}` tokens filled from the constant; an unreplaced token fails the guard |
+| M2 | Map is not the territory | The privacy policy claims "strictly necessary cookies only" and a sub-processor list. A later analytics package or new provider would make it false with every test green | **Owner decides:** add AC-LP-13, a tripwire test that fails when `package.json` gains an analytics or tracking package, naming the policy section to update |
+| S1 | Second-order | The sitemap would list `/terms` and `/privacy` while they 404, so search engines index the 404s | **Applied:** list a legal page only when published |
+| S2 | Second-order | The terms promise 30 days' email notice of changes, but nothing records which version a merchant accepted, or can email every merchant | **Owner decides:** a follow-up issue after launch (record the terms version at sign-up; a change-notice email) |
+| S3 | Second-order (criterion-must-walk-the-defect-path) | AC-LP-05 checked the real files, which are drafts, so it passed vacuously | **Applied:** AC-LP-05 now renders a published fixture with a placeholder and expects a refusal |
+
+Verdict: approve V1 to V3 once M2 and S2 are decided. I3 is a one-line edit to #174.
