@@ -14,3 +14,21 @@
 | `src/app/sitemap.ts` | Add `/contact`; add `/terms` and `/privacy` **only when their file is published**, so search engines never index a 404 (gate review S1) |
 | `tests/anchored/legal-pages.test.tsx` | AC-LP-01 to AC-LP-06 and AC-LP-13; fixtures under `tests/fixtures/legal/` |
 | (AC-LP-13) | A tripwire test: reads `package.json` dependencies against a list of analytics, tracking and session-replay packages (Vercel Analytics and Speed Insights, PostHog, Google Analytics, Segment, Mixpanel, Amplitude, Hotjar, Microsoft Clarity, FullStory). A match fails with a message naming privacy policy § 6 Cookies and § 7 sub-processors (gate review M2) |
+
+## IMPLEMENT deviations (2026-12-05)
+
+Structural only. No behaviour deviation.
+
+| # | Plan said | Code does | Why |
+|---|-----------|-----------|-----|
+| 1 | `loadLegalDocument(name)` reads the content folder | It reads `legalDir()`, which honours a `LEGAL_CONTENT_DIR` override | Tests serve fixture files from a temp folder; mocking `node:fs` under `vi.resetModules` was unreliable. Production never sets it |
+| 2 | `slugifyHeading` in `legal-documents.ts` | In `src/lib/legal-slug.ts`, with `PRIVACY_RIGHTS_HREF`; re-exported from `legal-documents.ts` | Next.js forbids extra exports from a page file, and the link must not pull `node:fs` into a client bundle |
+| 3 | — | Tables render inside a horizontally scrolling wrapper | Wide tables stay readable on a phone (R7) |
+| 4 | — | GFM turns the support email in the text into a mailto link | `remark-gfm` autolinks; AC-LP-01 asserts the link |
+
+## IMPLEMENT gates (2026-12-05)
+
+- AC-LP-01 to AC-LP-08, AC-LP-10 to AC-LP-13 pass; AC-LP-09's grep exits 0.
+- `pnpm check` 0 errors, 2 pre-existing warnings.
+- `next build` (POSTGRES_URL set to the test database): exit 0; `/terms`, `/privacy`, `/contact` and `/sitemap.xml` are static (gate review I2).
+- Full suite 846 of 849. The 3 failures are pre-existing on `master` (`appointments/route`, `email-template-rendering`, and the `resolve-outcomes` flake, #167 VERIFY F-A).

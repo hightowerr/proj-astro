@@ -2643,3 +2643,11 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: TC1 to TC5 need the owner's Stripe test-mode setup and staging. #167 stays OPEN.
 - **Owed**: owner merges `feat/167-stripe-billing`; Stripe setup; TC1 to TC5; live setup and TC4; remove Polar vars from Vercel.
 - **Ambiguity stops**: 0.
+
+## [2026-12-05] shape + implement | legal-pages (#175) — IMPLEMENTED, VERIFY owed
+
+- **Picked up**: footer `/terms`, `/privacy`, `/contact` 404; no terms at sign-up; no privacy notice on the booking page; wrong support address. Drafts from the same day in `docs/legal/`.
+- **SHAPE**: spike S1 to S7; Shape B (Markdown rendered at build); D1 review first, D2 contact page, D3 passive sign-up line, D4 short booking notice. Gate review with three mental models: 9 findings, 7 applied, M2 and S2 approved by the owner (AC-LP-13; follow-up #176). The guard pattern would have missed 8 of 14 real placeholders (I1).
+- **IMPLEMENT**: publish switch (`status: draft|published`), guard, renderer, routes, contact page, support constant and tokens, sitemap, sign-up line, booking notice. AC-LP-01 to 13 pass; `next build` static; full suite 846/849 with only pre-existing failures.
+- **Could not resolve**: the content stays draft until the owner fills placeholders, registers with the ICO and gets the review (#174 step 0).
+- **Ambiguity stops**: 0.

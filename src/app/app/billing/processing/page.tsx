@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
+import { SUPPORT_EMAIL } from "@/lib/support"
 import { confirmCheckoutSession, getSubscriptionStatus } from "./actions"
 
 const POLL_INTERVAL = 2_000
@@ -234,7 +235,7 @@ function FallbackState({
         </span>
         <span className="text-[13px] text-al-on-surface-variant">
           Still stuck?{" "}
-          <a href="mailto:support@showup.app" className="font-bold">
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="font-bold">
             Contact support
           </a>{" "}
           and we&rsquo;ll sort it out.

@@ -1,7 +1,7 @@
 # Feature Loop Contract
 
 ## Goal
-**Next wave, SHAPE in progress 2026-12-05: legal-pages (#175), go-live gate 04.** `/terms`, `/privacy` and `/contact` 404; no terms at sign-up; no privacy notice on the booking page. Gates approved 2026-12-05 after the gate review. **TRIGGER 2026-12-05; IMPLEMENT V1 to V3 (one wave) on `feat/legal-pages`, worktree `../proj-astro-legal`.** Wave base: the commit that recorded this line. Docs: `docs/shaping/legal-pages/`.
+**Next wave, SHAPE in progress 2026-12-05: legal-pages (#175), go-live gate 04.** `/terms`, `/privacy` and `/contact` 404; no terms at sign-up; no privacy notice on the booking page. Gates approved 2026-12-05 after the gate review. **TRIGGER 2026-12-05, wave base `984707d`. IMPLEMENTED 2026-12-05 (V1 to V3, one wave): AC-LP-01 to 13 pass, static build confirmed, 6 structural deviations, 0 behaviour. VERIFY owed in a fresh session: `docs/shaping/legal-pages/verify-prompt.md`.** Content files stay `status: draft` until the owner's review (D1). Docs: `docs/shaping/legal-pages/`.
 
 **Next wave, SHAPE complete 2026-12-02: stripe-billing (#167, UC-10), launch blocker.** Polar denied payment
 access, so ShowUp Pro moves to Stripe Billing. Shape A, slices V0 to V4 in `docs/shaping/stripe-billing/`.

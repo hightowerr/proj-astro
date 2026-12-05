@@ -9,3 +9,10 @@
 | `src/app/app/billing/processing/page.tsx` | Mailto uses `SUPPORT_EMAIL` |
 | `src/app/contact/page.tsx` (anchor) | Build the rights link with the same `slugifyHeading` the renderer uses, never a hand-typed id (gate review I4) |
 | `tests/anchored/legal-pages.test.tsx` | AC-LP-07, AC-LP-08, AC-LP-12 |
+
+## IMPLEMENT deviations (2026-12-05)
+
+| # | Plan said | Code does | Why |
+|---|-----------|-----------|-----|
+| 1 | The rights link built from `slugifyHeading` in the page | `PRIVACY_RIGHTS_HREF` lives in `src/lib/legal-slug.ts` | Next.js page files may not export extra names |
+| 2 | — | The page tells customers to contact the business about the appointment itself | Matches terms Part B; saves a support round trip |

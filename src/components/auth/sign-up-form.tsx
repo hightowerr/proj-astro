@@ -198,6 +198,19 @@ export function SignUpForm() {
         {isPending ? "Creating account..." : "Create account"}
       </button>
 
+      {/* #175 D3: a passive agreement line, before the account exists. */}
+      <p className="text-center text-xs text-muted-foreground">
+        By creating an account you agree to the{" "}
+        <Link href="/terms" target="_blank" className="underline">
+          Terms of Service
+        </Link>{" "}
+        and{" "}
+        <Link href="/privacy" target="_blank" className="underline">
+          Privacy Policy
+        </Link>
+        .
+      </p>
+
       {/* UC-5 BR-8: set the expectation before submit. Sign-up takes the merchant
           straight to the dashboard (no verification gate), so this is the only
           place to tell them an email is coming. */}
