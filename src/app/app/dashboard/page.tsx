@@ -8,6 +8,7 @@ import { DashboardSearch } from "@/components/dashboard/dashboard-search";
 import { SummaryCards } from "@/components/dashboard/summary-cards";
 import { TierDistributionChart } from "@/components/dashboard/tier-distribution-chart";
 import { TransferHeldCard } from "@/components/dashboard/transfer-held-card";
+import { TrialUpgradeLink, dashboardTrialDaysLeft } from "@/components/dashboard/trial-upgrade-link";
 import { db } from "@/lib/db";
 import { getDashboardDailyLog, getDashboardData } from "@/lib/queries/dashboard";
 import { appointments } from "@/lib/schema";
@@ -171,6 +172,8 @@ export default async function DashboardPage({
     </nav>
   );
 
+  const daysLeft = dashboardTrialDaysLeft(shop);
+
   const pageHeader = (
     <section className="space-y-4">
       <div className="space-y-2">
@@ -179,6 +182,7 @@ export default async function DashboardPage({
           Monitor high-risk appointments and upcoming reliability trends for {shop.name}.
         </p>
       </div>
+      {daysLeft !== null ? <TrialUpgradeLink daysLeft={daysLeft} /> : null}
       <DashboardSearch />
       {tabSwitcher}
     </section>

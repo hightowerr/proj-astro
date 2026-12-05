@@ -224,8 +224,14 @@ export const shops = pgTable(
     }),
     subscriptionStatus: subscriptionStatusEnum('subscription_status').default('trialing').notNull(),
     trialEndsAt: timestamp('trial_ends_at', { withTimezone: true }),
+    // Unused since #167 V4 (Polar removed). Drop after the first live Stripe renewal (D3).
     polarCustomerId: text('polar_customer_id'),
     lastWebhookEventAt: timestamp('last_webhook_event_at', { withTimezone: true }),
+    // Stripe Billing (UC-10). The Billing Customer is the merchant's record on
+    // ShowUp's own Stripe account; unrelated to `stripeAccountId`, which is the
+    // merchant's Connected Account for deposits.
+    stripeCustomerId: text('stripe_customer_id'),
+    stripeSubscriptionId: text('stripe_subscription_id'),
   },
   (table) => [
     uniqueIndex("shops_owner_user_id_unique").on(table.ownerUserId),
@@ -237,6 +243,12 @@ export const shops = pgTable(
     uniqueIndex("shops_polar_customer_id_unique")
       .on(table.polarCustomerId)
       .where(sql`${table.polarCustomerId} IS NOT NULL`),
+    uniqueIndex("shops_stripe_customer_id_unique")
+      .on(table.stripeCustomerId)
+      .where(sql`${table.stripeCustomerId} IS NOT NULL`),
+    uniqueIndex("shops_stripe_subscription_id_unique")
+      .on(table.stripeSubscriptionId)
+      .where(sql`${table.stripeSubscriptionId} IS NOT NULL`),
   ]
 );
 
@@ -1092,6 +1104,7 @@ export const processedStripeEvents = pgTable("processed_stripe_events", {
     .notNull(),
 });
 
+// Unused since #167 V4 (Polar removed). Drop after the first live Stripe renewal (D3).
 export const processedPolarEvents = pgTable("processed_polar_events", {
   id: text("id").primaryKey(),
   processedAt: timestamp("processed_at", { withTimezone: true })

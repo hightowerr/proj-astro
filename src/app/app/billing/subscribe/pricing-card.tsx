@@ -1,24 +1,26 @@
 "use client"
 
 import { useState } from "react"
+import { formatAmount } from "@/lib/pro-price-format"
+import type { ProPrices } from "@/lib/stripe-prices"
 import { cn } from "@/lib/utils"
 import { CheckoutButton } from "./checkout-button"
 
-const MONTHLY_PRICE = 49
-const ANNUAL_MONTHLY_PRICE = 39
-const ANNUAL_TOTAL = 468
-const SAVE_PCT = 20
-
 interface PricingCardProps {
   ctaLabel: string
+  /** From the Stripe Prices Checkout charges (UC-10 BR-13); null hides the amount. */
+  prices: ProPrices | null
 }
 
-export function PricingCard({ ctaLabel }: PricingCardProps) {
+export function PricingCard({ ctaLabel, prices }: PricingCardProps) {
   const [isAnnual, setIsAnnual] = useState(true)
 
-  const price = isAnnual ? ANNUAL_MONTHLY_PRICE : MONTHLY_PRICE
+  const symbol = prices?.currencySymbol ?? ""
+  const price = prices ? (isAnnual ? prices.annualPerMonth : prices.monthly) : null
   const billedNote = isAnnual
-    ? `Billed $${ANNUAL_TOTAL}/year`
+    ? prices
+      ? `Billed ${symbol}${formatAmount(prices.annual)}/year`
+      : "Billed yearly"
     : "Billed monthly"
 
   return (
@@ -56,26 +58,35 @@ export function PricingCard({ ctaLabel }: PricingCardProps) {
                 : "bg-al-surface-container text-al-on-surface-variant",
             )}
           >
-            Save {SAVE_PCT}%
+            {prices ? `Save ${prices.savePercent}%` : "Save"}
           </span>
         </button>
       </div>
 
       {/* Price */}
-      <div className="mb-1.5 flex items-baseline gap-1">
-        <span className="font-mono text-[46px] font-extrabold leading-none tracking-tight text-al-primary tabular-nums">
-          ${price}
-        </span>
-        <span className="text-base font-semibold text-al-on-surface-variant">
-          /mo
-        </span>
-      </div>
-      <div className="mb-6 text-[13px] text-al-on-surface-variant">
+      {price !== null ? (
+        <div className="mb-1.5 flex items-baseline gap-1">
+          <span className="font-mono text-[46px] font-extrabold leading-none tracking-tight text-al-primary tabular-nums">
+            {symbol}
+            {formatAmount(price)}
+          </span>
+          <span className="text-base font-semibold text-al-on-surface-variant">
+            /mo
+          </span>
+        </div>
+      ) : null}
+      <div className={cn("text-[13px] text-al-on-surface-variant", isAnnual ? "mb-1" : "mb-6")}>
         {billedNote}
       </div>
+      {isAnnual ? (
+        <div className="mb-6 text-[13px] font-semibold text-[#0e7a55]">
+          {prices ? `Save ${symbol}${formatAmount(prices.annualSaving)} a year · ` : ""}
+          14-day money-back guarantee
+        </div>
+      ) : null}
 
       {/* CTA */}
-      <CheckoutButton label={ctaLabel} slug={isAnnual ? "showup-pro-annual" : "showup-pro-monthly"} />
+      <CheckoutButton label={ctaLabel} plan={isAnnual ? "annual" : "monthly"} />
 
       {/* Trust line */}
       <div className="mt-4 flex items-center justify-center gap-[7px]">

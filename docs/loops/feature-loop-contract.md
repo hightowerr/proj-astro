@@ -1,6 +1,10 @@
 # Feature Loop Contract
 
 ## Goal
+**Next wave, SHAPE complete 2026-12-02: stripe-billing (#167, UC-10), launch blocker.** Polar denied payment
+access, so ShowUp Pro moves to Stripe Billing. Shape A, slices V0 to V4 in `docs/shaping/stripe-billing/`.
+All five gates read `shape:pending`. TRIGGER sets the wave base. manage-link (#164) staging checks still carry.
+
 Let a customer reach the cancel control from the confirmation email and SMS (#164, launch-readiness gate 03),
 at any time before the appointment, with manage tokens still hashed at rest. The owner ruled on 2026-11-13
 that #164 blocks launch. SHAPE complete 2026-11-21, Shape B recommended, spec-anchored rigor.
@@ -15,6 +19,19 @@ discriminated against pre-slice source). Production TC1/TC2 BLOCKED, so **#101 s
 confirms them on production. Report: `docs/shaping/signup-confirmation-email/verify.md`.
 
 ## Current state
+- Feature: stripe-billing (#167, UC-10). ShowUp Pro subscriptions move from Polar to Stripe Billing. Launch blocker.
+- Rigor: spec-anchored. Reason: subscription state gates bookings, which is payment state.
+- Surface: fullstack. Checkout and portal are Stripe-hosted; the app changes a webhook, server actions, the processing page, the pricing cards and the dashboard.
+- Loop copy: v2.3. Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/`.
+- Waves: 4. Wave 1 = V0, wave 2 = V1, wave 3 = V2 + V3, wave 4 = V4. Critical path V0 → V1 → V2 → V4.
+- Wave base: `ba088d4` (`feat/167-stripe-billing`, the last SHAPE commit, at TRIGGER on 2026-12-03). Every Verify line and guard diffs from this base.
+- Phase: **LOOP COMPLETE on the code 2026-12-03. Clear to merge.** VERIFY PASS WITH FLAGS (`a237ce7`), flags F1 to F5 fixed (`a6a6f69`), RE-VERIFY PASS (`e1de0c7`), DRIFT AUDIT (20 divergences, 2 SHORTCUT, 10 percent) and RETRO applied. **#167 stays OPEN until the owner sets up Stripe test mode and runs TC1 to TC5 on staging, then TC4 on production.**
+- Branch: `feat/167-stripe-billing`, worked in the worktree `../proj-astro-167`. The shared checkout stays on `master`.
+- Brief: docs/shaping/stripe-billing/feature-brief.md · Spike: spike.md · Shape: stripe-billing-shape.md (A selected) · Slices: stripe-billing-slices.md · Plans: V0-plan.md to V4-plan.md
+- Use case: docs/use-cases/UC-10-merchant-subscribes.md (BR-1 to BR-15, AC-90 to AC-112, TC1 to TC5) · ADR: docs/adr/0003-stripe-billing-over-merchant-of-record.md
+- Owner inputs owed: Stripe test-mode setup before the V1 demo (Product, Prices, webhook events) and before the V2 demo (portal, retries, receipts). See the shape doc, Owner setup.
+
+### Previous wave state (stripe-billing replaced it 2026-12-03)
 - Feature: manage-link (#164 customers cannot cancel from the confirmation email or SMS).
 - Rigor: spec-anchored. Reason: a manage token is a bearer credential, which the Project Profile lists as
   `auth`, and the link opens the refund path, which is payment state.
@@ -86,6 +103,11 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 
 | Slice | Gate |
 |-------|------|
+| stripe-billing V0 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — snapshot repair, prerequisite to V1 |
+| stripe-billing V1 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 main, 1c, 2a, 2b, 3a, 4a to 4d, 4h, 4i; AC-90 to AC-98, AC-107 to AC-112 |
+| stripe-billing V2 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 1b, 4e to 4g; AC-99 to AC-102 |
+| stripe-billing V3 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 1a; AC-103, AC-104 |
+| stripe-billing V4 (#167) | **`shape:approved` 2026-12-03 (owner, in session); re-approved the same day for the AC-106 SPEC EVOLUTION (#167 VERIFY F5)** — UC-10 BR-10; AC-105, AC-106 |
 | manage-link V1 (#164) | **`shape:approved` 2026-11-25 (owner, in session), re-approving the two SPEC EVOLUTION edits that DRIFT AUDIT raised.** History: reset to `shape:pending` by DRIFT AUDIT 2026-11-25. `shape:approved` 2026-11-21 (owner, in session); D1 to D4 answered; IMPLEMENT ran and VERIFY plus RE-VERIFY passed. Two SPEC EVOLUTION divergences now need the owner to re-approve UC-9: flow 2d now reads "claims no dedup key" in place of "releases the dedup key", and AC-88 joins the criteria table. Neither changes shipped behaviour. Re-approved, so the wave may close. |
 
 ### Key SHAPE finding (manage-link, #164)
@@ -214,6 +236,13 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 ## Timeline
 | Date | Wave | Phase | Duration | Notes |
 |------|------|-------|----------|-------|
+| 2026-12-03 | 1-4 | RETRO | one session | stripe-billing (#167). Applied the queued updates: architecture-context stack row, diagram, webhooks line, Subscription Status state machine rewritten for Stripe Billing, env rows, invariants 20/23/24 rewritten and 41/42 added; env-setup boot keys and platform webhook events. 1 new pattern (record-current-state-not-the-event), 2 reuses recorded (extract-for-testability, spike-first-shaping). 1 LOOP friction copied upstream (env-guard criteria ride ambient env; second occurrence after #164 F6/F7). 2 shaping heuristics added. |
+| 2026-12-03 | 1-4 | DRIFT AUDIT | one session | stripe-billing (#167) at `e1de0c7`. **20 divergences: 19 PLAN, 1 SPEC. 18 EVOLUTION, 2 SHORTCUT, 10 percent.** P9 (price errors miss Sentry) open in current-issues; P15 (AC-103) returned to IMPLEMENT via F3. S1 is the AC-106 widening, owner re-approved. Report: docs/signals/drift/stripe-billing-wave-all.md. |
+| 2026-12-03 | 1-4 | RE-VERIFY | fresh session | stripe-billing (#167) at `a6a6f69`: **PASS**. 23 of 23 criteria; F1 to F5 closed; F3 residual acceptable (typecheck catches a bare deletion). |
+| 2026-12-03 | 1-4 | VERIFY fix | one session | stripe-billing (#167) flags F1 to F5 at `a6a6f69`, discrimination shown for each. F4 corrected the implementing session's wrong resolve-outcomes claims. |
+| 2026-12-03 | 1-4 | VERIFY | fresh session | stripe-billing (#167) at `43e4a8a`: **PASS WITH FLAGS**. 23 of 23 criteria, 8 mutations discriminate, 5 adversarial checks hold. F1 to F6. TC1 to TC5 BLOCKED on owner Stripe setup. |
+| 2026-12-03 | 1-4 | IMPLEMENT | one session | stripe-billing (#167): V0 `fa95b30`, V1 `7c2a3ae`, V2+V3 `a4a008c`, V4 `b0c2b97`. 17 structural deviations, 0 behaviour. |
+| 2026-12-02 | — | SHAPE + grill | one session | stripe-billing (#167): Polar denied payment access; Shape A, UC-10, slices V0 to V4; grill Q1 to Q9 added BR-11 to BR-15 and AC-107 to AC-112; ADR-0003. |
 | 2026-11-25 | 1 | RETRO | one session | manage-link (#164). Applied all three queued architecture updates: invariant 40 (a manage link derives from the appointment id, nothing raw is stored, build before the dedup claim, redact the stored copy), the `MANAGE_TOKEN_SECRET` row and rotation note in `architecture-context.md` §9 and `env-setup.md`, and the resume-route row in `app-breadboard.md`. **2 patterns extracted** (`derive-the-credential-from-a-stable-id`, `redact-the-stored-copy-not-the-sent-one`), **3 reuses recorded** (`pin-the-guarantee-not-the-fields`, `planned-divergence-in-slice-plan`, `spike-first-shaping`), **3 patterns promoted to skills** — the promotion step had never fired before, so a backlog had built up. **2 LOOP friction signals copied upstream** as `proj-astro--anchored-only-gate-hides-unit-regressions.md` and `proj-astro--fix-invalidated-its-own-evidence.md`. Created `docs/shaping/shaping-heuristics.md` with H1 to H3. CLAUDE.md 72 lines, under the 150 budget. |
 | 2026-11-25 | 1 | DRIFT AUDIT | one session | manage-link (#164) at `0f545bb`. **14 divergences: 11 PLAN, 3 SPEC. 13 EVOLUTION, 1 SHORTCUT, 7 percent** — under the 50 percent threshold. Plan edits applied, because plans adapt to code. The one shortcut, P6, leaves `bookingUrl` in both reminder senders' parameter types, ignored inside; logged to `current-issues.md`. Two SPEC EVOLUTION divergences: flow 2d said the System "releases the dedup key" when it claims none, and AC-88 joined the criteria table. UC-9 moved to Status Reviewed and the gate reset to `shape:pending`; **the owner re-approved the same day**. No return to VERIFY. Signal: `docs/signals/drift/manage-link-wave-1.md`. |
 | 2026-11-25 | 1 | RE-VERIFY fix | one session | manage-link (#164) flags F6 and F7. The F5 evidence sentence was wrong: the same 15 of 15 passed at `6b9cdad`, because the owner set `MANAGE_TOKEN_SECRET` in `.env.local` and neither test file stubbed it, so both guards' falsy branch became unreachable. Stubbed the key in `REQUIRED` and `FULL`, stopped `VERCEL_ENV` leaking in `instrumentation.test.ts`, and added two tests that pin the predicate with the secret **absent**. **Three mutations each turn the new test red**, including the wholesale `6b9cdad` revert that previously stayed green. Commit `0f545bb`. |

@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { authClient } from "@/lib/auth-client"
+import { openBillingPortal } from "@/app/app/billing/portal-actions"
 
 const DISMISS_KEY = "past-due-banner-dismissed"
 
@@ -22,10 +22,15 @@ export function PastDueBanner() {
   async function handleUpdatePayment() {
     setPending(true)
     try {
-      await authClient.customer.portal()
+      const result = await openBillingPortal()
+      if ("url" in result) {
+        window.location.href = result.url
+        return
+      }
     } catch {
-      setPending(false)
+      // Fall through: the button returns to idle
     }
+    setPending(false)
   }
 
   return (
