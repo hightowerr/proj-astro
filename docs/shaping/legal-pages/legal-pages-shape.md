@@ -1,6 +1,6 @@
 # Shaping — publish terms, privacy and contact pages (#175)
 
-**Status:** SHAPE in progress, 2026-12-05. **Shape B recommended, owner to confirm.** Decisions D1 to D4 owed.
+**Status:** SHAPE complete 2026-12-05. **Shape B selected (owner).** D1 to D4 answered with the defaults. Slices V1 to V3 in [legal-pages-slices.md](./legal-pages-slices.md); specs in [specs/](./specs/). Gates read `shape:pending`.
 **Rigor:** spec-first. Static content and links. No payment state, tenancy, availability or auth logic changes; the sign-up line is copy, not an auth rule.
 
 ## Source
@@ -62,7 +62,7 @@ Drafts: `docs/legal/terms-of-service.md`, `docs/legal/privacy-policy.md`, `docs/
 | **B2** | **`LegalDocument` server component**: reads a content file at build, renders it with `react-markdown` and `remark-gfm` (tables), styled with a small `legal-prose` CSS block using `--al-*` tokens; a heading anchor per section | |
 | **B3** | **Routes**: `/terms` and `/privacy` render B2 with page metadata; static, no data fetch | |
 | **B4** | **`/contact`**: `support@showup.dev`, what to contact about, reply time, link to the privacy rights section | |
-| **B5** | **Publish guard**: a test fails when either published file contains a `[UPPER CASE]` placeholder, `REVIEW`, or `DRAFT` | |
+| **B5** | 🟡 **Publish switch and guard**: each file starts with `status: draft` or `status: published`. A draft renders not-found, as today, so merging is safe before review. `assertPublishable` rejects a published file holding a `[UPPER CASE]` placeholder, `REVIEW` or `DRAFT`; the page calls it, and a test runs it over the real files | |
 | **B6** | **Sign-up**: a line under the create-account button linking the terms and privacy policy (D3 decides passive line or checkbox) | |
 | **B7** | **Booking page**: a line near the submit button: "Your booking is with {shop}. ShowUp handles your details for them — Privacy · Terms" | |
 | **B8** | **Support address**: processing-page mailto to `support@showup.dev`; one `SUPPORT_EMAIL` constant used by B4 and the mailto | |
@@ -102,14 +102,14 @@ Drafts: `docs/legal/terms-of-service.md`, `docs/legal/privacy-policy.md`, `docs/
 **Shape B.** It publishes the reviewed text verbatim, keeps wording in two Markdown files, and B5 makes an
 unfinished draft fail the test suite. Cost: two small dependencies (`react-markdown`, `remark-gfm`).
 
-## Decisions owed (ask before slicing)
+## Decisions — answered 2026-12-05 (owner)
 
-| # | Decision | Default if the owner agrees |
-|---|----------|-----------------------------|
-| D1 | Publish only after a qualified review, or publish once placeholders are filled and review later? | Review first. B5 blocks placeholders either way; the review is the owner's call |
-| D2 | `/contact`: a page, or change the footer link to a `mailto:`? | A page — the footer link stays, and the page can explain what to send |
-| D3 | Sign-up: a passive "By creating an account you agree…" line, or a required checkbox? | Passive line with links — common for B2B and no extra step; a checkbox is stronger evidence |
-| D4 | Booking page: a link line only, or a short notice ("ShowUp handles your details for {shop}")? | The short notice with links — it names the controller, which Article 13 asks for |
+| # | Decision | Answer |
+|---|----------|--------|
+| D1 | Publish only after a qualified review, or publish once placeholders are filled and review later? | **Review first.** Files stay `status: draft` until the reviewer signs off |
+| D2 | `/contact`: a page, or change the footer link to a `mailto:`? | **A page** |
+| D3 | Sign-up: a passive "By creating an account you agree…" line, or a required checkbox? | **Passive line** with links |
+| D4 | Booking page: a link line only, or a short notice ("ShowUp handles your details for {shop}")? | **Short notice** with links |
 
 ## Owner inputs owed before IMPLEMENT can finish
 
@@ -122,3 +122,19 @@ unfinished draft fail the test suite. Cost: two small dependencies (`react-markd
 - Links in SMS and emails: SMS length matters; revisit after launch.
 - A cookie banner: not needed while only strictly necessary cookies are set (privacy draft § 6).
 - Automatic data deletion and merchant data export: gaps the drafts expose, logged separately.
+
+## Detail B: affordances
+
+| ID | Place | Affordance | Wires out |
+|----|-------|------------|-----------|
+| U1 | Site footer | Privacy, Terms, Contact links (exist) | /privacy, /terms, /contact |
+| U2 | /terms, /privacy | Rendered document with headings, tables and "Last updated" | — |
+| U3 | /contact | Support email, what to write about, reply time, privacy-rights link | mailto |
+| U4 | Register page | "By creating an account you agree to the Terms of Service and Privacy Policy" under the button | /terms, /privacy |
+| U5 | Booking page | "Your booking is with {shop}. ShowUp handles your details for them — Privacy · Terms" above each submit button | /privacy, /terms |
+| U6 | Processing page fallback | "Contact support" mailto | N4 |
+| N1 | `src/content/legal/{terms,privacy}.md` | Content with `status` line (B1, B5) | N2 |
+| N2 | `loadLegalDocument(name)` | Reads the file at build, parses `status`, calls N3 when published, returns null for a draft | N3 |
+| N3 | `assertPublishable(text)` | Throws on placeholder, REVIEW or DRAFT | — |
+| N4 | `SUPPORT_EMAIL` constant | `support@showup.dev`, used by U3 and U6 | — |
+| N5 | `sitemap.ts` | Adds the three routes | — |
