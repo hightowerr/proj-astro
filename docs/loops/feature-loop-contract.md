@@ -1,7 +1,7 @@
 # Feature Loop Contract
 
 ## Goal
-**Next wave, SHAPE in progress 2026-12-05: legal-pages (#175), go-live gate 04.** `/terms`, `/privacy` and `/contact` 404; no terms at sign-up; no privacy notice on the booking page. SHAPE complete: Shape B selected, D1 to D4 answered (defaults), slices V1 to V3 in one wave. Gates `shape:pending`. Docs: `docs/shaping/legal-pages/`.
+**Next wave, SHAPE in progress 2026-12-05: legal-pages (#175), go-live gate 04.** `/terms`, `/privacy` and `/contact` 404; no terms at sign-up; no privacy notice on the booking page. Gates approved 2026-12-05 after the gate review. **TRIGGER 2026-12-05; IMPLEMENT V1 to V3 (one wave) on `feat/legal-pages`, worktree `../proj-astro-legal`.** Wave base: the commit that recorded this line. Docs: `docs/shaping/legal-pages/`.
 
 **Next wave, SHAPE complete 2026-12-02: stripe-billing (#167, UC-10), launch blocker.** Polar denied payment
 access, so ShowUp Pro moves to Stripe Billing. Shape A, slices V0 to V4 in `docs/shaping/stripe-billing/`.
@@ -105,9 +105,9 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 
 | Slice | Gate |
 |-------|------|
-| legal-pages V1 (#175) | `shape:pending` — terms and privacy pages; AC-LP-01 to AC-LP-06 |
-| legal-pages V2 (#175) | `shape:pending` — contact page and support address; AC-LP-07 to AC-LP-09 |
-| legal-pages V3 (#175) | `shape:pending` — consent points; AC-LP-10, AC-LP-11 |
+| legal-pages V1 (#175) | **`shape:approved` 2026-12-05 (owner, in session, after the mental-models gate review)** — terms and privacy pages; AC-LP-01 to AC-LP-06 |
+| legal-pages V2 (#175) | **`shape:approved` 2026-12-05 (owner, in session, after the mental-models gate review)** — contact page and support address; AC-LP-07 to AC-LP-09 |
+| legal-pages V3 (#175) | **`shape:approved` 2026-12-05 (owner, in session, after the mental-models gate review)** — consent points; AC-LP-10, AC-LP-11 |
 | stripe-billing V0 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — snapshot repair, prerequisite to V1 |
 | stripe-billing V1 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 main, 1c, 2a, 2b, 3a, 4a to 4d, 4h, 4i; AC-90 to AC-98, AC-107 to AC-112 |
 | stripe-billing V2 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 1b, 4e to 4g; AC-99 to AC-102 |

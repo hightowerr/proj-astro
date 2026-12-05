@@ -21,7 +21,8 @@
 | AC-LP-03 | System shows not-found for a legal page whose file is a draft. | `pnpm vitest run tests/anchored/legal-pages.test.tsx -t "AC-LP-03"` |
 | AC-LP-04 | System rejects published text holding any bracketed placeholder, REVIEW note or DRAFT banner. | `pnpm vitest run tests/anchored/legal-pages.test.tsx -t "AC-LP-04"` |
 | AC-LP-05 | System refuses to render a published fixture that still holds a placeholder. | `pnpm vitest run tests/anchored/legal-pages.test.tsx -t "AC-LP-05"` |
-| AC-LP-06 | System lists a legal page in the sitemap only when its file is published. | `pnpm vitest run tests/anchored/legal-pages.test.tsx -t "AC-LP-06"` |
+| AC-LP-06 | System lists a legal page in the sitemap only when its file is published. |
+| AC-LP-13 | System fails when an analytics or tracking package is added without the privacy policy changing. | `pnpm vitest run tests/anchored/legal-pages.test.tsx -t "AC-LP-13"` | `pnpm vitest run tests/anchored/legal-pages.test.tsx -t "AC-LP-06"` |
 
 AC-LP-01 and AC-LP-02 render the page on a fixture file marked published; the real files stay drafts until review.
 

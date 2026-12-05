@@ -12,4 +12,5 @@
 | `src/app/globals.css` | `.legal-prose` block: max width, heading, list, table and link styles from `--al-*` tokens |
 | `src/app/terms/page.tsx`, `src/app/privacy/page.tsx` | Load the document; `notFound()` when null; metadata title and description; `export const dynamic = "force-static"` so the files are read at build, never at request time on Vercel (gate review I2) |
 | `src/app/sitemap.ts` | Add `/contact`; add `/terms` and `/privacy` **only when their file is published**, so search engines never index a 404 (gate review S1) |
-| `tests/anchored/legal-pages.test.tsx` | AC-LP-01 to AC-LP-06; fixtures under `tests/fixtures/legal/` |
+| `tests/anchored/legal-pages.test.tsx` | AC-LP-01 to AC-LP-06 and AC-LP-13; fixtures under `tests/fixtures/legal/` |
+| (AC-LP-13) | A tripwire test: reads `package.json` dependencies against a list of analytics, tracking and session-replay packages (Vercel Analytics and Speed Insights, PostHog, Google Analytics, Segment, Mixpanel, Amplitude, Hotjar, Microsoft Clarity, FullStory). A match fails with a message naming privacy policy § 6 Cookies and § 7 sub-processors (gate review M2) |
