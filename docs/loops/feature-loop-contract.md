@@ -1,6 +1,8 @@
 # Feature Loop Contract
 
 ## Goal
+**Next wave, SHAPE in progress 2026-12-05: legal-pages (#175), go-live gate 04.** `/terms`, `/privacy` and `/contact` 404; no terms at sign-up; no privacy notice on the booking page. Shape B recommended (Markdown rendered at build, publish guard). Decisions D1 to D4 owed. Docs: `docs/shaping/legal-pages/`.
+
 **Next wave, SHAPE complete 2026-12-02: stripe-billing (#167, UC-10), launch blocker.** Polar denied payment
 access, so ShowUp Pro moves to Stripe Billing. Shape A, slices V0 to V4 in `docs/shaping/stripe-billing/`.
 All five gates read `shape:pending`. TRIGGER sets the wave base. manage-link (#164) staging checks still carry.
@@ -103,6 +105,7 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 
 | Slice | Gate |
 |-------|------|
+| legal-pages (#175) | `shape:pending` — shape not yet selected; D1 to D4 owed |
 | stripe-billing V0 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — snapshot repair, prerequisite to V1 |
 | stripe-billing V1 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 main, 1c, 2a, 2b, 3a, 4a to 4d, 4h, 4i; AC-90 to AC-98, AC-107 to AC-112 |
 | stripe-billing V2 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 1b, 4e to 4g; AC-99 to AC-102 |
