@@ -2,6 +2,8 @@
 
 ### Open
 
+- **The processing page's support link points at `support@showup.app`, a domain ShowUp does not receive mail at (found 2026-12-05 during #169 setup)** — `src/app/app/billing/processing/page.tsx:237`, the "Still stuck? Contact support" line in the fallback state. The owner's support inbox is `support@showup.dev`, which forwards to Gmail and is the support email set in Stripe (#169 step 4c). **Consequence**: a merchant who paid but whose shop did not unlock writes to an address nobody reads — the worst moment to lose a customer. **Fix**: change the `mailto:` to `support@showup.dev`; consider one shared constant for the support address. Pre-existing (not #167 code), one line. **Blocks**: nothing, but fix before #174 go-live.
+
 - **Hand-written migrations `0050` and `0051` have no snapshots, so every `drizzle-kit generate` picks a colliding file prefix (#167 RETRO, PROJECT friction)** — #167 had to rename a generated `0050_*` to `0052_*`. **Fix**: regenerate snapshots for `0050` and `0051`, or adopt the prevention step in `docs/signals/friction/drizzle-prefix-by-snapshot-count.md` (check the new prefix after every `generate`). Small. **Blocks**: nothing, but the next schema change repeats the rename until fixed.
 
 - **A failed Stripe price read is invisible in Sentry (#167 DRIFT P9, SHORTCUT)** — `getProPrices` and `loadProPrices` log with `console.error`, and the project has no Sentry console integration, so a Price outage only hides the amount on the landing page and the subscribe card. The shape said it logs to Sentry. **Fix**: call `Sentry.captureException` in both catch blocks, or enable the console integration for errors. Small. **Blocks**: nothing.
