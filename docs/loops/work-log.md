@@ -2675,3 +2675,14 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Owed to RETRO**: architecture-context § Non-Obvious Routes update (`src/content/legal/` + publish switch); fold the Turbopack warm-cache font flake into the friction review and decide on a clean-cache build-gate step.
 - **Could not resolve**: nothing. #175 stays OPEN pending the owner's go-live inputs.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0. No behaviour deviation, so rule 5 does not fire.
+
+## [2026-12-06] retro | legal-pages (#175) — LOOP COMPLETE on the code
+
+- **Picked up**: RETRO after VERIFY PASS (`5a11d24`) and DRIFT AUDIT (6 EVOLUTION, 0 SHORTCUT).
+- **Architecture-context**: added two rows to § 4 Non-Obvious Routes — `/terms` & `/privacy` (build-time Markdown render via `loadLegalDocument`, `force-static`, draft→404, `assertPublishable` fails the build on an unresolved placeholder, `{{token}}` fill from `support.ts`, both files ship draft until review) and `/sitemap.xml` (lists `/terms`,`/privacy` only when published).
+- **Patterns**: one new — `tripwire-for-a-prose-claim.md` (AC-LP-13: a test reads `package.json` deps and fails naming privacy §6/§7 when an analytics package would falsify the "strictly necessary cookies only" claim; denylist residual tracked as #176). Two reuses recorded: `guard-by-construction` (the publish guard is the only path to a rendered body; fires at build; AC-LP-05 anchors the defect path) and `extract-for-testability` (slug module split; `LEGAL_CONTENT_DIR` fixture injection).
+- **Friction**: `turbopack-font-fetch-flake-on-warm-build.md` (CODEBASE) — a warm-`.next` build can fail with spurious `next/font/google` module-not-found; `rm -rf .next` clears it. Proposed: fold a clean-cache step into the VERIFY build gate; if it recurs, self-host Manrope via `next/font/local`. Nit from the drift audit: align the sign-up new-tab links with `rel="noopener noreferrer"` next time those components are touched.
+- **Contract**: legal-pages row marked LOOP COMPLETE on the code; ready for the Owner to merge `feat/legal-pages`.
+- **Could not resolve**: nothing on the code. #175 stays OPEN until the owner fills placeholders, registers with the ICO, gets the review, and flips both files to `status: published`.
+- **Owed (owner)**: merge `feat/legal-pages`; go-live inputs above; after publish, confirm the footer links and sitemap on staging. Separately: #176 (analytics denylist), S2 follow-up (record accepted terms version + email all merchants).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
