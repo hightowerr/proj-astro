@@ -2666,3 +2666,12 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Hygiene**: 11 mutations across 6 files + 2 content flips, each reverted with `git checkout --`; one throwaway test created and deleted. `git status` empty on both exports and the worktree before and after. No behaviour deviation, so rule 5 does not fire.
 - **Owed**: DRIFT AUDIT, then RETRO. #175 stays OPEN until the owner completes the go-live inputs.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-12-06] drift audit | legal-pages (#175) at `5a11d24`
+
+- **Picked up**: the DRIFT AUDIT owed after VERIFY PASS. Audited the full `984707d..5a11d24` source diff against specs V1–V3 and both plan deviation tables, plus a scan for unrecorded divergence. Signal: `docs/signals/drift/legal-pages-wave-all.md`.
+- **Result**: **6 divergences, all EVOLUTION, 0 SHORTCUT, 0 behaviour** — matches the IMPLEMENT log's count (the two plan tables double-count the shared slug-module item). D1 (V3 notice on the details-step submit only) and D2 (contact page routes appointment questions to the business) are SPEC-level; D3–D6 (LEGAL_CONTENT_DIR override, slug module split, table scroll wrapper, GFM email autolink) are PLAN-level structure. No gate reset; every AC passes.
+- **Found (nit, not a divergence)**: the sign-up agreement line's new-tab `<Link>` omits `rel="noopener noreferrer"` that `BookingPrivacyNotice` carries — inconsistent, no real gap (browsers imply `noopener` for `target="_blank"`). Logged for RETRO.
+- **Owed to RETRO**: architecture-context § Non-Obvious Routes update (`src/content/legal/` + publish switch); fold the Turbopack warm-cache font flake into the friction review and decide on a clean-cache build-gate step.
+- **Could not resolve**: nothing. #175 stays OPEN pending the owner's go-live inputs.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0. No behaviour deviation, so rule 5 does not fire.
