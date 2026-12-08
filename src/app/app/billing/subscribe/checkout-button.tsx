@@ -1,14 +1,15 @@
 "use client"
 
 import { useState } from "react"
-import { authClient } from "@/lib/auth-client"
+import type { Plan } from "@/lib/stripe-billing"
+import { startSubscriptionCheckout } from "./actions"
 
 interface CheckoutButtonProps {
   label: string
-  slug: string
+  plan: Plan
 }
 
-export function CheckoutButton({ label, slug }: CheckoutButtonProps) {
+export function CheckoutButton({ label, plan }: CheckoutButtonProps) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -16,13 +17,13 @@ export function CheckoutButton({ label, slug }: CheckoutButtonProps) {
     setPending(true)
     setError(null)
     try {
-      const result = await authClient.checkout({ slug })
-      if (result.data?.url) {
-        window.location.href = result.data.url
+      const result = await startSubscriptionCheckout(plan)
+      if ("url" in result) {
+        window.location.href = result.url
         return
       }
       setPending(false)
-      setError("Something went wrong. Please try again.")
+      setError(result.error)
     } catch {
       setPending(false)
       setError("Something went wrong. Please try again.")

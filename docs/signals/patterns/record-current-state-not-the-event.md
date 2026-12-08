@@ -1,0 +1,6 @@
+- Pattern name: Record the Current State, Not the Event
+- Problem it solves: Provider webhooks arrive out of order and in the same second, so applying each event's copy can leave a paid shop locked or let an old event overwrite a new state. A timestamp guard fails either way: strictly-later drops a same-second event, later-or-equal lets a stale one through.
+- Solution: Treat every event, and every return from a hosted checkout, as a prompt to read the object's current state from the provider and write that. One function (`syncShopSubscription`) serves the webhook, the return page and the paywall heal. Keep event-id dedup; drop the timestamp comparison. Cost: one provider API call per event. Pin it with a criterion that posts an older event after a newer one and expects the newer state (AC-96).
+- First used in: stripe-billing V1 (UC-10 BR-5, #167), grill Q5.
+- Used in: stripe-billing V1 (#167) — first use.
+- Reusable? YES — any provider-driven state machine (Stripe Connect account status, calendar sync).

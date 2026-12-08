@@ -849,8 +849,17 @@ export const createAppointment = async (input: {
       let amountCents = 0;
       let currency = "GBP";
 
+      // UC-9 (#164): every booking carries a policy version, paid or not. The
+      // manage page joins policyVersions for the cancellation terms and calls
+      // notFound() without one, so a booking taken by a shop that does not
+      // charge a deposit used to receive a working manage link that rendered
+      // "Booking not found". The payment computation below stays gated on
+      // paymentsEnabled; only the snapshot is unconditional.
+      const policy = await ensureShopPolicy(tx, input.shopId);
+      let snapshotPaymentMode: "deposit" | "full_prepay" | "none" = "none";
+      let snapshotDepositCents: number | null = null;
+
       if (paymentsEnabled) {
-        const policy = await ensureShopPolicy(tx, input.shopId);
         const customerScore = await loadCustomerScoreTx(
           tx,
           customer.id,
@@ -896,26 +905,28 @@ export const createAppointment = async (input: {
         paymentRequired = derived.paymentRequired;
         amountCents = derived.amountCents;
         currency = policy.currency;
-
-        const [createdPolicyVersion] = await tx
-          .insert(policyVersions)
-          .values({
-            shopId: input.shopId,
-            currency: policy.currency,
-            paymentMode: tierPricing.paymentMode,
-            depositAmountCents: clampedDepositCents,
-            cancelCutoffMinutes: policy.cancelCutoffMinutes,
-            refundBeforeCutoff: policy.refundBeforeCutoff,
-            resolutionGraceMinutes: policy.resolutionGraceMinutes,
-          })
-          .returning();
-
-        if (!createdPolicyVersion) {
-          throw new Error("Failed to create policy version");
-        }
-
-        policyVersion = createdPolicyVersion;
+        snapshotPaymentMode = tierPricing.paymentMode;
+        snapshotDepositCents = clampedDepositCents;
       }
+
+      const [createdPolicyVersion] = await tx
+        .insert(policyVersions)
+        .values({
+          shopId: input.shopId,
+          currency: policy.currency,
+          paymentMode: snapshotPaymentMode,
+          depositAmountCents: snapshotDepositCents,
+          cancelCutoffMinutes: policy.cancelCutoffMinutes,
+          refundBeforeCutoff: policy.refundBeforeCutoff,
+          resolutionGraceMinutes: policy.resolutionGraceMinutes,
+        })
+        .returning();
+
+      if (!createdPolicyVersion) {
+        throw new Error("Failed to create policy version");
+      }
+
+      policyVersion = createdPolicyVersion;
 
       const endsAt = computeEndsAt({
         startsAt: input.startsAt,

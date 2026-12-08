@@ -163,3 +163,32 @@ is covered by Human Checks TC1 and TC2.
 | AC-86 | System returns a manage token from the booking resume route on every call. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-86"` |
 | AC-87 | System sends no confirmation when it cannot issue a manage token. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-87"` |
 | AC-88 | System stores no raw manage token in the message log. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-88"` |
+| AC-89 | System records a policy version for a booking that requires no payment. | V1 | `pnpm vitest run tests/anchored/uc-9-manage-link.test.ts -t "AC-89"` |
+
+### UC-10 — Merchant subscribes to ShowUp Pro (#167)
+
+| ID | Criterion | Slice | Verification command |
+|----|-----------|-------|----------------------|
+| AC-90 | System opens a Stripe Checkout session in subscription mode for the chosen plan's Price. | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-90"` |
+| AC-91 | System creates one Stripe customer for a shop and reuses it on a second checkout. (DB) | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-91"` |
+| AC-92 | System creates the checkout session with no trial period. | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-92"` |
+| AC-93 | System records the shop as active when a verified event reports an active subscription. (DB) | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-93"` |
+| AC-94 | System maps every Stripe subscription status to the app status that BR-3 names. | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-94"` |
+| AC-95 | System ignores a subscription event whose id it already applied. (DB) | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-95"` |
+| AC-96 | System records the current state when an older event arrives after a newer one. (DB) | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-96"` |
+| AC-97 | System refuses a subscription event with an invalid signature. | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-97"` |
+| AC-98 | System changes no shop for an event whose customer matches no shop. (DB) | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-98"` |
+| AC-107 | System sends an active or past-due shop from the subscribe page to the dashboard. | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-107"` |
+| AC-108 | System opens the Billing portal, not Checkout, when the shop already holds a live subscription. | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-108"` |
+| AC-109 | System changes no shop for an event naming a second subscription while the stored one is live. (DB) | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-109"` |
+| AC-110 | System records the shop active on return from Checkout before any webhook arrives. (DB) | V1 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-110"` |
+| AC-111 | Merchant who pays during the trial sees the live screen on return, with no paywall in between. | V1 | `pnpm vitest run tests/anchored/uc-10-subscription-ui.test.tsx -t "AC-111"` |
+| AC-112 | Merchant sees the Stripe Price's amount and currency on the subscribe page and the landing page. | V1 | `pnpm vitest run tests/anchored/uc-10-subscription-ui.test.tsx -t "AC-112"` |
+| AC-99 | System records past due and sends one payment-failed email naming the pause date. (DB) | V2 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-99"` |
+| AC-100 | System records active after past due and sends the payment-recovered email. (DB) | V2 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-100"` |
+| AC-101 | System records canceled and sends the subscription-ended email when the subscription ends. (DB) | V2 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-101"` |
+| AC-102 | System opens a Stripe Billing portal session for the shop's customer. | V2 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-102"` |
+| AC-103 | Merchant sees an Upgrade link on the dashboard while the shop is in its trial. | V3 | `pnpm vitest run tests/anchored/uc-10-subscription-ui.test.tsx -t "AC-103"` |
+| AC-104 | Merchant in a trial sees immediate-charge copy, not trial-ended copy, on the subscribe page. | V3 | `pnpm vitest run tests/anchored/uc-10-subscription-ui.test.tsx -t "AC-104"` |
+| AC-105 | System passes `checkEnv` in production with no Polar variable set. | V4 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-105"` |
+| AC-106 | System source and tests import no Polar package or module. | V4 | `! grep -rE "@polar-sh|@/lib/polar" src tests package.json` |

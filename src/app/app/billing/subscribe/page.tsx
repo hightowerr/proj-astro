@@ -1,10 +1,9 @@
 import { redirect } from "next/navigation"
-import { eq } from "drizzle-orm"
 import { db } from "@/lib/db"
-import { getCustomerSubscriptionStatus } from "@/lib/polar"
 import { getShopByOwnerId } from "@/lib/queries/shops"
-import { shops } from "@/lib/schema"
 import { requireAuth } from "@/lib/session"
+import { getProPrices } from "@/lib/stripe-prices"
+import { syncShopSubscription } from "@/lib/stripe-subscription-events"
 import { PricingCard } from "./pricing-card"
 
 /* ---------- Variant copy ---------- */
@@ -42,6 +41,17 @@ const VARIANT_B: VariantCopy = {
   ctaLabel: "Reactivate my shop",
 }
 
+const VARIANT_TRIAL: VariantCopy = {
+  icon: "rocket_launch",
+  iconGradient: "linear-gradient(135deg, #d5e3ff, #a7c8ff)",
+  iconColor: "var(--al-primary)",
+  label: "YOU'RE ON A FREE TRIAL",
+  heading: "Subscribe to ShowUp Pro",
+  body: "Your card is charged today and your free trial ends now. Your shop, clients and policies carry straight over \u2014 nothing to set up again.",
+  sectionLabel: "EVERYTHING YOU'VE SET UP STAYS",
+  ctaLabel: "Subscribe now",
+}
+
 const FEATURES = [
   "Your client roster & reliability scores",
   "Deposit & cancellation policies",
@@ -61,23 +71,37 @@ export default async function SubscribePage() {
     redirect("/app")
   }
 
-  // Reconciliation: if merchant was a subscriber, verify with Polar API
-  if (shop.polarCustomerId) {
-    const polarStatus = await getCustomerSubscriptionStatus(shop.polarCustomerId)
-    if (polarStatus === "active") {
-      // Polar says active — heal our DB and redirect to dashboard
-      await db
-        .update(shops)
-        .set({ subscriptionStatus: "active" })
-        .where(eq(shops.id, shop.id))
-      redirect("/app/dashboard")
-    }
-    // If API fails (returns null) or status is not active, fall through to paywall
+  // UC-10 BR-11 (flow 1c): a shop with a live subscription never sees the
+  // paywall, so it cannot buy a second subscription from here.
+  if (shop.subscriptionStatus === "active" || shop.subscriptionStatus === "past_due") {
+    redirect("/app/dashboard")
   }
-  // If no polarCustomerId (trial expiry, never subscribed), render paywall directly
 
-  // Choose variant based on whether this merchant ever had a paid subscription
-  const variant = shop.polarCustomerId ? VARIANT_B : VARIANT_A
+  // Heal: a missed webhook can leave a paid shop marked canceled. Ask Stripe
+  // for the stored subscription's current state before showing the paywall.
+  if (shop.stripeSubscriptionId) {
+    const subscriptionId = shop.stripeSubscriptionId
+    let healed = false
+    try {
+      const outcome = await db.transaction((tx) => syncShopSubscription(tx, subscriptionId))
+      healed = outcome?.newStatus === "active" || outcome?.newStatus === "past_due"
+    } catch (error) {
+      // Stripe or the DB failed: fall through to the paywall
+      console.error("[stripe-billing] subscribe-page heal failed", { shopId: shop.id, error })
+    }
+    if (healed) redirect("/app/dashboard")
+  }
+
+  const prices = await getProPrices()
+
+  // UC-10 flow 1a: a shop still in its trial reads that the charge is
+  // immediate (D2), never "Your 14-day trial has ended".
+  const trialEnd =
+    shop.trialEndsAt ?? new Date(shop.createdAt.getTime() + 14 * 24 * 60 * 60 * 1000)
+  const inTrial = shop.subscriptionStatus === "trialing" && new Date() <= trialEnd
+
+  // Otherwise choose by whether this merchant ever had a paid subscription
+  const variant = inTrial ? VARIANT_TRIAL : shop.stripeCustomerId ? VARIANT_B : VARIANT_A
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-al-surface-low px-4 py-12 sm:px-6 lg:px-8">
@@ -138,7 +162,7 @@ export default async function SubscribePage() {
           </div>
 
           {/* Right: pricing card */}
-          <PricingCard ctaLabel={variant.ctaLabel} />
+          <PricingCard ctaLabel={variant.ctaLabel} prices={prices} />
         </div>
       </div>
     </div>

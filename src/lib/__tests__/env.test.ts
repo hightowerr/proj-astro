@@ -89,10 +89,11 @@ describe("production mock-switch guard", () => {
     TWILIO_PHONE_NUMBER: "+15550001111",
     RESEND_API_KEY: "re_test",
     EMAIL_FROM_ADDRESS: "noreply@example.com",
-    POLAR_ACCESS_TOKEN: "polar_test",
     STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_connect_test",
-    POLAR_WEBHOOK_SECRET: "polar_whsec_test",
     MANAGE_TOKEN_SECRET: "manage_token_secret_at_least_32_chars",
+    // UC-10: required in production by checkEnv.
+    STRIPE_PRICE_ID_MONTHLY: "price_test_monthly",
+    STRIPE_PRICE_ID_ANNUAL: "price_test_annual",
   }
   const FLAGS = ["STRIPE_MOCKED", "PLAYWRIGHT", "TWILIO_TEST_MODE"]
 
@@ -175,5 +176,44 @@ describe("production mock-switch guard", () => {
     expect(() => deriveManageToken("appointment-id")).toThrow(
       /MANAGE_TOKEN_SECRET is required in production/
     )
+  })
+
+  // #167 VERIFY F2: the Stripe Price guard (UC-10). Each test enters a branch
+  // the fixtures above never reach, because they always set both Prices.
+  it.each(["STRIPE_PRICE_ID_MONTHLY", "STRIPE_PRICE_ID_ANNUAL"])(
+    "checkEnv throws on real production when %s is unset",
+    async (key) => {
+      stubAll({ ...FULL, [key]: undefined, VERCEL_ENV: "production", NODE_ENV: "production" })
+      const { checkEnv } = await loadEnv()
+
+      expect(() => checkEnv()).toThrow(new RegExp(`${key} is required in production`))
+    }
+  )
+
+  it("checkEnv only warns on Vercel Preview when both Prices are unset", async () => {
+    stubAll({
+      ...FULL,
+      STRIPE_PRICE_ID_MONTHLY: undefined,
+      STRIPE_PRICE_ID_ANNUAL: undefined,
+      VERCEL_ENV: "preview",
+      NODE_ENV: "production",
+    })
+    const { checkEnv } = await loadEnv()
+
+    expect(() => checkEnv()).not.toThrow()
+  })
+
+  it("a missing Price cannot mask the mock-switch guard (#164 F5)", async () => {
+    stubAll({
+      ...FULL,
+      STRIPE_PRICE_ID_MONTHLY: undefined,
+      STRIPE_PRICE_ID_ANNUAL: undefined,
+      VERCEL_ENV: "production",
+      NODE_ENV: "production",
+      STRIPE_MOCKED: "true",
+    })
+    const { checkEnv } = await loadEnv()
+
+    expect(() => checkEnv()).toThrow(/STRIPE_MOCKED must not be set in production/)
   })
 })

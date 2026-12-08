@@ -2569,3 +2569,77 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: TC1 to TC3 stay BLOCKED. They need staging, a real inbox and a real phone, so a code verifier cannot run them. No production booking was created.
 - **Owed**: DRIFT AUDIT, then RETRO, then merge. #164 stays OPEN until the owner runs TC1 to TC3 on staging. F6 and F7 are worth closing before the next wave touches these guards.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0. F6 and F7 are coverage flags, not behaviour deviations, so rule 5 does not fire.
+
+## [2026-12-02] shape | stripe-billing (#167) — SHAPE started, Shape A recommended
+
+- **Picked up**: Polar denied payment access and rejected the appeal on 2026-12-02. Subscriptions move to Stripe Billing. Launch blocker.
+- **Did**: wrote the feature brief, a code-reading spike (S1 to S14) and the shaping doc in `docs/shaping/stripe-billing/`. R0 to R7, CURRENT, shapes A to D, fit check. Shape A (Stripe Checkout, Billing portal, platform webhook) passes every row. B and D each fail a row. Opened #167. Recorded the denial in `current-issues.md`.
+- **Could not resolve**: D1 to D5 are owed to the owner. Spike S12 (the 48-hour `trial_end` floor) needs confirmation against current Stripe docs. S14 needs the owner to confirm `kicksnare` is the only Polar-linked shop.
+- **Next**: owner confirms Shape A and answers D1 to D5; then breadboard Detail A, slice, and write UC-10.
+- **Shaping minutes**: not timed. **Ambiguity stops**: 0. Nothing committed; the files sit uncommitted on `master`.
+
+## [2026-12-02] shape | stripe-billing (#167) — SHAPE complete, gates pending
+
+- **Owner decisions**: Shape A. D1 no VAT line (sole trader, not incorporated). D2 lean: charge at checkout, R4.1 Out. D3 remove Polar code, keep columns. D4 cancel after about two weeks of retries. D5 Upgrade link ships. Each reasoned with one mental model, recorded in the shape doc.
+- **Did**: Detail A breadboard (U1 to U9, N1 to N10). UC-10 written (BR-1 to BR-10, AC-90 to AC-106, TC1 to TC4). Slices V0 to V4 with plans; waves V0, V1, V2+V3, V4. Five `shape:pending` gate rows added to the contract.
+- **Found**: drizzle snapshots stop at `0049` while the journal runs to `0051`. V0 repairs this before V1 adds columns.
+- **Owed**: owner approves each gate; owner creates the test-mode Product, Prices, portal config and webhook events before the V1 and V2 demos.
+- **Ambiguity stops**: 0. Nothing committed.
+
+## [2026-12-03] implement | stripe-billing (#167) — TRIGGER and all four waves
+
+- **Picked up**: owner approved the five gates in session; TRIGGER at wave base `ba088d4`.
+- **V0** `fa95b30`: `db:generate` emitted nothing, so no repair. The snapshot issue was already closed.
+- **V1** `7c2a3ae`: Stripe Checkout, one Billing Customer per shop, sync from Stripe's current state, "You're live" on return, prices read from Stripe. Migration `0052` (renamed from a generated `0050`; friction signal filed). Test database only.
+- **V2 + V3** `a4a008c`: billing emails on transitions with the pause date, Billing portal from the banner and settings, trial Upgrade link, trial-aware subscribe copy.
+- **V4** `b0c2b97`: Polar plugin, client, module, env vars and packages removed; heal uses the Stripe sync.
+- **Gates**: AC-90 to AC-112 pass (AC-106 is a grep). `pnpm check` 0 errors. Full suite 831 of 833 at V4; the 2 failures pre-exist at the wave base.
+- **Could not resolve**: `resolve-outcomes` failed in 4 full-suite runs once the UC-10 DB file existed and passed in the V4 run; logged as open, likely file-order pollution, not proven. AC-103 is covered at component level.
+- **Deviations**: structural only, recorded per plan (V1 8, V2 4, V3 2, V4 3). No behaviour deviation, so no gate reset.
+- **Owed**: VERIFY in a fresh session with `docs/shaping/stripe-billing/verify-prompt.md`; then DRIFT AUDIT and RETRO. Owner Stripe test-mode setup before the staging checks.
+- **Ambiguity stops**: 0.
+
+## [2026-12-03] verify | stripe-billing (#167) at `43e4a8a` — PASS WITH FLAGS
+
+- **Picked up**: the VERIFY owed by rule 1, in a fresh session, from `docs/shaping/stripe-billing/verify-prompt.md`.
+- **Method**: `git archive` exports of `43e4a8a` and of the wave base `ba088d4` in the session scratchpad, each a one-commit repo with `alternates` to the project object store, so history-reading checks work. The shared checkout stays on `master` and was never touched. `.env.local` was deliberately not copied; `STRIPE_WEBHOOK_SECRET` and `MANAGE_TOKEN_SECRET` were supplied as dummies (F1).
+- **Criteria**: **23 of 23 exit 0**, each reporting `1 passed | N skipped`, so no criterion rests on a suite-wide pass. AC-106's grep exits 0.
+- **Gates**: `pnpm check` 0 errors with the 2 pre-existing warnings. `BASE=ba088d4 pnpm blocklist` pass, 6 commits. `pnpm test:anchored` 130 of 131 — the one failure is the order-flaky `uc-8-connect-payments`, which the base also fails.
+- **No regression**: branch 831 and 830 of 833 across two runs; base 805 and 806 of 809. The same two tests fail deterministically on both trees (`appointments/route`, `email-template-rendering`). The branch adds 24 tests and passes `uc-8-connect-payments`, which the base fails in both runs.
+- **Discrimination**: all 8 mutations and all 10 criterion-mutation pairs turn the named criterion red and green again. Migration 0052's hand-rename verified safe: journal idx 50 matches the tag, the snapshot exists, `db:generate` reports no changes and writes nothing.
+- **Adversarial**: 5 of 5 hold. Two were proved with throwaway tests (another shop's Checkout Session is refused with no Stripe retrieve; a rolled-back transaction leaves the status unchanged and sends no email). The `getProPrices` error-caching claim was settled against the installed `next@16.1.6` `unstable_cache` source, because `unstable_cache` cannot run outside a Next render scope.
+- **F-A REFUTED as stated**: `resolve-outcomes` fails about half the time **at the wave base**, where the UC-10 test files do not exist (fails 1 of 2 runs at base, passes 1 of 2 on the branch). Pre-existing and non-deterministic, not caused by the UC-10 DB file. The entry's own diagnosis — the job reads every ended appointment in a shared database — stands; its two factual claims do not (F4).
+- **F-B settled: NOT ENOUGH.** Deleting the dashboard's Upgrade link entirely, and separately rendering it for every shop including paid ones, each leave AC-103 green. The component is covered; the wiring and the `trialing` gate are not.
+- **New flags**: F1 seven criteria go red on a checkout without `STRIPE_WEBHOOK_SECRET`, which no test stubs (#164 F7 recurring). F2 the `checkEnv` Price guard can be deleted **or moved above the mock-switch guards** with every test green (#164 F6 recurring, now on new code — a loop signal). F3 AC-103's gap. F4 correct the `current-issues` entry. F5 a stale `vi.mock("@/lib/polar")` AC-106's grep cannot see. F6 two pre-existing order-flaky tests.
+- **Could not run**: TC1 to TC5 stay **BLOCKED** — all five need staging in Stripe test mode, which the contract still lists as owed to the owner. No production or live Stripe call was made.
+- **Hygiene**: 12 mutations across 7 files and 3 throwaway test files, every one reverted or deleted; `git status` empty after each. No source file changed permanently and the verifier wrote no fix.
+- **Owed**: DRIFT AUDIT, then RETRO. #167 stays OPEN until the owner runs TC1 to TC5 on staging.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0. The flags are coverage and evidence, not behaviour deviations, so rule 5 does not fire.
+
+## [2026-12-03] re-verify | stripe-billing (#167) at `a6a6f69` — PASS
+
+- **Picked up**: the independent re-verify rule 1 owes for the implementing session's F1 to F5 post-verify fixes. Fresh session, verifier wrote none of the fixes and wrote no fix.
+- **Method**: `git archive` exports of `a6a6f69` and the wave base `ba088d4` in the session scratchpad, each a one-commit repo with `alternates` to the project object store (skill `verify-from-archive-export`). Shared checkout left on `master`, untouched. `.env.local` never copied, so no production `POSTGRES_URL` was read. Contract V4 gate line confirmed `shape:approved`, re-approved the same day for the AC-106 SPEC EVOLUTION.
+- **Gates**: `pnpm check` 0 errors with the 2 pre-existing warnings. `BASE=ba088d4 pnpm blocklist` pass, 8 commits. `pnpm test:anchored` **131 of 131**, both runs — the `uc-8-connect-payments` flake did not appear.
+- **Criteria**: **23 of 23 exit 0**, each reporting `1 passed | N skipped`. AC-106 now runs the widened grep over `src tests package.json`.
+- **No regression**: branch 834 of 837 across 94 files, base 806 of 809 across 92. Same two deterministic pre-existing failures on both trees; an earlier branch run failed only those two. The slice now adds 28 tests, 4 more than at `43e4a8a`.
+- **F1 closed**: both UC-10 files pass **22 of 22** with `STRIPE_WEBHOOK_SECRET` and `MANAGE_TOKEN_SECRET` set to empty strings.
+- **F2 closed, both halves**: deleting the `checkEnv` Price loop turns the two "throws on real production" tests red; moving it above the mock-switch block turns the masking test red. Restored, 17 of 17. Position and predicate are both pinned now.
+- **F3 closed as a criterion, residual judged acceptable**: the `?? 1` mutation turns AC-103 red and restoring it green, so F-B's real defect — every shop shown the trial link — is now covered. The stated residual holds (deleting the `<TrialUpgradeLink>` line still passes AC-103), but that edit fails `pnpm typecheck` with two `TS6133` errors, so a required gate catches the naive shape.
+- **F4 closed**: the rewritten `current-issues.md` entry reads true against § F-A on every count, and this session's runs are consistent with it.
+- **F5 closed**: nothing matches `@polar-sh|@/lib/polar`, `src/lib/polar.ts` is gone, and the widened grep **fails** on `git show a237ce7:tests/anchored/uc-10-subscription-ui.test.tsx` while the old narrow grep passes it — the widening is load-bearing.
+- **Nits**: AC-106's paths still omit `env.example` and the lockfile (checked clean by hand). The corrected `current-issues.md` entry calls file order a cause where § F-A only proves non-determinism; its own hedge covers it. F6 untouched by design and still behaving as described.
+- **Could not run**: TC1 to TC5 stay **BLOCKED** — staging in Stripe test mode is still owed to the owner, and no staging evidence exists in the repository. No production or live Stripe call was made.
+- **Hygiene**: 6 mutations across 3 files, each reverted with `git checkout --`; `git status` and `git diff HEAD` empty after every one and at the end. No throwaway test file needed. Nothing changed permanently.
+- **Owed**: DRIFT AUDIT, then RETRO. #167 stays OPEN until the owner runs TC1 to TC5 on staging. F2's root cause stays a loop-level signal (#164 F6 on new code) for RETRO.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0. No behaviour deviation, so rule 5 does not fire.
+
+## [2026-12-03] drift audit + retro | stripe-billing (#167) — LOOP COMPLETE on the code
+
+- **Picked up**: VERIFY PASS WITH FLAGS (`a237ce7`), fixed F1 to F5 (`a6a6f69`), RE-VERIFY PASS (`e1de0c7`).
+- **Fixes**: F1 webhook secret stubbed in UC-10; F2 three env tests pin the Price guard; F3 `dashboardTrialDaysLeft` extracted and asserted by AC-103; F4 my wrong `resolve-outcomes` claims corrected; F5 stale Polar mock removed and AC-106 widened (owner re-approved V4 in session). Discrimination shown for each.
+- **DRIFT AUDIT**: 20 divergences, 19 PLAN and 1 SPEC; 18 EVOLUTION, 2 SHORTCUT (10 percent). P9: price errors do not reach Sentry, open in current-issues. P15: AC-103 component-only, returned to IMPLEMENT via F3.
+- **RETRO**: architecture-context and env-setup rewritten for Stripe Billing (state machine, stack, webhooks, env, invariants 20/23/24/41/42). Pattern record-current-state-not-the-event. Reuses recorded. LOOP friction (env guards ride the ambient env, second wave running) copied upstream. Two shaping heuristics. drizzle snapshot gap logged as PROJECT friction.
+- **Could not resolve**: TC1 to TC5 need the owner's Stripe test-mode setup and staging. #167 stays OPEN.
+- **Owed**: owner merges `feat/167-stripe-billing`; Stripe setup; TC1 to TC5; live setup and TC4; remove Polar vars from Vercel.
+- **Ambiguity stops**: 0.

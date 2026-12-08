@@ -15,7 +15,7 @@ A multi-tenant appointment booking and no-show risk management system for servic
 | Database | PostgreSQL 18 (pgvector image) | Primary data store; advisory locks for job concurrency |
 | Auth | Better Auth 1.4.18 | Email/password, session management, rate limiting |
 | Payments | Stripe 16.12.0 (API v2024-06-20) | Payment intents, refunds, webhook processing, Connect **direct charges** with Stripe-managed risk and a full dashboard (UC-8, #151) |
-| Billing | Polar (@polar-sh/better-auth + @polar-sh/sdk) | Subscription lifecycle, checkout, customer portal, webhook events |
+| Billing | Stripe Billing on the platform account (Stripe 16.12.0) | ShowUp Pro subscription: hosted Checkout, Billing portal, `customer.subscription.*` on the platform webhook (UC-10, #167; Polar removed, ADR-0003) |
 | SMS | Twilio (REST API, no SDK) | Reminders, confirmations, slot recovery offers, inbound handling |
 | Email | Resend 6.4.1 | Transactional email delivery |
 | Cache/Locks | Upstash Redis 1.36.1 | Session caching, distributed locks, offer cooldowns |
@@ -56,15 +56,15 @@ A multi-tenant appointment booking and no-show risk management system for servic
   └──────────┘  │ Webhooks  │  │ Inbound   │  └──────────┘  │ Locks    │
                 └──────────┘  └──────────┘                  └──────────┘
                                         ┌──────────┐  ┌──────────┐
-                                        │  Polar    │  │  Google   │
+                                        │  Stripe   │  │  Google   │
                                         │ Billing   │  │ Calendar  │
-                                        │ Webhooks  │
+                                        │ (platform)│
                                                       └──────────┘
 ```
 
 **Static/cached:** Landing page (`/`), public booking pages.
 **Dynamic/server-side:** All `/api/*` routes, dashboard, manage links, cron jobs.
-**Webhooks (inbound):** Stripe (`/api/stripe/webhook`), Twilio (`/api/twilio/inbound`), Polar (via Better Auth plugin route).
+**Webhooks (inbound):** Stripe platform (`/api/stripe/webhook`: subscription events since #167), Stripe Connect (`/api/stripe/connect-webhook`: deposits), Twilio (`/api/twilio/inbound`).
 **Billing pages:** `/app/billing/subscribe` (paywall), `/app/billing/processing` (checkout interstitial).
 
 ## 4. Non-Obvious Routes
@@ -170,26 +170,33 @@ SlotOffer:    sent ──→ accepted (customer replies YES or books)
 
 ### Subscription Status
 
+Stripe Billing on ShowUp's own Stripe account drives every transition except the trial (UC-10, #167).
+`syncShopSubscription` writes Stripe's **current** state for the subscription an event or a checkout names,
+never the event's copy, so delivery order cannot leave a paid shop locked (BR-5).
+
 ```
-trialing ──→ active    (Polar checkout + webhook onSubscriptionActive)
-         ──→ [expired] (dynamic: now > trialEndsAt, no DB state change)
+trialing ──→ active    (Stripe Checkout; recorded on return from Checkout, or by the webhook)
+         ──→ [expired] (dynamic: now > trialEndsAt, no DB state change — "Trial Expired")
 
-active   ──→ past_due  (webhook onSubscriptionUpdated, payment failed)
-         ──→ canceled  (webhook onSubscriptionRevoked, subscription ended)
+active   ──→ past_due  (customer.subscription.updated, renewal payment failed)
+         ──→ canceled  (customer.subscription.deleted, merchant cancel at period end)
 
-past_due ──→ active    (webhook onSubscriptionUpdated, retry succeeded)
-         ──→ canceled  (webhook onSubscriptionRevoked, retries exhausted)
+past_due ──→ active    (customer.subscription.updated, a retry or a card update succeeded)
+         ──→ canceled  (Stripe cancels after its two-week retry window, BR-12)
 
-canceled ──→ active    (new checkout + webhook onSubscriptionActive)
+canceled ──→ active    (a new Checkout on the same Billing Customer — Reactivation)
 ```
 
 | Transition | Trigger | Side Effects |
 |-----------|---------|-------------|
-| `trialing → active` | Polar webhook `onSubscriptionActive` | Store `polarCustomerId`, set status |
+| `trialing → active` | `confirmCheckoutSession` on `/app/billing/processing`, or the platform webhook | Store `stripe_customer_id` and `stripe_subscription_id`; "You're live" screen |
 | `trialing → [expired]` | `now > trialEndsAt` (dynamic check in `requireShopAuth()`) | Redirect to paywall, booking page soft lock |
-| `active → past_due` | Polar webhook `onSubscriptionUpdated` | "Payment failed" email |
-| `past_due → active` | Polar webhook `onSubscriptionUpdated` | "Payment recovered" email |
-| `* → canceled` | Polar webhook `onSubscriptionRevoked` | "Subscription ended" email, booking page soft lock |
+| `active → past_due` | `customer.subscription.updated` | "Payment failed" email naming the pause date |
+| `past_due → active` | `customer.subscription.updated` | "Payment recovered" email |
+| `active/past_due → canceled` | `customer.subscription.deleted` or a canceled status | "Subscription ended" email, booking page soft lock |
+
+Status mapping (BR-3): `active`, `trialing` → `active`; `past_due` → `past_due`; `canceled`, `unpaid`,
+`incomplete_expired`, `paused` → `canceled`; `incomplete` → no change.
 
 ### Confirmation Status
 
@@ -340,8 +347,7 @@ it resolves no appointment dated before the floor, so no pre-floor backlog is re
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Client-side Stripe | Build + Runtime |
 | `STRIPE_WEBHOOK_SECRET` | Webhook signature validation | Runtime |
 | `STRIPE_CONNECT_WEBHOOK_SECRET` | Connect webhook signature validation (optional) | Runtime |
-| `POLAR_ACCESS_TOKEN` | Polar API access (required) | Runtime |
-| `POLAR_WEBHOOK_SECRET` | Polar webhook signature validation (optional, required in prod) | Runtime |
+| `STRIPE_PRICE_ID_MONTHLY` / `STRIPE_PRICE_ID_ANNUAL` | The ShowUp Pro Prices that Checkout charges and every displayed price reads (required in production; warns elsewhere) | Runtime |
 | `TWILIO_ACCOUNT_SID` / `AUTH_TOKEN` / `PHONE_NUMBER` | SMS sending | Runtime |
 | `RESEND_API_KEY` / `EMAIL_FROM_ADDRESS` / `EMAIL_FROM_NAME` (optional, default `ShowUp`) | Email sending — booking, reminders, disputes, re-engagement, drips, billing, **auth (reset + verification)**. `EMAIL_FROM_ADDRESS` must be a bare address (zod `.email()`); Production and Preview use `noreply@showup.dev` | Runtime |
 | `UPSTASH_REDIS_REST_URL` / `TOKEN` | Redis cache + locks | Runtime |
@@ -351,7 +357,7 @@ it resolves no appointment dated before the floor, so no pre-floor backlog is re
 | `BLOB_READ_WRITE_TOKEN` | File storage (optional) | Runtime |
 | `MANAGE_TOKEN_SECRET` | HMAC key behind every customer manage link | Runtime |
 
-**Validation:** All env vars validated via Zod schema in `src/lib/env.ts`. Server vars are strict; client vars prefixed `NEXT_PUBLIC_`. **Invariant (#99):** hot paths never call `getServerEnv()` — they use a per-feature slice (`getEmailEnv`, `getTwilioEnv`, `getStripeConnectEnv`, `getGoogleCalendarOAuthEnv`, `getCalendarEncryptionKey`) so a missing key degrades only the feature that reads it. Slice failures log `[<feature>] Invalid environment variables:` with the field errors. `getServerEnv()` remains for whole-schema checks only. **Boot (#109):** `src/instrumentation.ts` `register()` calls `checkEnv()` once per server start (Node runtime only; dynamic import keeps zod out of the edge bundle). A missing hard-required key fails the cold start with the variable name in the log, so a bad Vercel env surfaces at deploy rather than on the first request. Optional-key warnings are logged `[env]`-prefixed in every `NODE_ENV` except `test`. Note `NODE_ENV=production` on Vercel Preview as well, so the production-only keys (`STRIPE_CONNECT_WEBHOOK_SECRET`, `POLAR_WEBHOOK_SECRET`) are required on staging too. `MANAGE_TOKEN_SECRET` is the exception that proves the rule: its guard uses `isProductionRuntime()`, so Preview boots without it and falls back to `BETTER_AUTH_SECRET`. Set it on Preview anyway while Preview shares a database with production, because a link derived under a different key overwrites a real booking's stored hash. Rotating the key invalidates every delivered manage link until each booking's next message reissues one (#164). For "is this really production?" use `isProductionRuntime()` (`VERCEL_ENV === "production"`, falling back to `NODE_ENV` off Vercel), never `NODE_ENV` alone — see invariant 30.
+**Validation:** All env vars validated via Zod schema in `src/lib/env.ts`. Server vars are strict; client vars prefixed `NEXT_PUBLIC_`. **Invariant (#99):** hot paths never call `getServerEnv()` — they use a per-feature slice (`getEmailEnv`, `getTwilioEnv`, `getStripeConnectEnv`, `getGoogleCalendarOAuthEnv`, `getCalendarEncryptionKey`) so a missing key degrades only the feature that reads it. Slice failures log `[<feature>] Invalid environment variables:` with the field errors. `getServerEnv()` remains for whole-schema checks only. **Boot (#109):** `src/instrumentation.ts` `register()` calls `checkEnv()` once per server start (Node runtime only; dynamic import keeps zod out of the edge bundle). A missing hard-required key fails the cold start with the variable name in the log, so a bad Vercel env surfaces at deploy rather than on the first request. Optional-key warnings are logged `[env]`-prefixed in every `NODE_ENV` except `test`. Note `NODE_ENV=production` on Vercel Preview as well, so the production-only key `STRIPE_CONNECT_WEBHOOK_SECRET` is required on staging too. `MANAGE_TOKEN_SECRET` and the two `STRIPE_PRICE_ID_*` keys are the exceptions: their guards use `isProductionRuntime()`, so Preview boots without them. Without `MANAGE_TOKEN_SECRET`, Preview falls back to `BETTER_AUTH_SECRET`; without the Prices, it hides prices and checkout fails. Set it on Preview anyway while Preview shares a database with production, because a link derived under a different key overwrites a real booking's stored hash. Rotating the key invalidates every delivered manage link until each booking's next message reissues one (#164). For "is this really production?" use `isProductionRuntime()` (`VERCEL_ENV === "production"`, falling back to `NODE_ENV` off Vercel), never `NODE_ENV` alone — see invariant 30.
 
 ## 10. Invariants
 
@@ -375,11 +381,11 @@ it resolves no appointment dated before the floor, so no pre-floor backlog is re
 17. **Platform minimum deposit floor** — deposits between 1p and 99p are clamped to 100p (£1). Enforced at two points: `finalDepositCents` in `createAppointment()` (before policy snapshot) and `derivePaymentRequirement()` in `tier-pricing.ts` (belt-and-suspenders). Zero-amount deposits (from `topDepositWaived`) bypass the floor. Constant: `PLATFORM_MINIMUM_DEPOSIT_CENTS` exported from `src/lib/tier-pricing.ts`. Tripwire: review when multi-currency ships (JPY has no subunit) or if platform fee changes from flat 50p to percentage-based.
 18. **No DB persistence for volatile Stripe account flags** — `payouts_enabled` is fetched live via `stripe.accounts.retrieve()` on the settings page, not stored in the `shops` table. Stripe account flags that change without merchant action (e.g., `payouts_enabled`, `capabilities`) must be fetched live. Only `stripeOnboardingStatus` (a lifecycle stage set by webhook) is persisted. `src/app/app/settings/stripe-connect/page.tsx`.
 19. **Dispute email sent after DB commit** — `sendEmail()` for dispute notifications runs outside the DB transaction (same pattern as suspension sweep PI cancellation). Email failure does not roll back dispute state persistence. `src/app/api/stripe/connect-webhook/route.ts`.
-20. **Polar webhook events deduped via `processedPolarEvents`** — prevents reprocessing. Same transaction-wrapping pattern as Stripe webhooks. Composite key: `{type}:{subId}:{timestamp}`. `src/lib/auth.ts`.
+20. **Subscription events dedup through `processed_stripe_events` and record Stripe's current state** — the platform webhook inserts the event id in the same transaction, then `syncShopSubscription` retrieves the subscription and writes its mapped status, never the event's copy (UC-10 BR-4, BR-5). `src/lib/stripe-subscription-events.ts`.
 21. **`requireShopAuth()` is the primary dashboard auth function** — replaces `requireAuth()` on all `/app/*` routes except billing pages (`/app/billing/*`). Returns `{ session, shop, isPastDue }`. Fails open on DB error (lets merchant in). Redirects canceled/expired-trial to `/app/billing/subscribe`. `src/lib/session.ts`.
 22. **Booking page fails closed on canceled subscription** — `book/[slug]/page.tsx` shows "temporarily unavailable" when `subscriptionStatus === 'canceled'`. No mention of billing to end-customers. `src/app/book/[slug]/page.tsx`.
-23. **Billing emails sent after DB commit** — `sendBillingEmail()` runs outside the DB transaction (same pattern as invariant 19). Dedup via `messageDedup` table. `src/lib/auth.ts`.
-24. **Paywall reconciliation checks Polar API before rendering** — if `shop.polarCustomerId` exists, the paywall page verifies with Polar that the merchant is actually canceled. If Polar says active, heals DB and redirects. API failure falls through to paywall. `src/app/app/billing/subscribe/page.tsx`.
+23. **Billing emails sent after DB commit** — `sendSubscriptionTransitionEmail()` runs after the webhook transaction commits; a rollback returns 500 before it. Dedup via `messageDedup`, keyed on shop, subscription and period (UC-10 BR-8). `src/lib/billing-emails.ts`.
+24. **The paywall never sells a second subscription** — an `active` or `past_due` shop is redirected to the dashboard; a shop with a stored subscription is healed from Stripe first; `startSubscriptionCheckout` opens the Billing portal when the Billing Customer already holds a live subscription; the webhook ignores a second subscription while the stored one is live (UC-10 BR-11).
 25. **Virtual bookings require Calendar OAuth at three entry points** — service settings toggle, booking page query, and slot recovery offer loop all check for active calendar connection before allowing virtual service creation/display/offering. `src/lib/google-calendar.ts`, `src/lib/queries/event-types.ts`, `src/lib/slot-recovery.ts`.
 26. **Calendar call is transactional for virtual, best-effort for physical** — when `isVirtual = true`, calendar event creation failure rolls back the booking. `src/lib/queries/appointments.ts`.
 27. **Sooner Swap cancellations are score-neutral** — `sooner_swap_vacated` appointment events are excluded from the reliability scoring pipeline. A system-initiated cancellation must not penalise the customer. `src/lib/scoring.ts`.
@@ -400,6 +406,8 @@ it resolves no appointment dated before the floor, so no pre-floor backlog is re
 39. **Every Stripe call for a payment passes through `paymentStripeOptions(payment)`** — a direct charge lives on the shop's connected account, so each `paymentIntents.create`/`.retrieve`/`.cancel` and `refunds.create` for a payment must name that account. `paymentStripeOptions` in `src/lib/payment-stripe-options.ts` returns `{ stripeAccount }` for a payment with a `stripe_account_id`, or `{}` for a null account (a platform payment, or one taken before the #151 cutover — BR-4). Spread it into the call's request options. A new payment call that skips it charges or refunds on the wrong account and fails with `resource_missing`. A direct refund sets `refund_application_fee: true` and no `reverse_transfer`; a null-account refund keeps the pre-wave `reverse_transfer` plus fallback logic unchanged. The one option-less `charges.retrieve` in `stripe-utils.ts` is legacy `transfer.*` handling, whose source charge sits on the platform. `tests/anchored/uc-8-connect-payments.test.ts` AC-59, AC-66, AC-68 (UC-8 BR-3, BR-4, #151).
 
 40. **A customer-facing manage link is derived from the appointment id, and nothing raw is stored** — three of the four surfaces that offer "Manage" run where no raw token has ever existed: the Stripe webhook that confirms a paid booking, and both reminder crons. So the token cannot be handed to the sender; it is derived. `deriveManageToken(appointmentId)` in `src/lib/manage-tokens.ts` is an HMAC-SHA256 of the appointment id under `MANAGE_TOKEN_SECRET`, and `ensureManageToken` upserts the **hash** on the `appointment_id` conflict target with `expiresAt = endsAt`, so one appointment has one link, every sender reproduces it, and the link dies with the booking it manages. Build the URL with `buildManageUrl` (`src/lib/booking-url.ts`); never point a "Manage" line at `/book/<slug>`, which carries no cancel control (#164). Two rules travel with it. **Build the link before any dedup claim**, because BR-9 requires a failed token write to leave no claim behind, or the retry is suppressed. And **redact the stored copy**: every sender files its rendered body in `message_log`, a manage link is a bearer credential, so each of the four log chokepoints writes `redactManageTokens(body)` while `bodyHash` still hashes the body that was sent. `MANAGE_TOKEN_SECRET` is guarded by `isProductionRuntime()`, not `NODE_ENV` — see invariant 30 and §9. `tests/anchored/uc-9-manage-link.test.ts` AC-73 to AC-88 (UC-9 BR-1 to BR-9, #164).
+41. **Every ShowUp Pro price a Merchant reads comes from the Stripe Prices Checkout charges** — `getProPrices()` (cached one hour; errors are not cached) feeds the subscribe card and the landing page; no price is hard-coded (UC-10 BR-13). `src/lib/stripe-prices.ts`.
+42. **The Billing Customer and the Connected Account are unrelated** — `shops.stripe_customer_id` is the merchant's customer on ShowUp's own Stripe account (subscription); `shops.stripe_account_id` is the merchant's own Stripe account (deposits). Never use one for the other. See CONTEXT.md.
 
 ## 11. Codebase Quality Assessment
 

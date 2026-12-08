@@ -1,6 +1,6 @@
 // Anchored test for UC-9 (customer reaches the cancel control from a message), #164.
 //
-// Criteria: AC-73 to AC-88.
+// Criteria: AC-73 to AC-89.
 //
 // These walk the real token module, the real senders and the real resume route
 // against the test database, with Twilio and Resend mocked. The rendered manage
@@ -29,6 +29,7 @@ import {
   appointments,
   bookingManageTokens,
   messageLog,
+  policyVersions,
   user,
 } from "@/lib/schema";
 
@@ -331,6 +332,32 @@ describe("UC-9 manage link", () => {
     expect(logged).toHaveLength(1);
     expect(logged[0]?.renderedBody).not.toContain(token);
     expect(logged[0]?.renderedBody).toContain("/manage/[redacted]");
+  });
+
+  // TC1 found that a booking taken by a shop charging no deposit carried no
+  // policy version, so the manage page — which joins policyVersions for the
+  // cancellation terms — called notFound(). The customer received a correct,
+  // working link that rendered "Booking not found". This pins the page's
+  // precondition rather than the page, which is a human check (owner, 2026-11-28).
+  it("AC-89 records a policy version for a booking that requires no payment", async () => {
+    const { appointment } = await createBooking();
+
+    const rows = await db
+      .select({
+        policyVersionId: appointments.policyVersionId,
+        cancelCutoffMinutes: policyVersions.cancelCutoffMinutes,
+      })
+      .from(appointments)
+      .leftJoin(
+        policyVersions,
+        eq(policyVersions.id, appointments.policyVersionId)
+      )
+      .where(eq(appointments.id, appointment.id));
+
+    expect(appointment.paymentRequired).toBe(false);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.policyVersionId).not.toBeNull();
+    expect(rows[0]?.cancelCutoffMinutes).not.toBeNull();
   });
 
   it("AC-87 sends no confirmation when it cannot issue a manage token", async () => {
