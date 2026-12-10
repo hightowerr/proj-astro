@@ -1,20 +1,24 @@
-import { Manrope, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import Script from "next/script";
 import "./globals.css";
 import { RouteChrome } from "@/components/layout/route-chrome";
 import { Toaster } from "@/components/ui/sonner";
 import type { Metadata } from "next";
 
-const manrope = Manrope({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700", "800"],
+// Self-hosted so the build carries no network dependency on Google Fonts.
+// `next/font/google` fetches the font files at build time, and a cold Turbopack
+// build has failed on that fetch (staging 2026-11-26), leaving the branch alias
+// stuck on an old deployment. Variable woff2 files (latin) live in ./fonts.
+const manrope = localFont({
+  src: "./fonts/manrope-latin.woff2",
+  weight: "300 800",
   variable: "--font-manrope-raw",
   display: "swap",
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const jetbrainsMono = localFont({
+  src: "./fonts/jetbrains-mono-latin.woff2",
+  weight: "400 700",
   variable: "--font-jetbrains-mono",
   display: "swap",
 });
