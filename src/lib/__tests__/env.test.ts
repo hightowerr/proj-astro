@@ -217,3 +217,95 @@ describe("production mock-switch guard", () => {
     expect(() => checkEnv()).toThrow(/STRIPE_MOCKED must not be set in production/)
   })
 })
+
+// R9 (live-readiness A3): a non-production runtime must refuse to boot when
+// POSTGRES_URL points at the production database, so a `vercel deploy` that
+// lands in the env-wide Preview scope (whose POSTGRES_URL is production) cannot
+// touch live customer data.
+describe("production database guard (R9)", () => {
+  const FULL = {
+    POSTGRES_URL: "postgres://user:pw@ep-prod-endpoint.eu-west-2.aws.neon.tech/db",
+    BETTER_AUTH_SECRET: "auth_secret",
+    STRIPE_SECRET_KEY: "sk_test",
+    STRIPE_WEBHOOK_SECRET: "whsec_test",
+    NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test",
+    TWILIO_ACCOUNT_SID: "AC_test",
+    TWILIO_AUTH_TOKEN: "tok_test",
+    TWILIO_PHONE_NUMBER: "+15550001111",
+    RESEND_API_KEY: "re_test",
+    EMAIL_FROM_ADDRESS: "noreply@example.com",
+    STRIPE_CONNECT_WEBHOOK_SECRET: "whsec_connect_test",
+    MANAGE_TOKEN_SECRET: "manage_token_secret_at_least_32_chars",
+    STRIPE_PRICE_ID_MONTHLY: "price_test_monthly",
+    STRIPE_PRICE_ID_ANNUAL: "price_test_annual",
+  }
+
+  // Stub the mock-switch flags too (to undefined unless named), so the
+  // production-runtime case cannot trip the mock-switch guard from a flag the
+  // loaded .env leaves set. Mirrors the mock-switch describe block above.
+  const FLAGS = ["STRIPE_MOCKED", "PLAYWRIGHT", "TWILIO_TEST_MODE"]
+
+  function stubAll(vars: Record<string, string | undefined>) {
+    for (const key of [...Object.keys(FULL), ...FLAGS, "VERCEL_ENV", "NODE_ENV", "PRODUCTION_DB_HOST"]) {
+      vi.stubEnv(key, vars[key])
+    }
+  }
+
+  beforeEach(() => {
+    vi.spyOn(console, "warn").mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+  })
+
+  it("refuses to boot a Preview runtime whose POSTGRES_URL is the production host", async () => {
+    stubAll({
+      ...FULL,
+      VERCEL_ENV: "preview",
+      NODE_ENV: "production",
+      PRODUCTION_DB_HOST: "ep-prod-endpoint",
+    })
+    const { checkEnv } = await loadEnv()
+
+    expect(() => checkEnv()).toThrow(/points at the production database/)
+  })
+
+  it("allows the production runtime to use the production host", async () => {
+    stubAll({
+      ...FULL,
+      VERCEL_ENV: "production",
+      NODE_ENV: "production",
+      PRODUCTION_DB_HOST: "ep-prod-endpoint",
+    })
+    const { checkEnv } = await loadEnv()
+
+    expect(() => checkEnv()).not.toThrow()
+  })
+
+  it("allows a Preview runtime on a different (test) database host", async () => {
+    stubAll({
+      ...FULL,
+      POSTGRES_URL: "postgres://user:pw@ep-test-branch.eu-west-2.aws.neon.tech/db",
+      VERCEL_ENV: "preview",
+      NODE_ENV: "production",
+      PRODUCTION_DB_HOST: "ep-prod-endpoint",
+    })
+    const { checkEnv } = await loadEnv()
+
+    expect(() => checkEnv()).not.toThrow()
+  })
+
+  it("is a no-op when PRODUCTION_DB_HOST is unset (safe-by-default)", async () => {
+    stubAll({
+      ...FULL,
+      VERCEL_ENV: "preview",
+      NODE_ENV: "production",
+      PRODUCTION_DB_HOST: undefined,
+    })
+    const { checkEnv } = await loadEnv()
+
+    expect(() => checkEnv()).not.toThrow()
+  })
+})

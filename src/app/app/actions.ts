@@ -34,11 +34,23 @@ const normalizeSlug = (value: string) => {
     .replace(/--+/g, "-");
 };
 
+/**
+ * Shaped so onboarding can show a readable, field-level message (#178).
+ *
+ * A Server Action that THROWS is replaced by Next.js with a redacted digest
+ * error in production, so the specific text ("that URL is taken") never reaches
+ * the client — the merchant sees a generic crash screen. Returning the outcome
+ * keeps the message, and `field` lets the form flag the offending input.
+ */
+export type CreateShopResult =
+  | { ok: true; shopId: string }
+  | { ok: false; error: string; field?: "shopName" | "shopSlug" };
+
 export async function createShop(input: {
   businessType: string;
   shopName: string;
   shopSlug: string;
-}) {
+}): Promise<CreateShopResult> {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) {
     redirect("/login");
@@ -46,22 +58,35 @@ export async function createShop(input: {
 
   const parsed = createShopPayloadSchema.safeParse(input);
   if (!parsed.success) {
-    throw new Error(parsed.error.issues[0]?.message ?? "Invalid shop setup details");
+    const issue = parsed.error.issues[0];
+    const path = issue?.path[0];
+    const error = issue?.message ?? "Invalid shop setup details";
+    return path === "shopName" || path === "shopSlug"
+      ? { ok: false, error, field: path }
+      : { ok: false, error };
   }
 
   const normalizedSlug = normalizeSlug(parsed.data.shopSlug);
   if (normalizedSlug.length < 3) {
-    throw new Error("Shop URL slug must include at least 3 valid characters");
+    return {
+      ok: false,
+      error: "Shop URL slug must include at least 3 valid characters",
+      field: "shopSlug",
+    };
   }
 
   const existingShop = await getShopByOwnerId(session.user.id);
   if (existingShop) {
-    return { shopId: existingShop.id };
+    return { ok: true, shopId: existingShop.id };
   }
 
   const slugConflict = await getShopBySlug(normalizedSlug);
   if (slugConflict && slugConflict.ownerUserId !== session.user.id) {
-    throw new Error("This shop URL is already taken");
+    return {
+      ok: false,
+      error: "That shop URL is already taken — please choose another.",
+      field: "shopSlug",
+    };
   }
 
   const shop = await createShopRecord({
@@ -71,5 +96,5 @@ export async function createShop(input: {
     businessType: parsed.data.businessType,
   });
 
-  return { shopId: shop.id };
+  return { ok: true, shopId: shop.id };
 }

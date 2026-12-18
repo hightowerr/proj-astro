@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createShop } from "@/app/app/actions";
+import { createShop, type CreateShopResult } from "@/app/app/actions";
 import { createDefaultEventType } from "@/app/app/settings/services/actions";
 import { AddServiceStep } from "./add-service-step";
 import { BusinessTypeStep, type BusinessTypeValue } from "./business-type-step";
@@ -30,19 +30,24 @@ export function OnboardingFlow() {
     setStep(1);
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (): Promise<CreateShopResult> => {
     if (!businessType) {
-      throw new Error("Select a business type first");
+      return { ok: false, error: "Select a business type first" };
     }
 
-    await createShop({
+    const result = await createShop({
       businessType,
       shopName,
       shopSlug,
     });
 
+    if (!result.ok) {
+      return result;
+    }
+
     setDirection(1);
     setStep(3);
+    return result;
   };
 
   const handleServiceDone = () => {

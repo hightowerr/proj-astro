@@ -60,7 +60,7 @@ describe("createShop", () => {
   it("creates a shop with valid input", async () => {
     const result = await createShop(validInput);
 
-    expect(result).toEqual({ shopId: "shop-1" });
+    expect(result).toEqual({ ok: true, shopId: "shop-1" });
     expect(mockCreateShopRecord).toHaveBeenCalledWith({
       ownerUserId: "user-1",
       name: "My Hair Salon",
@@ -85,19 +85,23 @@ describe("createShop", () => {
 
     const result = await createShop(validInput);
 
-    expect(result).toEqual({ shopId: "existing-shop" });
+    expect(result).toEqual({ ok: true, shopId: "existing-shop" });
     expect(mockCreateShopRecord).not.toHaveBeenCalled();
   });
 
-  it("throws when slug is already taken by another user", async () => {
+  it("returns a slug field error when the URL is taken by another user (#178)", async () => {
     mockGetShopBySlug.mockResolvedValue({
       id: "other-shop",
       ownerUserId: "other-user",
     });
 
-    await expect(createShop(validInput)).rejects.toThrow(
-      "This shop URL is already taken"
-    );
+    const result = await createShop(validInput);
+
+    expect(result).toEqual({
+      ok: false,
+      error: "That shop URL is already taken — please choose another.",
+      field: "shopSlug",
+    });
     expect(mockCreateShopRecord).not.toHaveBeenCalled();
   });
 
@@ -112,22 +116,30 @@ describe("createShop", () => {
     );
   });
 
-  it("throws for invalid business type", async () => {
-    await expect(
-      createShop({ ...validInput, businessType: "invalid-type" })
-    ).rejects.toThrow();
+  it("returns an error for an invalid business type", async () => {
+    const result = await createShop({ ...validInput, businessType: "invalid-type" });
+
+    expect(result.ok).toBe(false);
     expect(mockCreateShopRecord).not.toHaveBeenCalled();
   });
 
-  it("throws when shop name is too short", async () => {
-    await expect(
-      createShop({ ...validInput, shopName: "A" })
-    ).rejects.toThrow("Shop name must be at least 2 characters");
+  it("returns a shopName field error when the name is too short", async () => {
+    const result = await createShop({ ...validInput, shopName: "A" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Shop name must be at least 2 characters",
+      field: "shopName",
+    });
   });
 
-  it("throws when slug is too short after normalization", async () => {
-    await expect(
-      createShop({ ...validInput, shopSlug: "ab!" })
-    ).rejects.toThrow("Shop URL slug must include at least 3 valid characters");
+  it("returns a shopSlug field error when the slug is too short after normalization", async () => {
+    const result = await createShop({ ...validInput, shopSlug: "ab!" });
+
+    expect(result).toEqual({
+      ok: false,
+      error: "Shop URL slug must include at least 3 valid characters",
+      field: "shopSlug",
+    });
   });
 });
