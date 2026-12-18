@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import type { CreateShopResult } from "@/app/app/actions";
 import { Button } from "@/components/ui/button";
 import { FormInput } from "./form-input";
 import type { BusinessTypeValue } from "./business-type-step";
@@ -13,7 +14,7 @@ type ShopDetailsStepProps = {
   onShopNameChange: (value: string) => void;
   onShopSlugChange: (value: string) => void;
   onBack: () => void;
-  onSubmit: () => Promise<void>;
+  onSubmit: () => Promise<CreateShopResult>;
 };
 
 const businessTypeLabels: Record<BusinessTypeValue, string> = {
@@ -116,8 +117,21 @@ export function ShopDetailsStep({
 
     setIsSubmitting(true);
     try {
-      await onSubmit();
+      const result = await onSubmit();
+      if (!result.ok) {
+        // Route the action's error to the field it names, so the merchant sees
+        // "that URL is taken" on the slug input rather than a generic crash (#178).
+        if (result.field === "shopSlug") {
+          setErrors((previous) => ({ ...previous, slug: result.error }));
+        } else if (result.field === "shopName") {
+          setErrors((previous) => ({ ...previous, name: result.error }));
+        } else {
+          setSubmitError(result.error);
+        }
+      }
     } catch (error) {
+      // Safety net: `redirect()` throws NEXT_REDIRECT by design, and any truly
+      // unexpected throw still shows a readable fallback instead of crashing.
       if (isRedirectSignal(error)) {
         return;
       }
