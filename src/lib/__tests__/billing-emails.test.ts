@@ -1,13 +1,12 @@
 import { describe, expect, it, vi } from "vitest"
+import { subscriptionTransitionEmail } from "../billing-emails"
+import type { SubscriptionSyncOutcome } from "../stripe-subscription-events"
 
 // subscriptionTransitionEmail is a pure function, but the module imports `db`
 // (which connects at import time) and `sendEmail`. Stub both so this unit test
-// needs no database.
+// needs no database. vitest hoists vi.mock above the imports above.
 vi.mock("../db", () => ({ db: {} }))
 vi.mock("../email", () => ({ sendEmail: vi.fn() }))
-
-import { subscriptionTransitionEmail } from "../billing-emails"
-import type { SubscriptionSyncOutcome } from "../stripe-subscription-events"
 
 const outcome = (over: Partial<SubscriptionSyncOutcome> = {}): SubscriptionSyncOutcome => ({
   shopId: "shop-1",
@@ -21,7 +20,7 @@ const outcome = (over: Partial<SubscriptionSyncOutcome> = {}): SubscriptionSyncO
 
 const pauseDateFrom = (text: string): string => {
   const match = text.match(/stays live until (.+?)\./)
-  if (!match) throw new Error(`no pause date in: ${text}`)
+  if (!match?.[1]) throw new Error(`no pause date in: ${text}`)
   return match[1]
 }
 
