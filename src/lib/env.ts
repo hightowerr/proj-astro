@@ -7,6 +7,11 @@ import { z } from "zod";
 const serverEnvSchema = z.object({
   // Database
   POSTGRES_URL: z.string().url("Invalid database URL"),
+  // Optional guard: set on the Preview and Development scopes to the production
+  // Neon endpoint id. `checkEnv` then refuses to boot a non-production runtime
+  // whose POSTGRES_URL points at it, so a `vercel deploy` that lands in the
+  // env-wide Preview scope cannot read or write live data (R9). Unset = no guard.
+  PRODUCTION_DB_HOST: z.string().optional(),
 
   // Authentication
   BETTER_AUTH_SECRET: z
@@ -315,6 +320,28 @@ export function checkEnv(): void {
         throw new Error(`${flag} must not be set in production (it disables real payments or SMS)`);
       }
     }
+  }
+
+  // A non-production deployment must never connect to the production database.
+  // CLI `vercel deploy` (branch="") resolves to the env-wide Preview scope,
+  // whose POSTGRES_URL is production, so a preview/dev build could read and
+  // write live customer data (R9, live-readiness A3). Set PRODUCTION_DB_HOST on
+  // the Preview and Development scopes to the production Neon endpoint id; this
+  // fails the cold start when POSTGRES_URL points at it. Placed after the
+  // mock-switch guards so it cannot mask them. Safe-by-default: no hint, no guard.
+  const prodDbHost = process.env.PRODUCTION_DB_HOST?.trim();
+  if (
+    prodDbHost &&
+    !isProductionRuntime() &&
+    process.env.POSTGRES_URL?.includes(prodDbHost)
+  ) {
+    throw new Error(
+      `POSTGRES_URL points at the production database ("${prodDbHost}") from a ` +
+        `non-production runtime (VERCEL_ENV=${process.env.VERCEL_ENV ?? "unset"}). ` +
+        `Refusing to boot so a preview or dev deploy cannot touch live data. ` +
+        `Deploy via the staging branch (branch-scoped env) or scope a test ` +
+        `database to this environment.`
+    );
   }
 
   // The HMAC key behind every manage link. Placed after the mock-switch guards

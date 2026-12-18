@@ -158,7 +158,15 @@ export function subscriptionTransitionEmail(
   const period = outcome.currentPeriodEnd?.toISOString() ?? "none"
 
   if (newStatus === "past_due" && previousStatus !== "past_due") {
-    const pauseDate = new Date(now.getTime() + BILLING_RETRY_WINDOW_DAYS * 24 * 60 * 60 * 1000)
+    // Date the pause from the subscription's own period boundary, not the
+    // server clock. Under a Stripe test clock (or any clock skew) `now` is the
+    // real wall-clock time, which can sit before the simulated renewal and so
+    // yield a pause date in the past (#179). `currentPeriodEnd` moves with the
+    // subscription's timeline, so the date stays correct. Fall back to the
+    // retry window from `now` only when Stripe sent no period end.
+    const pauseDate =
+      outcome.currentPeriodEnd ??
+      new Date(now.getTime() + BILLING_RETRY_WINDOW_DAYS * 24 * 60 * 60 * 1000)
     return {
       dedupKey: `stripe-billing:payment-failed:${shopId}:${subscriptionId}:${period}`,
       subject: "Payment failed",
