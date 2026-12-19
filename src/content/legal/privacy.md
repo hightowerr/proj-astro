@@ -1,7 +1,7 @@
-status: draft
+status: published
 # ShowUp Privacy Policy
 
-**Last updated:** [EFFECTIVE DATE]
+**Last updated:** 19 December 2026
 
 This policy explains what personal information ShowUp handles, why, who we share it with, and your
 rights. It is written for three groups:
@@ -14,9 +14,6 @@ rights. It is written for three groups:
 
 ShowUp is provided by **Olayinka Ola**, a sole trader trading as **ShowUp**, of
 **Orchard Road, TN12 5AN, United Kingdom**. For data protection questions, email **{{support_email}}**.
-
-We are registered with the Information Commissioner's Office (ICO): registration number **[ICO
-REGISTRATION NUMBER]**.
 
 ## 2. Our role: controller or processor
 

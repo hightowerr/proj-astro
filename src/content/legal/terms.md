@@ -1,7 +1,7 @@
-status: draft
+status: published
 # ShowUp Terms of Service
 
-**Last updated:** [EFFECTIVE DATE]
+**Last updated:** 19 December 2026
 
 These terms are an agreement between you, the business that uses ShowUp, and us. Please read them before
 you start a trial or subscribe. Part A covers your use of ShowUp. Part B is a short summary for your
