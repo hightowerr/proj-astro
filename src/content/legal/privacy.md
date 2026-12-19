@@ -1,7 +1,7 @@
-status: draft
+status: published
 # ShowUp Privacy Policy
 
-**Last updated:** [EFFECTIVE DATE]
+**Last updated:** 19 December 2026
 
 This policy explains what personal information ShowUp handles, why, who we share it with, and your
 rights. It is written for three groups:
