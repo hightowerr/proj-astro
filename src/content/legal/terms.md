@@ -12,8 +12,8 @@ customers' personal data on your behalf.
 
 ## Who we are
 
-ShowUp is provided by **[OWNER FULL LEGAL NAME]**, a sole trader trading as **ShowUp**, of
-**[TRADING ADDRESS, UK]** ("**ShowUp**", "**we**", "**us**").
+ShowUp is provided by **Olayinka Ola**, a sole trader trading as **ShowUp**, of
+**Orchard Road, TN12 5AN, United Kingdom** ("**ShowUp**", "**we**", "**us**").
 
 - Email: **{{support_email}}**
 - Website: **https://showup.dev**
@@ -208,7 +208,7 @@ fail to pay, use the Service unlawfully, or put other users, Customers or ShowUp
 14.3 We may also end the agreement for any reason by giving you at least **30 days'** notice by email. In
 that case we refund any prepaid amount for the period after the end date.
 
-14.4 When your Account closes, we keep your data for **[90] days** so that you can ask for a copy. After
+14.4 When your Account closes, we keep your data for **90 days** so that you can ask for a copy. After
 that we delete it, except for anything the law requires us to keep, such as financial records. See the
 Privacy Policy and Schedule 1.
 

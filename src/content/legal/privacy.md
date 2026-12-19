@@ -12,8 +12,8 @@ rights. It is written for three groups:
 
 ## 1. Who we are
 
-ShowUp is provided by **[OWNER FULL LEGAL NAME]**, a sole trader trading as **ShowUp**, of
-**[TRADING ADDRESS, UK]**. For data protection questions, email **{{support_email}}**.
+ShowUp is provided by **Olayinka Ola**, a sole trader trading as **ShowUp**, of
+**Orchard Road, TN12 5AN, United Kingdom**. For data protection questions, email **{{support_email}}**.
 
 We are registered with the Information Commissioner's Office (ICO): registration number **[ICO
 REGISTRATION NUMBER]**.
@@ -92,12 +92,12 @@ We use these service providers (sub-processors) to run ShowUp:
 | Provider | What they do | Where data may be processed |
 |---|---|---|
 | **Stripe** | Subscription payments, deposits, refunds, identity checks for deposit-taking | UK, EU, US |
-| **Vercel** | Hosts the website and application | [REGION — e.g. EU/US] |
-| **Neon** | Database | [REGION] |
-| **Upstash** | Short-lived data: sign-in sessions and rate limits | [REGION] |
+| **Vercel** | Hosts the website and application | US |
+| **Neon** | Database | UK (London) |
+| **Upstash** | Short-lived data: sign-in sessions and rate limits | UK (London) |
 | **Twilio** | Sends and receives SMS | US |
 | **Resend** | Sends email | US |
-| **Sentry** | Error monitoring; phone numbers and emails are removed before errors are sent | [REGION — US or EU] |
+| **Sentry** | Error monitoring; phone numbers and emails are removed before errors are sent | EU (Germany) |
 | **Google** | Calendar sync, only for merchants who connect it | US |
 
 We also share information:
@@ -118,11 +118,11 @@ lawful safeguard:
 
 | Information | How long |
 |---|---|
-| Merchant account and business data | While the account is open, then **[90] days** after it closes so you can request a copy, then deleted |
+| Merchant account and business data | While the account is open, then **90 days** after it closes so you can request a copy, then deleted |
 | Customer booking data held for a business | As the business instructs, and deleted after the business's account closes, as above |
 | Billing and payment records | **6 years**, as UK tax law requires |
-| Support emails | **[2] years** after the conversation ends |
-| Error reports (Sentry) | **[90] days** (provider default) |
+| Support emails | **2 years** after the conversation ends |
+| Error reports (Sentry) | **90 days** (provider default) |
 | Rate-limit counters | Minutes to hours; they expire automatically |
 
 ## 10. How we protect information
