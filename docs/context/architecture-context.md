@@ -82,6 +82,8 @@ A multi-tenant appointment booking and no-show risk management system for servic
 | `/api/connect-prompt-event` | Logs `shown`/`clicked` events for deferred Connect card. Dedup: only one `shown` per shop. | Fire-and-forget from client components — logging failure must not block page render | `src/app/api/connect-prompt-event/route.ts` |
 | `/app/app/page.tsx` | Shows `OnboardingFlow` if shop is null, else `AtelierDashboard` | Conditional rendering based on shop existence | `src/app/app/page.tsx` |
 | All `/api/jobs/*` | PostgreSQL advisory locks prevent concurrent execution | Each job has a unique lock ID; overlap = skip | `src/app/api/jobs/*/route.ts` |
+| `/terms`, `/privacy` | Render `src/content/legal/{terms,privacy}.md` at **build** (`export const dynamic = "force-static"`) via `loadLegalDocument`. A file starting `status: draft` returns `notFound()` (404); a `status: published` file must pass `assertPublishable` (no `[...]` placeholder that isn't a Markdown link, no `REVIEW`/`DRAFT`, no unreplaced `{{token}}`) or the **build fails**. `{{support_email}}`/`{{support_reply_time}}` are filled from `src/lib/support.ts`. Both files ship `status: draft` until the owner's review (#175 D1, I3→#174) | `src/lib/legal-documents.ts`, `src/app/{terms,privacy}/page.tsx`, `src/content/legal/` |
+| `/sitemap.xml` | Lists `/contact` always, but `/terms` and `/privacy` **only when their file is published** (`isLegalPublished`), so search engines never index a 404 | `src/app/sitemap.ts` |
 
 ### Cron Schedule
 

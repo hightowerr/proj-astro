@@ -20,5 +20,9 @@ scripts
 
 # Misc
 *.md
+# ...but app-runtime content must ship: the legal pages read these .md files at
+# build and runtime (#175, src/lib/legal-documents.ts), so re-include them.
+!src/content/
+!src/content/**
 .DS_Store
 *.pem

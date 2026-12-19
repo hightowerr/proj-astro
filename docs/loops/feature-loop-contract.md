@@ -1,6 +1,8 @@
 # Feature Loop Contract
 
 ## Goal
+**legal-pages (#175), go-live gate 04 — LOOP COMPLETE on the code 2026-12-06, OPEN pending owner go-live.** `/terms`, `/privacy` and `/contact` 404; no terms at sign-up; no privacy notice on the booking page. Gates approved 2026-12-05 after the gate review. TRIGGER 2026-12-05, wave base `984707d`. IMPLEMENTED 2026-12-05 (V1 to V3, one wave): AC-LP-01 to 13 pass, static build confirmed, 6 structural deviations, 0 behaviour. **VERIFY 2026-12-06 `5a11d24` PASS** (fresh session, archive export): 13/13 criteria, 8/8 discrimination, adversarial build-fail on the guard confirmed. **DRIFT AUDIT 2026-12-06**: 6 divergences, all EVOLUTION, 0 SHORTCUT. **RETRO 2026-12-06** done. **Ready for the Owner to merge `feat/legal-pages`.** Content files stay `status: draft` until the owner's review (D1), so #175 stays OPEN until go-live: fill placeholders, ICO registration, review, then flip both files to `status: published` (I3 → #174 step 0). Docs: `docs/shaping/legal-pages/` (`verify.md`; drift at `docs/signals/drift/legal-pages-wave-all.md`).
+
 **Next wave, SHAPE complete 2026-12-02: stripe-billing (#167, UC-10), launch blocker.** Polar denied payment
 access, so ShowUp Pro moves to Stripe Billing. Shape A, slices V0 to V4 in `docs/shaping/stripe-billing/`.
 All five gates read `shape:pending`. TRIGGER sets the wave base. manage-link (#164) staging checks still carry.
@@ -103,6 +105,9 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 
 | Slice | Gate |
 |-------|------|
+| legal-pages V1 (#175) | **`shape:approved` 2026-12-05 (owner, in session, after the mental-models gate review)** — terms and privacy pages; AC-LP-01 to AC-LP-06 |
+| legal-pages V2 (#175) | **`shape:approved` 2026-12-05 (owner, in session, after the mental-models gate review)** — contact page and support address; AC-LP-07 to AC-LP-09 |
+| legal-pages V3 (#175) | **`shape:approved` 2026-12-05 (owner, in session, after the mental-models gate review)** — consent points; AC-LP-10, AC-LP-11 |
 | stripe-billing V0 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — snapshot repair, prerequisite to V1 |
 | stripe-billing V1 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 main, 1c, 2a, 2b, 3a, 4a to 4d, 4h, 4i; AC-90 to AC-98, AC-107 to AC-112 |
 | stripe-billing V2 (#167) | **`shape:approved` 2026-12-03 (owner, in session)** — UC-10 1b, 4e to 4g; AC-99 to AC-102 |
