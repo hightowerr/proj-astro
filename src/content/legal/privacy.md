@@ -15,9 +15,6 @@ rights. It is written for three groups:
 ShowUp is provided by **Olayinka Ola**, a sole trader trading as **ShowUp**, of
 **Orchard Road, TN12 5AN, United Kingdom**. For data protection questions, email **{{support_email}}**.
 
-We are registered with the Information Commissioner's Office (ICO): registration number **[ICO
-REGISTRATION NUMBER]**.
-
 ## 2. Our role: controller or processor
 
 - **Merchants and visitors:** we decide how your information is used, so we are the **controller**.
