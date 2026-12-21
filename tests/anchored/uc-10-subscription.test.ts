@@ -148,6 +148,7 @@ describe("checkout", () => {
     expect(params.success_url).toBe(
       "https://showup.test/app/billing/processing?session_id={CHECKOUT_SESSION_ID}"
     );
+    expect(params.allow_promotion_codes).toBe(true);
   });
 
   it("AC-91 creates one Billing Customer for a shop and reuses it on a second checkout", async () => {

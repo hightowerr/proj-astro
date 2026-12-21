@@ -16,6 +16,7 @@ import {
   useStripe,
 } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
+import { BookingPrivacyNotice } from "@/components/legal/booking-privacy-notice";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { CancellationResponse } from "@/types/cancellation";
@@ -440,7 +441,7 @@ function PaymentStep({
 
 export function BookingForm({
   shopSlug,
-  shopName: _shopName,
+  shopName,
   timezone,
   slotMinutes,
   defaultDate,
@@ -1504,6 +1505,8 @@ export function BookingForm({
           No payment required &mdash; your slot is reserved as soon as you confirm.
         </p>
       )}
+
+      <BookingPrivacyNotice shopName={shopName} />
 
       <button type="submit" disabled={isSubmitting} style={{ width: "100%", height: "2.75rem", background: isSubmitting ? "var(--al-primary)" : "var(--al-primary)", color: "var(--al-on-primary)", borderRadius: "var(--radius-lg)", fontSize: "1rem", fontWeight: 600, border: "none", cursor: isSubmitting ? "not-allowed" : "pointer", opacity: isSubmitting ? 0.7 : 1 }}>
         {isSubmitting ? "Booking…" : "Confirm booking"}

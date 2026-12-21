@@ -2643,3 +2643,46 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: TC1 to TC5 need the owner's Stripe test-mode setup and staging. #167 stays OPEN.
 - **Owed**: owner merges `feat/167-stripe-billing`; Stripe setup; TC1 to TC5; live setup and TC4; remove Polar vars from Vercel.
 - **Ambiguity stops**: 0.
+
+## [2026-12-05] shape + implement | legal-pages (#175) — IMPLEMENTED, VERIFY owed
+
+- **Picked up**: footer `/terms`, `/privacy`, `/contact` 404; no terms at sign-up; no privacy notice on the booking page; wrong support address. Drafts from the same day in `docs/legal/`.
+- **SHAPE**: spike S1 to S7; Shape B (Markdown rendered at build); D1 review first, D2 contact page, D3 passive sign-up line, D4 short booking notice. Gate review with three mental models: 9 findings, 7 applied, M2 and S2 approved by the owner (AC-LP-13; follow-up #176). The guard pattern would have missed 8 of 14 real placeholders (I1).
+- **IMPLEMENT**: publish switch (`status: draft|published`), guard, renderer, routes, contact page, support constant and tokens, sitemap, sign-up line, booking notice. AC-LP-01 to 13 pass; `next build` static; full suite 846/849 with only pre-existing failures.
+- **Could not resolve**: the content stays draft until the owner fills placeholders, registers with the ICO and gets the review (#174 step 0).
+- **Ambiguity stops**: 0.
+
+## [2026-12-06] verify | legal-pages (#175) at `5a11d24` — PASS
+
+- **Picked up**: the VERIFY owed by rule 1, in a fresh session, from `docs/shaping/legal-pages/verify-prompt.md`. Verifier wrote none of the code and wrote no fix. Report: `docs/shaping/legal-pages/verify.md`.
+- **Method**: two `git archive` exports of `5a11d24` in the scratchpad, each a one-commit repo with `alternates` to the project object store (skill `verify-from-archive-export`); `node_modules` symlinked. `exp` ran gates/criteria/suite, `exp2` ran the discrimination mutations. `.env.local` production `POSTGRES_URL` (`ep-little-dream`) never read — vitest redirects to `TEST_POSTGRES_URL` (`ep-winter-bonus`) in `setup-db-env.ts`; `next build` was given the test URL inline. No production or live call made.
+- **Gates**: `pnpm check` 0 errors, 2 pre-existing `import/order` warnings; typecheck clean. `BASE=984707d pnpm blocklist` pass, 1 commit. Full suite **847 of 849** (95 files) — the 2 failures are the known pre-existing `email-template-rendering` and `appointments/route`; the `resolve-outcomes` flake passed. No regression.
+- **Criteria**: **13 of 13**. AC-LP-01 to 08, 10 to 13 each `1 passed | 11 skipped`; AC-LP-09 grep `! grep -rn "showup\.app" src` exits with no match. None rests on a suite-wide pass.
+- **Static build (I2)**: `next build` with the test URL, `✓ Generating static pages (61/61)`, exit 0. `/terms`, `/privacy`, `/contact`, `/sitemap.xml` all `○ (Static)`.
+- **Discrimination**: **8 of 8** criterion checks turn red on the named mutation and green on `git checkout` restore (guard regex→AC-LP-04, drop guard call→AC-LP-05, unconditional sitemap→AC-LP-06, add `@vercel/analytics`→AC-LP-13, heading rename→AC-LP-12, drop `BookingPrivacyNotice`→AC-LP-11, `showup.app` mailto→AC-LP-08 and AC-LP-09).
+- **Adversarial**: flipping the real `terms.md` to `status: published` with placeholders intact makes `next build` **fail** prerendering `/terms` — "Legal text is not publishable: placeholder [EFFECTIVE DATE]; [OWNER FULL LEGAL NAME]; [TRADING ADDRESS, UK]; [90]". Restored. (A warm-`.next` first attempt hit an unrelated Turbopack `next/font/google` flake; a clean rebuild gave the guard error. Also confirmed at the loader boundary in `exp2`.) Content scan: both files `status: draft`, no REVIEW/DRAFT text, every placeholder in `[...]`, tokens render-filled.
+- **V3 deviation 1 (notice on the details step only)**: **ACCEPTED.** The notice sits above the "Confirm booking" submit — the step collecting name/phone/email, the personal data UK GDPR Art. 13 wants it at. The ~:399 button is the payment step (Stripe Elements, card data in Stripe's own form), after the notice was already shown. No Art-13 gap; AC-LP-11 passes. Spec-faithful structural deviation, no behaviour change.
+- **Standing (owner-owed, keeps #175 OPEN by design)**: content stays draft until the owner fills the `[...]` placeholders, registers with the ICO, gets the review (D1) and flips both files to `status: published` — gate review I3, added to #174 step 0. Known residual M2/#176: AC-LP-13's fixed analytics-package list.
+- **Hygiene**: 11 mutations across 6 files + 2 content flips, each reverted with `git checkout --`; one throwaway test created and deleted. `git status` empty on both exports and the worktree before and after. No behaviour deviation, so rule 5 does not fire.
+- **Owed**: DRIFT AUDIT, then RETRO. #175 stays OPEN until the owner completes the go-live inputs.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-12-06] drift audit | legal-pages (#175) at `5a11d24`
+
+- **Picked up**: the DRIFT AUDIT owed after VERIFY PASS. Audited the full `984707d..5a11d24` source diff against specs V1–V3 and both plan deviation tables, plus a scan for unrecorded divergence. Signal: `docs/signals/drift/legal-pages-wave-all.md`.
+- **Result**: **6 divergences, all EVOLUTION, 0 SHORTCUT, 0 behaviour** — matches the IMPLEMENT log's count (the two plan tables double-count the shared slug-module item). D1 (V3 notice on the details-step submit only) and D2 (contact page routes appointment questions to the business) are SPEC-level; D3–D6 (LEGAL_CONTENT_DIR override, slug module split, table scroll wrapper, GFM email autolink) are PLAN-level structure. No gate reset; every AC passes.
+- **Found (nit, not a divergence)**: the sign-up agreement line's new-tab `<Link>` omits `rel="noopener noreferrer"` that `BookingPrivacyNotice` carries — inconsistent, no real gap (browsers imply `noopener` for `target="_blank"`). Logged for RETRO.
+- **Owed to RETRO**: architecture-context § Non-Obvious Routes update (`src/content/legal/` + publish switch); fold the Turbopack warm-cache font flake into the friction review and decide on a clean-cache build-gate step.
+- **Could not resolve**: nothing. #175 stays OPEN pending the owner's go-live inputs.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0. No behaviour deviation, so rule 5 does not fire.
+
+## [2026-12-06] retro | legal-pages (#175) — LOOP COMPLETE on the code
+
+- **Picked up**: RETRO after VERIFY PASS (`5a11d24`) and DRIFT AUDIT (6 EVOLUTION, 0 SHORTCUT).
+- **Architecture-context**: added two rows to § 4 Non-Obvious Routes — `/terms` & `/privacy` (build-time Markdown render via `loadLegalDocument`, `force-static`, draft→404, `assertPublishable` fails the build on an unresolved placeholder, `{{token}}` fill from `support.ts`, both files ship draft until review) and `/sitemap.xml` (lists `/terms`,`/privacy` only when published).
+- **Patterns**: one new — `tripwire-for-a-prose-claim.md` (AC-LP-13: a test reads `package.json` deps and fails naming privacy §6/§7 when an analytics package would falsify the "strictly necessary cookies only" claim; denylist residual tracked as #176). Two reuses recorded: `guard-by-construction` (the publish guard is the only path to a rendered body; fires at build; AC-LP-05 anchors the defect path) and `extract-for-testability` (slug module split; `LEGAL_CONTENT_DIR` fixture injection).
+- **Friction**: `turbopack-font-fetch-flake-on-warm-build.md` (CODEBASE) — a warm-`.next` build can fail with spurious `next/font/google` module-not-found; `rm -rf .next` clears it. Proposed: fold a clean-cache step into the VERIFY build gate; if it recurs, self-host Manrope via `next/font/local`. Nit from the drift audit: align the sign-up new-tab links with `rel="noopener noreferrer"` next time those components are touched.
+- **Contract**: legal-pages row marked LOOP COMPLETE on the code; ready for the Owner to merge `feat/legal-pages`.
+- **Could not resolve**: nothing on the code. #175 stays OPEN until the owner fills placeholders, registers with the ICO, gets the review, and flips both files to `status: published`.
+- **Owed (owner)**: merge `feat/legal-pages`; go-live inputs above; after publish, confirm the footer links and sitemap on staging. Separately: #176 (analytics denylist), S2 follow-up (record accepted terms version + email all merchants).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
