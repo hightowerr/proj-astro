@@ -45,6 +45,9 @@ export async function startSubscriptionCheckout(plan: Plan): Promise<CheckoutSta
       cancel_url: `${appOrigin()}/app/billing/subscribe`,
       metadata: { shopId: shop.id },
       subscription_data: { metadata: { shopId: shop.id } },
+      // Lets a Merchant enter a Stripe Promotion Code at Checkout (#174). A
+      // Customer-level coupon would skip the code box and the journey with it.
+      allow_promotion_codes: true,
     })
 
     if (!checkout.url) return { error: "Checkout is unavailable. Please try again." }
