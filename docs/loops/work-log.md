@@ -2712,3 +2712,17 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Behaviour change**: paid visits now earn credit, so the top tier is reachable; customers with 2 resolved no-shows leave slot offers.
 - **Unresolved**: VERIFY for V1 and V2 in a fresh session; TC1 to TC3 on staging after deploy.
 - **Ambiguity stops**: 0.
+
+## [2026-12-23 10:05] verify | free-booking-scoring (#230) waves 1 and 2 at `163e0fe` — PASS WITH FLAGS
+
+- **Picked up**: the VERIFY owed on V1 and V2, in a fresh session with no implementing context (rule 1). Ran `docs/shaping/free-booking-scoring/verify-prompt.md`.
+- **Method**: every check ran from a git-archive export of `163e0fe` in the scratchpad, never the worktree, with its own `.git` and an alternates pointer so history checks work. A second export of `master` (`ecc021f`) supplied the baseline. The worktree's `git status` read empty throughout.
+- **Result**: AC-113 to AC-123 each exit 0, each reporting `1 passed | 10 skipped`. Four gates pass: `pnpm check` 0 errors, anchored 155/155 across 17 files, full suite 887/889, blocklist pass at 2 commits. Both `check` warnings and both suite failures reproduce on `master`.
+- **Discrimination**: 9 mutations, all 9 discriminate. **Two of the prompt's 8 predictions were wrong**: mutations 1 and 3 touch only `isEvidentialVoid`, and AC-118 and AC-119 read only `noShowWhere()`, the SQL form. The verifier added mutation 9 (drop the reason clause from `noShowWhere`), which turns AC-118 red and back green. Every criterion is discriminated.
+- **Found, F1**: a fifth reader counts every void as a no-show — `src/app/app/appointments/page.tsx:144-154`, the same query the wave removed from the dashboard, gating an inline Connect nudge. The spike's S2 table claims four readers is every reader. Not a FAIL; **DRIFT AUDIT owes a scope ruling** (UC-11 or #232).
+- **Found, F2**: `customer-history-card.tsx:40` labels every void "No-show", so the Merchant sees "No-show" against an attended free visit on the appointment detail page. Not a FAIL; BR-4 governs counts, and UC-11 defers outcome records. Owner's call.
+- **Found, F3**: the rule is written twice inside its own module, TypeScript and SQL, sharing only the reason constant and no logic. Advisory.
+- **Method note**: the first anchored run failed AC-71 because the export lacked `.env.local`, which `vitest.config.mts` loads. The same failure reproduced on the `master` export, so it was the export's and not the wave's. Re-run whole with the env symlinked.
+- **Could not resolve**: TC1 to TC3, which need staging after deploy. BLOCKED.
+- **Report**: `docs/shaping/free-booking-scoring/verify.md`.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
