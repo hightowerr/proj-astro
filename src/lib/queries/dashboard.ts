@@ -11,6 +11,7 @@ import {
   messageLog,
   payments,
 } from "@/lib/schema";
+import { noShowWhere } from "@/lib/scoring-evidence";
 import type {
   DashboardData,
   DashboardAppointment,
@@ -85,6 +86,18 @@ export async function getHighRiskAppointments(
       )
     )
     .orderBy(asc(appointments.startsAt));
+}
+
+/**
+ * No-shows in a shop for the Connect card (UC-11 BR-4). Uses the same rule as
+ * scoring, so a free appointment that ended is never counted as a no-show.
+ */
+export async function countShopNoShows(shopId: string): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(appointments)
+    .where(and(eq(appointments.shopId, shopId), noShowWhere()));
+  return row?.count ?? 0;
 }
 
 export async function getTotalUpcomingCount(shopId: string): Promise<number> {

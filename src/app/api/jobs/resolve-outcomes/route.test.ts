@@ -250,9 +250,11 @@ describeIf("resolve outcomes job", () => {
     expect(resolvedEventsAfter.length).toBe(1);
   });
 
-  it("records no-shows for voided booked appointments and is idempotent", async () => {
+  // A paid booking that ended unpaid is a no-show. A free booking is not (UC-11,
+  // #230); tests/anchored/uc-11-free-booking-scoring.test.tsx pins that side.
+  it("records no-shows for unpaid paid booked appointments and is idempotent", async () => {
     const appointmentId = await createAppointment({
-      paymentRequired: false,
+      paymentRequired: true,
       appointmentPaymentStatus: "unpaid",
       withPayment: false,
     });
@@ -265,7 +267,7 @@ describeIf("resolve outcomes job", () => {
     });
     expect(firstAppointment?.status).toBe("ended");
     expect(firstAppointment?.financialOutcome).toBe("voided");
-    expect(firstAppointment?.resolutionReason).toBe("no_payment_required");
+    expect(firstAppointment?.resolutionReason).toBe("payment_not_captured");
 
     const [firstStats] = await db
       .select({

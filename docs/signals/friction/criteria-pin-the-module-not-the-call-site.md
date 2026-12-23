@@ -1,0 +1,5 @@
+- Date: 2026-12-23
+- Spec: free-booking-scoring (UC-11, #230), RE-VERIFY flag F4
+- Description: Every criterion tested the shared count function, so reverting either page to an inline count left all criteria green; manage-link F5 had the same shape.
+- Root cause: LOOP
+- Suggested fix: The SHAPE prompt should require one universal-adoption criterion whenever a spec states a rule that several readers must apply.

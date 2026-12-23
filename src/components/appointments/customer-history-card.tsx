@@ -9,6 +9,7 @@ import {
   XCircle,
 } from "lucide-react";
 import type { CustomerAppointmentHistoryItem } from "@/lib/queries/appointments";
+import { NO_PAYMENT_REQUIRED_REASON, isNoShow } from "@/lib/scoring-evidence";
 
 type CustomerHistoryCardProps = {
   customerName: string;
@@ -36,8 +37,22 @@ const getOutcomeDisplay = (
     };
   }
 
+  // UC-11 BR-11: a free appointment that ended is no evidence, so it never reads "No-show".
   if (
-    appointment.financialOutcome === "voided" ||
+    appointment.financialOutcome === "voided" &&
+    appointment.resolutionReason === NO_PAYMENT_REQUIRED_REASON
+  ) {
+    return {
+      icon: <Clock3 className="h-4 w-4" aria-hidden="true" />,
+      label: "No payment taken",
+      toneClassName: "text-muted-foreground",
+    };
+  }
+
+  // A cancelled void keeps its current label until cancellations are re-scored (UC-11 BR-8).
+  if (
+    isNoShow(appointment.status, appointment.financialOutcome, appointment.resolutionReason) ||
+    (appointment.status === "cancelled" && appointment.financialOutcome === "voided") ||
     appointment.resolutionReason === "no_show"
   ) {
     return {
