@@ -2686,3 +2686,73 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: nothing on the code. #175 stays OPEN until the owner fills placeholders, registers with the ICO, gets the review, and flips both files to `status: published`.
 - **Owed (owner)**: merge `feat/legal-pages`; go-live inputs above; after publish, confirm the footer links and sitemap on staging. Separately: #176 (analytics denylist), S2 follow-up (record accepted terms version + email all merchants).
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-12-23 09:10] shape | free-booking-scoring (#230) — SHAPE complete, gate pending
+
+- **Picked up**: #230, one attended free appointment makes a customer risk tier. Owner scope from the Perfect-few run: details 1, 3 and 5.
+- **Result**: spike found four readers of a void; the issue named two. The Connect card counts every void as a no-show in an unconnected shop.
+- **Decisions**: owner chose neutral (D1) and, after a Mental Models MCP run, option A for the card (D2); #232 opened for the amber trigger.
+- **Shape**: R0 to R6; B (one evidence rule module) passes all; A fails R4; C fails R3 and R5. UC-11, slices and V1-plan written.
+- **Unresolved**: gate `shape:pending`. Detail 2 and detail 4 parked in current-issues with their decisions owed.
+- **Shaping minutes**: one session, not timed. **Ambiguity stops**: 1 (the Connect card, answered by the owner).
+
+## [2026-12-23 09:28] implement | free-booking-scoring (#230) wave 1 — IMPLEMENTED, VERIFY owed
+
+- **Picked up**: V1 after the owner approved the gate in session, D3 included. Wave base `28c5c59`.
+- **Result**: one evidence rule module; scoring, the outcome job and the Connect count use it. AC-113 to AC-119 pass; anchored 151/151; `pnpm check` 0 errors.
+- **Deviations**: 3 structural, 0 behaviour. The no-show rule takes status booked or ended, because the outcome job sets ended on resolution.
+- **Found**: a settled visit never earns score credit, because scoring checks status booked. Present since February. Logged in current-issues as a decision owed.
+- **Unresolved**: VERIFY in a fresh session; TC1 and TC2 on staging after deploy.
+- **Ambiguity stops**: 1 (the settled-credit defect, asked of the owner).
+
+## [2026-12-23 09:40] shape + implement | free-booking-scoring (#230) wave 2 — IMPLEMENTED, VERIFY owed
+
+- **Picked up**: the settled-credit defect found in V1, after the owner said "fix it". Wave base `43a44ee`.
+- **Result**: resolved visits count in the score and the no-show stats. AC-120 to AC-123 pass; full suite 887/889, both failures pre-existing.
+- **Behaviour change**: paid visits now earn credit, so the top tier is reachable; customers with 2 resolved no-shows leave slot offers.
+- **Unresolved**: VERIFY for V1 and V2 in a fresh session; TC1 to TC3 on staging after deploy.
+- **Ambiguity stops**: 0.
+
+## [2026-12-23 10:05] verify | free-booking-scoring (#230) waves 1 and 2 at `163e0fe` — PASS WITH FLAGS
+
+- **Picked up**: the VERIFY owed on V1 and V2, in a fresh session with no implementing context (rule 1). Ran `docs/shaping/free-booking-scoring/verify-prompt.md`.
+- **Method**: every check ran from a git-archive export of `163e0fe` in the scratchpad, never the worktree, with its own `.git` and an alternates pointer so history checks work. A second export of `master` (`ecc021f`) supplied the baseline. The worktree's `git status` read empty throughout.
+- **Result**: AC-113 to AC-123 each exit 0, each reporting `1 passed | 10 skipped`. Four gates pass: `pnpm check` 0 errors, anchored 155/155 across 17 files, full suite 887/889, blocklist pass at 2 commits. Both `check` warnings and both suite failures reproduce on `master`.
+- **Discrimination**: 9 mutations, all 9 discriminate. **Two of the prompt's 8 predictions were wrong**: mutations 1 and 3 touch only `isEvidentialVoid`, and AC-118 and AC-119 read only `noShowWhere()`, the SQL form. The verifier added mutation 9 (drop the reason clause from `noShowWhere`), which turns AC-118 red and back green. Every criterion is discriminated.
+- **Found, F1**: a fifth reader counts every void as a no-show — `src/app/app/appointments/page.tsx:144-154`, the same query the wave removed from the dashboard, gating an inline Connect nudge. The spike's S2 table claims four readers is every reader. Not a FAIL; **DRIFT AUDIT owes a scope ruling** (UC-11 or #232).
+- **Found, F2**: `customer-history-card.tsx:40` labels every void "No-show", so the Merchant sees "No-show" against an attended free visit on the appointment detail page. Not a FAIL; BR-4 governs counts, and UC-11 defers outcome records. Owner's call.
+- **Found, F3**: the rule is written twice inside its own module, TypeScript and SQL, sharing only the reason constant and no logic. Advisory.
+- **Method note**: the first anchored run failed AC-71 because the export lacked `.env.local`, which `vitest.config.mts` loads. The same failure reproduced on the `master` export, so it was the export's and not the wave's. Re-run whole with the env symlinked.
+- **Could not resolve**: TC1 to TC3, which need staging after deploy. BLOCKED.
+- **Report**: `docs/shaping/free-booking-scoring/verify.md`.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-12-23 10:14] drift audit | free-booking-scoring (#230) waves 1-2 — RE-VERIFY owed
+
+- **Picked up**: VERIFY PASS WITH FLAGS at `163e0fe`, flags F1 to F3. Owner chose to fix F2 in #230.
+- **Result**: 7 divergences, 2 SHORTCUT (29 percent). F1 sixth reader fixed; F2 label fixed with BR-11 and AC-124; F3 agreement test added.
+- **Spike corrected**: it claimed four readers. There were six, plus one label.
+- **Unresolved**: V1 gate reset to `shape:pending` for re-approval. RE-VERIFY owed in a fresh session, then RETRO.
+- **Ambiguity stops**: 1 (F2, answered by the owner).
+
+## [2026-12-23 10:35] re-verify | free-booking-scoring (#230) waves 1 and 2 at `7a54350` — PASS WITH FLAGS
+
+- **Picked up**: the RE-VERIFY owed after DRIFT AUDIT, in a fresh session with no implementing context (rule 1). Ran `docs/shaping/free-booking-scoring/verify-prompt.md`.
+- **Method**: every check ran from a git-archive export of `7a54350` in the scratchpad, with its own `.git`, an alternates pointer for history checks, and symlinked `node_modules` and env files. A `master` export (`ecc021f`) supplied the baseline. The worktree read clean throughout. `origin` was added as a local path, because the blocklist script fetches it.
+- **Result**: AC-113 to AC-124 each exit 0, each reporting `1 passed | 11 skipped`. Four gates pass: `pnpm check` 0 errors, anchored 156/156 across 17 files, full suite 889/891, blocklist pass at 5 wave commits. Both `check` warnings and both suite failures reproduce on `master`.
+- **Discrimination**: 10 mutations, all 10 discriminate, and all 10 of the prompt's predictions held. Every criterion returns green on restore.
+- **Flags closed**: F1 (both Connect pages now call `countShopNoShows`), F2 (BR-11, AC-124, "No payment taken"), F3 (the agreement test seeds 28 rows and ties `noShowWhere` to `isNoShow`).
+- **Found, F4**: no criterion pins either Connect page to the shared count. Verifier-added mutations 11 and 12 revert `appointments/page.tsx` and `dashboard/page.tsx` to the inline voided count, and all 12 criteria plus the whole anchored suite stay green. Correct code, missing evidence — the manage-link F5 shape. Not a FAIL. **DRIFT AUDIT owes a ruling.**
+- **Adversarial**: 5 checks, 4 PASS and 1 PASS WITH FLAG. BR-8 holds: cancellations write `cancelled_no_payment_captured` and expiry writes `confirmation_expired`, so both still score as voids. No migration and no `financialOutcome` writer changed. AC-118 renders the real `ConnectCard`. V2's change is bounded to `slot-recovery.ts:462`, the offer gate behind `excludeHighNoShowFromOffers`.
+- **Could not resolve**: TC1 to TC3, which need staging after deploy. BLOCKED.
+- **Report**: `docs/shaping/free-booking-scoring/verify.md` (RE-VERIFY section).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-12-23 10:42] drift audit + retro | free-booking-scoring (#230) — LOOP COMPLETE on the code
+
+- **Picked up**: RE-VERIFY PASS WITH FLAGS at `7a54350`; F1 to F3 closed; F4 new.
+- **Result**: F4 ruled a follow-up, #233. RETRO applied invariant 43, the Tier Scoring flow and feature 7.
+- **Signals**: 1 new pattern, 2 reuses, guard-by-construction promoted to a skill, 4 friction (1 LOOP sent upstream), heuristics H6 and H7.
+- **Key learning**: a rule moved into one module still needs one criterion that pins every reader to it.
+- **Unresolved**: owner merge; TC1 to TC3 on staging; #232, #233, details 2 and 4.
+- **Ambiguity stops**: 0.

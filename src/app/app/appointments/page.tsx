@@ -10,6 +10,7 @@ import {
   listAppointmentsForShop,
 } from "@/lib/queries/appointments";
 import { getConflictCount } from "@/lib/queries/calendar-conflicts";
+import { countShopNoShows } from "@/lib/queries/dashboard";
 import { appointments, soonerAlerts, slotOffers, slotOpenings as slotOpeningsSchema } from "@/lib/schema";
 import { requireShopAuth } from "@/lib/session";
 import { AppointmentsTable } from "./appointments-table";
@@ -141,17 +142,9 @@ export default async function AppointmentsPage() {
           eq(slotOffers.status, "accepted")
         )
       ),
-    // Deferred Connect: no-show count for trigger condition
+    // Deferred Connect: no-show count for trigger condition, by the scoring rule (UC-11 BR-4)
     needsConnectQueries
-      ? db
-          .select({ count: sql<number>`count(*)::int` })
-          .from(appointments)
-          .where(
-            and(
-              eq(appointments.shopId, shop.id),
-              eq(appointments.financialOutcome, "voided")
-            )
-          )
+      ? countShopNoShows(shop.id).then((count) => [{ count }])
       : Promise.resolve([{ count: 0 }]),
   ]);
 

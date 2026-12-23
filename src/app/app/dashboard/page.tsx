@@ -10,7 +10,7 @@ import { TierDistributionChart } from "@/components/dashboard/tier-distribution-
 import { TransferHeldCard } from "@/components/dashboard/transfer-held-card";
 import { TrialUpgradeLink, dashboardTrialDaysLeft } from "@/components/dashboard/trial-upgrade-link";
 import { db } from "@/lib/db";
-import { getDashboardDailyLog, getDashboardData } from "@/lib/queries/dashboard";
+import { countShopNoShows, getDashboardDailyLog, getDashboardData } from "@/lib/queries/dashboard";
 import { appointments } from "@/lib/schema";
 import { requireShopAuth } from "@/lib/session";
 import { cn } from "@/lib/utils";
@@ -98,17 +98,9 @@ export default async function DashboardPage({
         .from(appointments)
         .where(transferHeldWhere)
         .limit(1),
-      // Deferred Connect: no-show count (voided appointments)
+      // Deferred Connect: no-show count, by the same rule as scoring (UC-11 BR-4)
       needsConnectQueries
-        ? db
-            .select({ count: sql<number>`count(*)::int` })
-            .from(appointments)
-            .where(
-              and(
-                eq(appointments.shopId, shop.id),
-                eq(appointments.financialOutcome, "voided")
-              )
-            )
+        ? countShopNoShows(shop.id).then((count) => [{ count }])
         : Promise.resolve([{ count: 0 }]),
       // Deferred Connect: total booking count
       needsConnectQueries

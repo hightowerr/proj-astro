@@ -1,0 +1,5 @@
+- Date: 2026-12-23
+- Spec: free-booking-scoring (UC-11, #230), V1 AC-119 and V2
+- Description: Two aggregates tested `status === "booked"`, but `resolve-outcomes` moves every resolved row to `ended`, so settled credit and resolved no-shows never counted since February.
+- Root cause: CODEBASE
+- Suggested fix: Invariant 43 now states the lifecycle; heuristic H7 asks SHAPE to read the state each job leaves a row in.

@@ -1,0 +1,5 @@
+- Date: 2026-12-23
+- Spec: free-booking-scoring (UC-11, #230), spike S2 and S3
+- Description: The spike reported four readers of a void; there were six readers and one label, which VERIFY found by classifying all seventeen grep hits.
+- Root cause: SPEC
+- Suggested fix: A spike that counts readers shows every grep hit in a table with its class; heuristic H6 in shaping-heuristics.

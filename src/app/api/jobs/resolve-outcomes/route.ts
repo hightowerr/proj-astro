@@ -14,6 +14,7 @@ import {
   payments,
   shopPolicies,
 } from "@/lib/schema";
+import { isNoShow } from "@/lib/scoring-evidence";
 
 export const runtime = "nodejs";
 
@@ -175,8 +176,12 @@ async function run(req: Request) {
               .where(eq(appointments.id, appointment.id));
           }
 
-          const shouldRecordNoShow =
-            appointment.status === "booked" && financialOutcome === "voided";
+          // UC-11 BR-3/BR-4: a free appointment ends as a void but is no no-show.
+          const shouldRecordNoShow = isNoShow(
+            appointment.status,
+            financialOutcome,
+            resolutionReason
+          );
 
           if (shouldRecordNoShow) {
             await detectAndRecordNoShow(tx, {

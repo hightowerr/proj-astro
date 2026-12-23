@@ -68,3 +68,24 @@ acceptance criterion had tested a write the System made, none what the Merchant 
 
 **The test**: before approval, write at least one criterion per use case in the form "Merchant sees ..."
 or "Customer receives ...", verified on the rendered page or the sent message.
+
+## H6 — Classify every hit when a spike counts readers
+
+**Added**: 2026-12-23, from free-booking-scoring (#230).
+
+A spike that greps for an old rule and then names "the readers" from memory undercounts. #230's spike named
+four readers; VERIFY classified all seventeen hits and found six readers and a label.
+
+**The test**: the spike shows every hit in a table — writer, reader, display or out of scope — and the shape
+counts only from that table.
+
+## H7 — Read the state each job leaves a row in before a predicate on it
+
+**Added**: 2026-12-23, from free-booking-scoring (#230).
+
+`resolve-outcomes` moves a resolved appointment from `booked` to `ended`. Two aggregates tested `booked`
+alone, so no settled visit and no resolved no-show counted for ten months, and every test passed, because the
+tests seeded rows in the state the predicate expected.
+
+**The test**: for any predicate on a status or outcome, list the jobs that write that field and the value each
+leaves. Seed fixtures through the real job, not with the final state typed in.
