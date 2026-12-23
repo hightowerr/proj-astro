@@ -2764,3 +2764,10 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Faults found**: the staging alias was pinned to a 21 December build; a stuck advisory lock skipped `recompute-scores`; the staging Connect webhook secret mismatched.
 - **Unresolved**: follow-up issues for those faults and the UI bugs seen during the run, pending the owner's choice.
 - **Ambiguity stops**: 0.
+
+## [2026-12-23 22:37] shape | job-leases (#236) — SHAPE complete, gate pending
+
+- **Picked up**: #236, cron advisory locks stick on a pooled connection; found during #230 staging checks.
+- **Result**: 11 affected jobs, not 5; AC-23 mocked the lock. Owner chose Shape C (lease row). UC-2 edited; V1-plan written.
+- **Unresolved**: gate `shape:pending`; D2 to D4 ride on it.
+- **Ambiguity stops**: 1 (shape choice, answered by the owner).
