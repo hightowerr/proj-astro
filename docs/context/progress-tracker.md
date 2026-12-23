@@ -259,7 +259,7 @@ and the 2026-10-30 work-log entry.
 
 ## In Progress
 
-- **free-booking-scoring (#230, UC-11) — LOOP COMPLETE on the code 2026-12-23**, branch `feat/230-free-booking-scoring`. Free appointments are no evidence (V1); resolved visits count (V2). One rule in `src/lib/scoring-evidence.ts` (invariant 43). AC-113 to AC-124; VERIFY and RE-VERIFY passed with flags, F1 to F3 fixed, F4 → #233. Owed: owner merge, TC1 to TC3 on staging. Follow-ups: #232, #233, detail 2 and detail 4 in current-issues.
+- **free-booking-scoring (#230, UC-11) — LOOP COMPLETE on the code 2026-12-23**, branch `feat/230-free-booking-scoring`. Free appointments are no evidence (V1); resolved visits count (V2). One rule in `src/lib/scoring-evidence.ts` (invariant 43). AC-113 to AC-124; VERIFY and RE-VERIFY passed with flags, F1 to F3 fixed, F4 → #233. Merged 2026-12-23 (PR #234). **TC1 to TC3 PASS on staging 2026-12-23; #230 closed.** Follow-ups: #232, #233, detail 2 and detail 4 in current-issues.
 
 - **Stripe Connect** — Loop COMPLETE. All 23 drift shortcuts fixed. Post-loop design review surfaced 15 issues (current-issues.md) and 3 roadmap items.
 - **Refund State** — Loop COMPLETE. 10 specs, 3 waves. Modifier approach — `refunded: boolean` on FeeBreakdown, no 6th FeeState. Visually verified via Playwright (seed data: `pnpm seed:payments`). 4 evolutions / 1 shortcut (20%).

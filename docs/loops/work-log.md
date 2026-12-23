@@ -2756,3 +2756,11 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Key learning**: a rule moved into one module still needs one criterion that pins every reader to it.
 - **Unresolved**: owner merge; TC1 to TC3 on staging; #232, #233, details 2 and 4.
 - **Ambiguity stops**: 0.
+
+## [2026-12-23 22:20] staging checks | free-booking-scoring (#230) — TC1 to TC3 PASS, #230 closed
+
+- **Picked up**: TC1 to TC3 on staging after PR #234 merged; the owner ran each step, this session read the results.
+- **Result**: TC1, TC2 and TC3 pass on shop `tc1-again`. Customers with only free visits rescore to 50, neutral; two paid visits give 90, top.
+- **Faults found**: the staging alias was pinned to a 21 December build; a stuck advisory lock skipped `recompute-scores`; the staging Connect webhook secret mismatched.
+- **Unresolved**: follow-up issues for those faults and the UI bugs seen during the run, pending the owner's choice.
+- **Ambiguity stops**: 0.
