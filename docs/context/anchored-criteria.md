@@ -199,3 +199,7 @@ is covered by Human Checks TC1 and TC2.
 | AC-117 | System rescores a stored risk-tier customer whose only voids are free appointments to neutral. (DB) | V1 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-117"` |
 | AC-118 | Merchant sees no no-show count on the Connect card of a free shop with ended appointments. (DB) | V1 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-118"` |
 | AC-119 | System counts one dashboard no-show for a booked appointment that ended unpaid. (DB) | V1 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-119"` |
+| AC-120 | System adds the settled credit for a paid visit that the outcome job resolved. (DB) | V2 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-120"` |
+| AC-121 | System counts a resolved paid visit as completed in the no-show stats. (DB) | V2 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-121"` |
+| AC-122 | System counts a resolved unpaid paid appointment as a no-show in the no-show stats. (DB) | V2 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-122"` |
+| AC-123 | System counts no free appointment as a no-show in the no-show stats, resolved or not. (DB) | V2 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-123"` |

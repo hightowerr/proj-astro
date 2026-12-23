@@ -25,16 +25,26 @@ export function isEvidentialVoid(
  */
 const KEPT_STATUSES = ["booked", "ended"] as const;
 
+/** UC-11 BR-9: a resolved appointment (`ended`) still counts as kept, as a `booked` one does. */
+export function isKeptStatus(status: string | null | undefined): boolean {
+  return (KEPT_STATUSES as readonly string[]).includes(status ?? "");
+}
+
+/** UC-11 BR-9, BR-10: a completed visit is a kept appointment whose payment settled. */
+export function isCompletedVisit(
+  status: string | null | undefined,
+  financialOutcome: string | null | undefined
+): boolean {
+  return isKeptStatus(status) && financialOutcome === "settled";
+}
+
 /** UC-11 BR-3: a no-show is a booked (not cancelled) appointment with an evidential void. */
 export function isNoShow(
   status: string | null | undefined,
   financialOutcome: string | null | undefined,
   resolutionReason: string | null | undefined
 ): boolean {
-  return (
-    (KEPT_STATUSES as readonly string[]).includes(status ?? "") &&
-    isEvidentialVoid(financialOutcome, resolutionReason)
-  );
+  return isKeptStatus(status) && isEvidentialVoid(financialOutcome, resolutionReason);
 }
 
 /** UC-11 BR-3 as a query condition. A null reason counts as evidence, as `isEvidentialVoid` does. */

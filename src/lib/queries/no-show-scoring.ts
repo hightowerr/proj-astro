@@ -2,6 +2,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { type AppointmentOutcomeCounts, type RecencyBuckets } from "@/lib/no-show-scoring";
 import { appointmentEvents, appointments, customerNoShowStats } from "@/lib/schema";
+import { isCompletedVisit, isKeptStatus, isNoShow } from "@/lib/scoring-evidence";
 
 const REFUNDED_REASON = "cancelled_refunded_before_cutoff";
 const LATE_CANCEL_REASON = "cancelled_no_refund_after_cutoff";
@@ -36,6 +37,7 @@ export async function scanAppointmentsByOutcome(
       status: appointments.status,
       financialOutcome: appointments.financialOutcome,
       resolutionReason: appointments.resolutionReason,
+      paymentRequired: appointments.paymentRequired,
       endsAt: appointments.endsAt,
       createdAt: appointments.createdAt,
     })
@@ -68,12 +70,16 @@ export async function scanAppointmentsByOutcome(
           ? days31To90
           : days91To180;
 
-    if (row.status === "booked" && row.financialOutcome === "settled") {
+    // UC-11 BR-10: the same rules as the score. A resolved visit reads `ended` (BR-9);
+    // a free appointment is never a no-show, resolved or not (BR-2, BR-3).
+    if (isCompletedVisit(row.status, row.financialOutcome)) {
       bucket.completed += 1;
     } else if (
-      row.status === "booked" &&
-      row.financialOutcome === "unresolved" &&
-      row.endsAt < now
+      isNoShow(row.status, row.financialOutcome, row.resolutionReason) ||
+      (isKeptStatus(row.status) &&
+        row.financialOutcome === "unresolved" &&
+        row.paymentRequired &&
+        row.endsAt < now)
     ) {
       bucket.noShows += 1;
       if (!lastNoShowAt || row.endsAt > lastNoShowAt) {

@@ -19,6 +19,7 @@
 | R4 | Every surface that counts no-shows uses one definition, the Connect card included (Owner, option A) | Must-have |
 | R5 | No schema migration, and the financial outcome ledger keeps its current values | Must-have |
 | R6 | Customer cancellations of free bookings and confirmation expiry score as they do today | Must-have (scope fence) |
+| 🟡 R7 | A visit the outcome job has resolved counts in the score and the no-show stats, as an unresolved one would | Must-have (added 2026-12-23, IMPLEMENT finding, owner: "fix it") |
 
 R6 is a fence, not a goal. Detail 2 changes those rules later, with its own decision.
 
@@ -57,6 +58,10 @@ R6 is a fence, not a goal. Detail 2 changes those rules later, with its own deci
 | B4.2 | Dashboard page calls B4.1; the card itself does not change | |
 | **B5** | **Rescore** | |
 | B5 | No new code. The nightly scoring job rescores everyone after deploy; staging gets a manual call | |
+| 🟡 **B6** | 🟡 **Resolved visits count (V2)** | |
+| 🟡 B6.1 | Evidence rule gains a kept-status rule (booked or ended) and a completed-visit predicate → B1 | |
+| 🟡 B6.2 | Scoring aggregate counts a settled visit through the completed-visit predicate → calls B6.1 | |
+| 🟡 B6.3 | No-show stats aggregate counts completed visits and no-shows through B1 and B6.1; an unresolved past appointment counts as a no-show only when payment was required | |
 
 ## C: Change the writer — free appointments get their own outcome
 
@@ -77,9 +82,11 @@ R6 is a fence, not a goal. Detail 2 changes those rules later, with its own deci
 | R4 | Every surface that counts no-shows uses one definition, the Connect card included (Owner, option A) | Must-have | ❌ | ✅ | ❌ |
 | R5 | No schema migration, and the financial outcome ledger keeps its current values | Must-have | ✅ | ✅ | ❌ |
 | R6 | Customer cancellations of free bookings and confirmation expiry score as they do today | Must-have | ✅ | ✅ | ✅ |
+| 🟡 R7 | A visit the outcome job has resolved counts in the score and the no-show stats, as an unresolved one would | Must-have | ✅ | ✅ | ❌ |
 
 **Notes:**
 - A fails R4: three copies of the rule drift apart. Detail 2 and merchant records will both edit the rule.
+- 🟡 R7 was added after the fit check chose B. A and B both take the status fix; C would need it too, and stays rejected.
 - C fails R3 and R5: it needs an enum migration and a row migration. C3 is flagged: the reader list for a new
   enum value is unknown.
 

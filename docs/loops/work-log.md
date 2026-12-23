@@ -2704,3 +2704,11 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Found**: a settled visit never earns score credit, because scoring checks status booked. Present since February. Logged in current-issues as a decision owed.
 - **Unresolved**: VERIFY in a fresh session; TC1 and TC2 on staging after deploy.
 - **Ambiguity stops**: 1 (the settled-credit defect, asked of the owner).
+
+## [2026-12-23 09:40] shape + implement | free-booking-scoring (#230) wave 2 — IMPLEMENTED, VERIFY owed
+
+- **Picked up**: the settled-credit defect found in V1, after the owner said "fix it". Wave base `43a44ee`.
+- **Result**: resolved visits count in the score and the no-show stats. AC-120 to AC-123 pass; full suite 887/889, both failures pre-existing.
+- **Behaviour change**: paid visits now earn credit, so the top tier is reachable; customers with 2 resolved no-shows leave slot offers.
+- **Unresolved**: VERIFY for V1 and V2 in a fresh session; TC1 to TC3 on staging after deploy.
+- **Ambiguity stops**: 0.

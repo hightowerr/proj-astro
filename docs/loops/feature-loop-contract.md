@@ -27,9 +27,9 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 - Rigor: spec-anchored. Reason: the tier sets deposit amounts and payment mode, which is payment state.
 - Surface: fullstack. Two jobs and one dashboard query change; the Connect card component does not.
 - Loop copy: v2.3 (CLAUDE.md names v2.2; the vault holds v2.5). Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/`.
-- Waves: 1. Wave 1 = V1. Critical path V1.
+- Waves: 2. Wave 1 = V1, wave 2 = V2 (added 2026-12-23). Critical path V1 → V2.
 - Wave base: `28c5c59` (`feat/230-free-booking-scoring`, the SHAPE commit, at TRIGGER on 2026-12-23). Every Verify line and guard diffs from this base. SHAPE branched from `master` at `ecc021f`.
-- Phase: **IMPLEMENTED 2026-12-23. VERIFY owed in a fresh session** (rule 1). AC-113 to AC-119 pass; `pnpm check` 0 errors; `pnpm test:anchored` 151/151. 3 structural deviations, 0 behaviour, on the plan.
+- Phase: **V1 and V2 IMPLEMENTED 2026-12-23. VERIFY owed in a fresh session** (rule 1). AC-113 to AC-123 pass; `pnpm check` 0 errors; full suite 887/889 (the 2 known pre-existing failures). V1: 3 structural deviations, 0 behaviour. V2: none. V2 wave base `43a44ee`.
 - Branch: `feat/230-free-booking-scoring`, worked in the worktree `../proj-astro-230`. The shared checkout stays on `master`.
 - Brief: docs/shaping/free-booking-scoring/feature-brief.md · Spike: spike.md · Shape: shape/free-booking-scoring-shape.md (B selected) · Slices: shape/free-booking-scoring-slices.md · Plan: shape/wave-1/V1-plan.md
 - Use case: docs/use-cases/UC-11-merchant-reads-a-tier-built-from-evidence.md (BR-1 to BR-8, AC-113 to AC-119, TC1, TC2)
@@ -121,6 +121,7 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 
 | Slice | Gate |
 |-------|------|
+| free-booking-scoring V2 (#230) | **`shape:approved` 2026-12-23 (owner, in session: "fix it")** — UC-11 A1, A4; BR-9, BR-10; AC-120 to AC-123. Added after V1 IMPLEMENT found that resolved visits never count |
 | free-booking-scoring V1 (#230) | **`shape:approved` 2026-12-23 (owner, in session), D3 included** — UC-11 main, A1, A2; AC-113 to AC-119; D3 approved with this gate |
 | legal-pages V1 (#175) | **`shape:approved` 2026-12-05 (owner, in session, after the mental-models gate review)** — terms and privacy pages; AC-LP-01 to AC-LP-06 |
 | legal-pages V2 (#175) | **`shape:approved` 2026-12-05 (owner, in session, after the mental-models gate review)** — contact page and support address; AC-LP-07 to AC-LP-09 |
@@ -258,6 +259,7 @@ so all twelve `setError` sites inherit slot advice. `handleSubmit` clears the er
 ## Timeline
 | Date | Wave | Phase | Duration | Notes |
 |------|------|-------|----------|-------|
+| 2026-12-23 | 2 | SHAPE + IMPLEMENT | one session | free-booking-scoring V2 (#230), owner "fix it". UC-11 gains A4, BR-9, BR-10, AC-120 to AC-123; shape gains R7 and B6. `isKeptStatus` and `isCompletedVisit` join the evidence module; the scoring settled branch and the no-show stats aggregate read through them, and the stats no longer count an unresolved free appointment. Full suite 887/889, the 2 known pre-existing failures. VERIFY owed. |
 | 2026-12-23 | 1 | IMPLEMENT | one session | free-booking-scoring V1 (#230), gate approved in session. New `src/lib/scoring-evidence.ts` (`isEvidentialVoid`, `isNoShow`, `noShowWhere`); scoring aggregate, outcome job and a new `countShopNoShows` read through it. **AC-119 found the outcome job moves a resolved appointment to `ended`**, so the no-show rule takes `booked` or `ended`. The existing route test that pinned the defect now seeds a paid unpaid booking. A probe found a separate defect: a settled visit never earns credit (status check), logged in current-issues, decision owed. `pnpm check` 0 errors, `pnpm test:anchored` 151/151. VERIFY owed. |
 | 2026-12-23 | 1 | SHAPE | one session | free-booking-scoring (#230). `/shaping` run. Spike found four readers of a void; the issue named two. The Connect card counts every void as a no-show in unconnected shops (H1). Owner ran the card decision through the Mental Models MCP: option A, #232 opened for the amber trigger. R0 to R6; shapes A (filter per reader), B (one evidence rule), C (new outcome value). B passes all seven; A fails R4, C fails R3 and R5. UC-11 and V1-plan written. No schema change. **Gate `shape:pending`.** |
 | 2026-12-03 | 1-4 | RETRO | one session | stripe-billing (#167). Applied the queued updates: architecture-context stack row, diagram, webhooks line, Subscription Status state machine rewritten for Stripe Billing, env rows, invariants 20/23/24 rewritten and 41/42 added; env-setup boot keys and platform webhook events. 1 new pattern (record-current-state-not-the-event), 2 reuses recorded (extract-for-testability, spike-first-shaping). 1 LOOP friction copied upstream (env-guard criteria ride ambient env; second occurrence after #164 F6/F7). 2 shaping heuristics added. |

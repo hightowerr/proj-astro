@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isEvidentialVoid, isNoShow } from "@/lib/scoring-evidence";
+import { isCompletedVisit, isEvidentialVoid, isKeptStatus, isNoShow } from "@/lib/scoring-evidence";
 
 // Every reason that writes a void today (#230 spike S1).
 describe("isEvidentialVoid", () => {
@@ -34,5 +34,25 @@ describe("isNoShow", () => {
 
   it("does not count a cancellation", () => {
     expect(isNoShow("cancelled", "voided", "cancelled_no_payment_captured")).toBe(false);
+  });
+});
+
+describe("isKeptStatus and isCompletedVisit", () => {
+  it.each([
+    ["booked", true],
+    ["ended", true],
+    ["cancelled", false],
+    ["pending", false],
+    [null, false],
+  ])("status %s kept → %s", (status, expected) => {
+    expect(isKeptStatus(status)).toBe(expected);
+  });
+
+  it("counts a settled visit the outcome job resolved", () => {
+    expect(isCompletedVisit("ended", "settled")).toBe(true);
+  });
+
+  it("does not count a late cancellation that settled", () => {
+    expect(isCompletedVisit("cancelled", "settled")).toBe(false);
   });
 });

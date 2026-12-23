@@ -1,5 +1,6 @@
 // @vitest-environment node
-// Anchored test for UC-11 (Merchant reads a tier built from evidence), #230. AC-113 to AC-119.
+// Anchored test for UC-11 (Merchant reads a tier built from evidence), #230. AC-113 to AC-123.
+// V1: AC-113 to AC-119 (free appointments). V2: AC-120 to AC-123 (resolved visits count).
 //
 // DB-backed: each test seeds a shop that takes no payment, resolves its appointments through the
 // real resolve-outcomes route, then scores them through the real scoring job function. AC-118
@@ -29,8 +30,16 @@ const hasPostgresUrl = Boolean(
   requirePostgresUrl("tests/anchored/uc-11-free-booking-scoring.test.tsx")
 );
 
-const [{ db }, { createShop }, schema, resolveRoute, scoresRoute, dashboardQueries, { ConnectCard }] =
-  await Promise.all([
+const [
+  { db },
+  { createShop },
+  schema,
+  resolveRoute,
+  scoresRoute,
+  dashboardQueries,
+  { ConnectCard },
+  noShowStatsRoute,
+] = await Promise.all([
     import("@/lib/db"),
     import("@/lib/queries/shops"),
     import("@/lib/schema"),
@@ -38,10 +47,12 @@ const [{ db }, { createShop }, schema, resolveRoute, scoresRoute, dashboardQueri
     import("@/app/api/jobs/recompute-scores/route"),
     import("@/lib/queries/dashboard"),
     import("@/components/dashboard/connect-card"),
+    import("@/app/api/jobs/recompute-no-show-stats/route"),
   ]);
 
 const {
   appointments,
+  payments,
   customerNoShowStats,
   customerScores,
   customers,
@@ -51,6 +62,7 @@ const {
 } = schema;
 const { computeScoreAndTier } = scoresRoute;
 const { countShopNoShows } = dashboardQueries;
+const { computeNoShowStatsForCustomer } = noShowStatsRoute;
 
 const describeIf = hasPostgresUrl ? describe : describe.skip;
 
@@ -115,6 +127,19 @@ const seedEndedAppointment = async (input: {
   return row.id;
 };
 
+const addCapturedPayment = async (appointmentId: string) => {
+  await db.insert(payments).values({
+    shopId,
+    appointmentId,
+    provider: "stripe",
+    amountCents: 2000,
+    currency: "GBP",
+    status: "succeeded",
+    refundedAmountCents: 0,
+    attempts: 0,
+  });
+};
+
 const readScore = async () =>
   db.query.customerScores.findFirst({
     where: (table, { and, eq }) =>
@@ -123,7 +148,10 @@ const readScore = async () =>
 
 const readNoShowStats = async () =>
   db
-    .select({ noShowCount: customerNoShowStats.noShowCount })
+    .select({
+      noShowCount: customerNoShowStats.noShowCount,
+      completedCount: customerNoShowStats.completedCount,
+    })
     .from(customerNoShowStats)
     .where(eq(customerNoShowStats.customerId, customerId));
 
@@ -186,6 +214,7 @@ describeIf("UC-11 free bookings are no evidence (#230)", () => {
   afterEach(async () => {
     await db.delete(customerScores).where(eq(customerScores.shopId, shopId));
     await db.delete(customerNoShowStats).where(eq(customerNoShowStats.shopId, shopId));
+    await db.delete(payments).where(eq(payments.shopId, shopId));
     await db.delete(appointments).where(eq(appointments.shopId, shopId));
     await db.delete(customers).where(eq(customers.id, customerId));
     await db.delete(shopPolicies).where(eq(shopPolicies.shopId, shopId));
@@ -303,5 +332,50 @@ describeIf("UC-11 free bookings are no evidence (#230)", () => {
     await runResolveOutcomes();
 
     expect(await countShopNoShows(shopId)).toBe(1);
+  });
+  it("AC-120 System adds the settled credit for a paid visit that the outcome job resolved", async () => {
+    const id = await seedEndedAppointment({ paymentRequired: true });
+    await addCapturedPayment(id);
+    await runResolveOutcomes();
+
+    const row = await db.query.appointments.findFirst({
+      where: (table, { eq }) => eq(table.id, id),
+    });
+    expect(row?.status).toBe("ended");
+    expect(row?.financialOutcome).toBe("settled");
+
+    await computeScoreAndTier(customerId, shopId);
+    const score = await readScore();
+    // +10 per settled visit, doubled in the last 30 days.
+    expect(score?.score).toBe(70);
+    expect(score?.tier).toBe("neutral");
+    expect(score?.stats.settled).toBe(1);
+  });
+
+  it("AC-121 System counts a resolved paid visit as completed in the no-show stats", async () => {
+    const id = await seedEndedAppointment({ paymentRequired: true });
+    await addCapturedPayment(id);
+    await runResolveOutcomes();
+    await computeNoShowStatsForCustomer(customerId, shopId);
+
+    expect(await readNoShowStats()).toEqual([{ noShowCount: 0, completedCount: 1 }]);
+  });
+
+  it("AC-122 System counts a resolved unpaid paid appointment as a no-show in the no-show stats", async () => {
+    await seedEndedAppointment({ paymentRequired: true });
+    await runResolveOutcomes();
+    await computeNoShowStatsForCustomer(customerId, shopId);
+
+    expect(await readNoShowStats()).toEqual([{ noShowCount: 1, completedCount: 0 }]);
+  });
+
+  it("AC-123 System counts no free appointment as a no-show in the no-show stats, resolved or not", async () => {
+    await seedEndedAppointment({ paymentRequired: false });
+    await runResolveOutcomes();
+    // A second free appointment, ended but not yet resolved (the stats job runs before the outcome job).
+    await seedEndedAppointment({ paymentRequired: false });
+    await computeNoShowStatsForCustomer(customerId, shopId);
+
+    expect(await readNoShowStats()).toEqual([{ noShowCount: 0, completedCount: 0 }]);
   });
 });
