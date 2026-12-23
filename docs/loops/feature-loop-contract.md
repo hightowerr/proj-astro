@@ -29,7 +29,7 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 - Loop copy: v2.3 (CLAUDE.md names v2.2; the vault holds v2.5). Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/`.
 - Waves: 2. Wave 1 = V1, wave 2 = V2 (added 2026-12-23). Critical path V1 → V2.
 - Wave base: `28c5c59` (`feat/230-free-booking-scoring`, the SHAPE commit, at TRIGGER on 2026-12-23). Every Verify line and guard diffs from this base. SHAPE branched from `master` at `ecc021f`.
-- Phase: **DRIFT AUDIT 2026-12-23 done. V1 gate `shape:pending` for re-approval. RE-VERIFY owed in a fresh session at `7a54350`**, then RETRO. VERIFY at `163e0fe` was PASS WITH FLAGS (F1 to F3). DRIFT AUDIT: 7 divergences, 2 SHORTCUT (29 percent). F1 fixed (sixth reader), F2 fixed with BR-11 and AC-124, F3 closed by an agreement test. Signal: `docs/signals/drift/free-booking-scoring-all-waves.md`.
+- Phase: **DRIFT AUDIT 2026-12-23 done. V1 gate re-approved by the owner the same day. RE-VERIFY owed in a fresh session at `7a54350`**, then RETRO. VERIFY at `163e0fe` was PASS WITH FLAGS (F1 to F3). DRIFT AUDIT: 7 divergences, 2 SHORTCUT (29 percent). F1 fixed (sixth reader), F2 fixed with BR-11 and AC-124, F3 closed by an agreement test. Signal: `docs/signals/drift/free-booking-scoring-all-waves.md`.
 - Branch: `feat/230-free-booking-scoring`, worked in the worktree `../proj-astro-230`. The shared checkout stays on `master`.
 - Brief: docs/shaping/free-booking-scoring/feature-brief.md · Spike: spike.md · Shape: shape/free-booking-scoring-shape.md (B selected) · Slices: shape/free-booking-scoring-slices.md · Plan: shape/wave-1/V1-plan.md
 - Use case: docs/use-cases/UC-11-merchant-reads-a-tier-built-from-evidence.md (BR-1 to BR-8, AC-113 to AC-119, TC1, TC2)
@@ -122,7 +122,7 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 | Slice | Gate |
 |-------|------|
 | free-booking-scoring V2 (#230) | **`shape:approved` 2026-12-23 (owner, in session: "fix it")** — UC-11 A1, A4; BR-9, BR-10; AC-120 to AC-123. Added after V1 IMPLEMENT found that resolved visits never count |
-| free-booking-scoring V1 (#230) | **`shape:pending` — reset by DRIFT AUDIT 2026-12-23 for the BR-11 / AC-124 SPEC EVOLUTION (VERIFY F2, owner chose "fix in #230"). History: `shape:approved` 2026-12-23 (owner, in session), D3 included** — UC-11 main, A1, A2; AC-113 to AC-119; D3 approved with this gate |
+| free-booking-scoring V1 (#230) | **`shape:approved` 2026-12-23 (owner, in session), re-approving BR-11, AC-124 and the "No payment taken" label.** History: reset to `shape:pending` by DRIFT AUDIT 2026-12-23 for the BR-11 / AC-124 SPEC EVOLUTION (VERIFY F2, owner chose "fix in #230"). History: `shape:approved` 2026-12-23 (owner, in session), D3 included** — UC-11 main, A1, A2; AC-113 to AC-119; D3 approved with this gate |
 | legal-pages V1 (#175) | **`shape:approved` 2026-12-05 (owner, in session, after the mental-models gate review)** — terms and privacy pages; AC-LP-01 to AC-LP-06 |
 | legal-pages V2 (#175) | **`shape:approved` 2026-12-05 (owner, in session, after the mental-models gate review)** — contact page and support address; AC-LP-07 to AC-LP-09 |
 | legal-pages V3 (#175) | **`shape:approved` 2026-12-05 (owner, in session, after the mental-models gate review)** — consent points; AC-LP-10, AC-LP-11 |

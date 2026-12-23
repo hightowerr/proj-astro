@@ -1,7 +1,7 @@
 # UC-11 — Merchant reads a tier built from evidence
 
 **Rigor:** spec-anchored. **Issue:** #230. **Shaping:** [free-booking-scoring-shape.md](../shaping/free-booking-scoring/shape/free-booking-scoring-shape.md).
-**Status:** Reviewed. Shape B selected and the V1 gate approved by the owner on 2026-12-23. V2 added and approved the same day ("fix it"). DRIFT AUDIT 2026-12-23 added BR-11 and AC-124 (SPEC EVOLUTION, VERIFY flag F2), so the V1 gate awaits re-approval. The gate line in `docs/loops/feature-loop-contract.md`
+**Status:** Approved. Shape B selected and the V1 gate approved by the owner on 2026-12-23. V2 added and approved the same day ("fix it"). DRIFT AUDIT 2026-12-23 added BR-11 and AC-124 (SPEC EVOLUTION, VERIFY flag F2), and the owner re-approved the V1 gate the same day. The gate line in `docs/loops/feature-loop-contract.md`
 is authoritative.
 
 ## Overview
