@@ -203,3 +203,4 @@ is covered by Human Checks TC1 and TC2.
 | AC-121 | System counts a resolved paid visit as completed in the no-show stats. (DB) | V2 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-121"` |
 | AC-122 | System counts a resolved unpaid paid appointment as a no-show in the no-show stats. (DB) | V2 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-122"` |
 | AC-123 | System counts no free appointment as a no-show in the no-show stats, resolved or not. (DB) | V2 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-123"` |
+| AC-124 | Merchant sees no "No-show" label in the customer history for an ended free appointment. (DB) | V1 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-124"` |

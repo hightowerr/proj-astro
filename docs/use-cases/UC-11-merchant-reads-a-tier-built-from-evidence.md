@@ -1,7 +1,7 @@
 # UC-11 — Merchant reads a tier built from evidence
 
 **Rigor:** spec-anchored. **Issue:** #230. **Shaping:** [free-booking-scoring-shape.md](../shaping/free-booking-scoring/shape/free-booking-scoring-shape.md).
-**Status:** Approved. Shape B selected and the V1 gate approved by the owner on 2026-12-23. V2 added and approved the same day ("fix it"). The gate line in `docs/loops/feature-loop-contract.md`
+**Status:** Reviewed. Shape B selected and the V1 gate approved by the owner on 2026-12-23. V2 added and approved the same day ("fix it"). DRIFT AUDIT 2026-12-23 added BR-11 and AC-124 (SPEC EVOLUTION, VERIFY flag F2), so the V1 gate awaits re-approval. The gate line in `docs/loops/feature-loop-contract.md`
 is authoritative.
 
 ## Overview
@@ -30,7 +30,7 @@ expiry keep their current effect. Merchant outcome records are a later use case.
 2. System resolves the appointment as needing no payment and records no no-show (BR-2, BR-3).
 3. System scores the customer and adds nothing for that appointment (BR-2).
 4. System keeps the customer in the tier their other evidence gives, neutral if they have none (BR-5).
-5. Merchant opens the dashboard and sees no no-show count for that appointment (BR-4).
+5. Merchant opens the dashboard and the customer history, and sees no no-show for that appointment (BR-4, BR-11).
 6. Merchant reads the customer's tier, and it rests only on evidence.
 
 ## Alternative Flows
@@ -58,12 +58,14 @@ expiry keep their current effect. Merchant outcome records are a later use case.
 | BR-8 | Cancellations and confirmation expiry keep their current scoring until a later use case changes them. |
 | BR-9 | An appointment the outcome job resolved still counts as kept, the same as one not yet resolved. |
 | BR-10 | The no-show stats count completed visits and no-shows by the same rules as the score: BR-2, BR-3 and BR-9. |
+| BR-11 | A label the Merchant reads applies BR-3: an ended free appointment never reads as a no-show. |
 
 ## Success Postconditions
 
 - A customer whose only appointments are free holds score 50 and the neutral tier.
 - The outcome job's no-show total excludes free appointments.
 - The Merchant of a free shop sees no no-show count for appointments that required no payment.
+- The customer history labels an ended free appointment "No payment taken", never "No-show".
 - A paid visit that ended earns its settled credit, and the no-show stats count it as completed.
 - The no-show stats count a resolved no-show and never a free appointment.
 
@@ -87,6 +89,7 @@ Criteria marked DB run against the test database.
 | AC-117 | System rescores a stored risk-tier customer whose only voids are free appointments to neutral. (DB) | A2 | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-117"` |
 | AC-118 | Merchant sees no no-show count on the Connect card of a free shop with ended appointments. (DB) | Main 5 | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-118"` |
 | AC-119 | System counts one dashboard no-show for a booked appointment that ended unpaid. (DB) | A1 | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-119"` |
+| AC-124 | Merchant sees no "No-show" label in the customer history for an ended free appointment. (DB) | Main 5 | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-124"` |
 | AC-120 | System adds the settled credit for a paid visit that the outcome job resolved. (DB) | A4 | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-120"` |
 | AC-121 | System counts a resolved paid visit as completed in the no-show stats. (DB) | A4 | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-121"` |
 | AC-122 | System counts a resolved unpaid paid appointment as a no-show in the no-show stats. (DB) | A1 | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-122"` |

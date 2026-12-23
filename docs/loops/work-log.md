@@ -2726,3 +2726,11 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: TC1 to TC3, which need staging after deploy. BLOCKED.
 - **Report**: `docs/shaping/free-booking-scoring/verify.md`.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-12-23 10:14] drift audit | free-booking-scoring (#230) waves 1-2 — RE-VERIFY owed
+
+- **Picked up**: VERIFY PASS WITH FLAGS at `163e0fe`, flags F1 to F3. Owner chose to fix F2 in #230.
+- **Result**: 7 divergences, 2 SHORTCUT (29 percent). F1 sixth reader fixed; F2 label fixed with BR-11 and AC-124; F3 agreement test added.
+- **Spike corrected**: it claimed four readers. There were six, plus one label.
+- **Unresolved**: V1 gate reset to `shape:pending` for re-approval. RE-VERIFY owed in a fresh session, then RETRO.
+- **Ambiguity stops**: 1 (F2, answered by the owner).

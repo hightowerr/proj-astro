@@ -2,6 +2,8 @@
 
 Run this in a **fresh session**, not as a subagent of the implementing session (rule 1).
 
+**RE-VERIFY (2026-12-23, after DRIFT AUDIT):** test the commit named in the contract. Scope: AC-113 to AC-124, the agreement test `src/lib/__tests__/scoring-evidence-agreement.test.ts`, mutations 1 to 10, and flags F1 to F3 from `verify.md`. Append a RE-VERIFY section to `verify.md`; each criterion now reports `1 passed | 11 skipped`.
+
 You are the independent verifier. Branch `feat/230-free-booking-scoring` at `163e0fe`, worktree
 `../proj-astro-230`. Wave base `28c5c59` (V1); V2 builds on `43a44ee`. Spec:
 `docs/use-cases/UC-11-merchant-reads-a-tier-built-from-evidence.md`. Plans:
@@ -16,8 +18,8 @@ setup is BLOCKED, never FAIL. Never read or use the production `POSTGRES_URL`.
 
 ## Criteria
 
-Run each command in `docs/context/anchored-criteria.md` for AC-113 to AC-123. The exit code is the evidence.
-Each must report `1 passed | 10 skipped`, so no criterion stands on a file-wide pass.
+Run each command in `docs/context/anchored-criteria.md` for AC-113 to AC-124. The exit code is the evidence.
+Each must report `1 passed | 11 skipped` (12 criteria), so no criterion stands on a file-wide pass.
 
 ## Gates
 
@@ -32,14 +34,16 @@ Each must report `1 passed | 10 skipped`, so no criterion stands on a file-wide 
 
 Each mutation must turn the named criteria red, and restoring it must turn them green.
 
-1. `isEvidentialVoid` returns `financialOutcome === "voided"` → AC-113, AC-114, AC-117, AC-118, AC-123.
+1. `isEvidentialVoid` returns `financialOutcome === "voided"` → AC-113, AC-114, AC-117, AC-123.
 2. Drop the status check from `noShowWhere` → AC-119.
-3. `isEvidentialVoid` returns `false` → AC-116, AC-119, AC-122.
+3. `isEvidentialVoid` returns `false` → AC-116, AC-122.
 4. Scoring settled branch back to `status === "booked"` → AC-120.
 5. Stats completed branch back to `status === "booked"` → AC-121.
 6. Drop the `isNoShow` arm from `scanAppointmentsByOutcome` → AC-122.
 7. Drop `row.paymentRequired` from the unresolved arm → AC-123.
 8. `resolve-outcomes` back to `status === "booked" && financialOutcome === "voided"` → AC-115.
+9. Drop the reason clause from `noShowWhere` → AC-118 and the agreement test.
+10. Remove the "No payment taken" branch from `customer-history-card.tsx` → AC-124.
 
 ## Adversarial checks
 

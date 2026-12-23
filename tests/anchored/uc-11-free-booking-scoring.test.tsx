@@ -1,6 +1,6 @@
 // @vitest-environment node
-// Anchored test for UC-11 (Merchant reads a tier built from evidence), #230. AC-113 to AC-123.
-// V1: AC-113 to AC-119 (free appointments). V2: AC-120 to AC-123 (resolved visits count).
+// Anchored test for UC-11 (Merchant reads a tier built from evidence), #230. AC-113 to AC-124.
+// V1: AC-113 to AC-119 and AC-124 (free appointments). V2: AC-120 to AC-123 (resolved visits count).
 //
 // DB-backed: each test seeds a shop that takes no payment, resolves its appointments through the
 // real resolve-outcomes route, then scores them through the real scoring job function. AC-118
@@ -39,6 +39,7 @@ const [
   dashboardQueries,
   { ConnectCard },
   noShowStatsRoute,
+  { CustomerHistoryCard },
 ] = await Promise.all([
     import("@/lib/db"),
     import("@/lib/queries/shops"),
@@ -48,6 +49,7 @@ const [
     import("@/lib/queries/dashboard"),
     import("@/components/dashboard/connect-card"),
     import("@/app/api/jobs/recompute-no-show-stats/route"),
+    import("@/components/appointments/customer-history-card"),
   ]);
 
 const {
@@ -377,5 +379,37 @@ describeIf("UC-11 free bookings are no evidence (#230)", () => {
     await computeNoShowStatsForCustomer(customerId, shopId);
 
     expect(await readNoShowStats()).toEqual([{ noShowCount: 0, completedCount: 0 }]);
+  });
+  it("AC-124 Merchant sees no 'No-show' label in the customer history for an ended free appointment", async () => {
+    const freeId = await seedEndedAppointment({ paymentRequired: false });
+    const unpaidId = await seedEndedAppointment({ paymentRequired: true });
+    await runResolveOutcomes();
+
+    const rows = await db.query.appointments.findMany({
+      where: (table, { eq }) => eq(table.customerId, customerId),
+    });
+    const history = rows.map((row) => ({
+      id: row.id,
+      startsAt: row.startsAt,
+      endsAt: row.endsAt,
+      status: row.status,
+      financialOutcome: row.financialOutcome,
+      resolutionReason: row.resolutionReason,
+      createdAt: row.createdAt,
+    }));
+    const render = (id: string) =>
+      renderToStaticMarkup(
+        <CustomerHistoryCard
+          customerName="Attended Once"
+          history={history.filter((item) => item.id === id)}
+          timezone="Europe/London"
+        />
+      );
+
+    const free = render(freeId);
+    expect(free).not.toMatch(/No-show/);
+    expect(free).toMatch(/No payment taken/);
+    // A paid appointment that ended unpaid still reads as a no-show.
+    expect(render(unpaidId)).toMatch(/No-show/);
   });
 });

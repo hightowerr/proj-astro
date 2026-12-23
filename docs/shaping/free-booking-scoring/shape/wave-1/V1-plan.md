@@ -50,9 +50,12 @@ None. One slice.
 
 ## Discrimination (for VERIFY)
 
-- Revert `isEvidentialVoid` to return `outcome === "voided"` → AC-113, AC-114, AC-117 and AC-118 go red.
+- Revert `isEvidentialVoid` to return `outcome === "voided"` → AC-113, AC-114 and AC-117 go red. (Corrected
+  by DRIFT AUDIT: AC-118 reads only the query form, so this mutation cannot reach it.)
+- Drop the reason clause from `noShowWhere` → AC-118 goes red (VERIFY mutation 9).
 - Drop the status check from `noShowWhere` → AC-119 goes red (the cancelled void is counted).
-- Make `isEvidentialVoid` return false for every reason → AC-116 and AC-119 go red.
+- Make `isEvidentialVoid` return false for every reason → AC-116 goes red. (Corrected: AC-119 reads only the
+  query form.)
 
 ## Deviation table (IMPLEMENT fills)
 
@@ -60,4 +63,7 @@ None. One slice.
 |---|---|---|---|---|
 | 1 | `isNoShow` and `noShowWhere` test `status === "booked"` | They test status `booked` or `ended` | The outcome job moves a resolved appointment to `ended`, so a booked-only rule counted no resolved no-show. AC-119 caught it. Structural: BR-3 still says "booked, not cancelled" | — |
 | 2 | Test files to modify: none outside the new tests | `src/app/api/jobs/resolve-outcomes/route.test.ts` changed | Its no-show case seeded a free booking, so it pinned the #230 defect. It now seeds a paid booking that ended unpaid | — |
+| 4 | — (DRIFT AUDIT, VERIFY F1) | `src/app/app/appointments/page.tsx` Connect nudge count calls `countShopNoShows` | The spike missed this sixth reader; BR-4 covers it. SPEC SHORTCUT, fixed before the wave closes | guard-by-construction |
+| 5 | — (DRIFT AUDIT, VERIFY F2, owner) | `customer-history-card.tsx` labels an ended free appointment "No payment taken"; a cancelled void keeps its label (BR-8) | BR-11 and AC-124 added; SPEC EVOLUTION, gate re-approval owed | — |
+| 6 | — (DRIFT AUDIT, VERIFY F3) | `src/lib/__tests__/scoring-evidence-agreement.test.ts` pins `noShowWhere` to `isNoShow` over 28 status and reason rows | The rule has a TypeScript form and a query form; nothing tied them | — |
 | 3 | AC-115 asserts the job total is 0 | It also narrows the job's history floor to the test's own window | The outcome job selects across every shop. The floor keeps older rows from other suites out of the total | extract-for-testability (env injection) |
