@@ -2734,3 +2734,16 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Spike corrected**: it claimed four readers. There were six, plus one label.
 - **Unresolved**: V1 gate reset to `shape:pending` for re-approval. RE-VERIFY owed in a fresh session, then RETRO.
 - **Ambiguity stops**: 1 (F2, answered by the owner).
+
+## [2026-12-23 10:35] re-verify | free-booking-scoring (#230) waves 1 and 2 at `7a54350` — PASS WITH FLAGS
+
+- **Picked up**: the RE-VERIFY owed after DRIFT AUDIT, in a fresh session with no implementing context (rule 1). Ran `docs/shaping/free-booking-scoring/verify-prompt.md`.
+- **Method**: every check ran from a git-archive export of `7a54350` in the scratchpad, with its own `.git`, an alternates pointer for history checks, and symlinked `node_modules` and env files. A `master` export (`ecc021f`) supplied the baseline. The worktree read clean throughout. `origin` was added as a local path, because the blocklist script fetches it.
+- **Result**: AC-113 to AC-124 each exit 0, each reporting `1 passed | 11 skipped`. Four gates pass: `pnpm check` 0 errors, anchored 156/156 across 17 files, full suite 889/891, blocklist pass at 5 wave commits. Both `check` warnings and both suite failures reproduce on `master`.
+- **Discrimination**: 10 mutations, all 10 discriminate, and all 10 of the prompt's predictions held. Every criterion returns green on restore.
+- **Flags closed**: F1 (both Connect pages now call `countShopNoShows`), F2 (BR-11, AC-124, "No payment taken"), F3 (the agreement test seeds 28 rows and ties `noShowWhere` to `isNoShow`).
+- **Found, F4**: no criterion pins either Connect page to the shared count. Verifier-added mutations 11 and 12 revert `appointments/page.tsx` and `dashboard/page.tsx` to the inline voided count, and all 12 criteria plus the whole anchored suite stay green. Correct code, missing evidence — the manage-link F5 shape. Not a FAIL. **DRIFT AUDIT owes a ruling.**
+- **Adversarial**: 5 checks, 4 PASS and 1 PASS WITH FLAG. BR-8 holds: cancellations write `cancelled_no_payment_captured` and expiry writes `confirmation_expired`, so both still score as voids. No migration and no `financialOutcome` writer changed. AC-118 renders the real `ConnectCard`. V2's change is bounded to `slot-recovery.ts:462`, the offer gate behind `excludeHighNoShowFromOffers`.
+- **Could not resolve**: TC1 to TC3, which need staging after deploy. BLOCKED.
+- **Report**: `docs/shaping/free-booking-scoring/verify.md` (RE-VERIFY section).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
