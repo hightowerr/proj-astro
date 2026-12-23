@@ -259,6 +259,8 @@ and the 2026-10-30 work-log entry.
 
 ## In Progress
 
+- **free-booking-scoring (#230, UC-11) — V1 IMPLEMENTED 2026-12-23** on `feat/230-free-booking-scoring`. A free appointment that ends adds no score, no void and no no-show. One evidence rule in `src/lib/scoring-evidence.ts` serves scoring, the outcome job and the Connect card count. AC-113 to AC-119 pass. VERIFY owed in a fresh session.
+
 - **Stripe Connect** — Loop COMPLETE. All 23 drift shortcuts fixed. Post-loop design review surfaced 15 issues (current-issues.md) and 3 roadmap items.
 - **Refund State** — Loop COMPLETE. 10 specs, 3 waves. Modifier approach — `refunded: boolean` on FeeBreakdown, no 6th FeeState. Visually verified via Playwright (seed data: `pnpm seed:payments`). 4 evolutions / 1 shortcut (20%).
 - **MCC Hardcoded Fix** — Feature loop COMPLETE. 10 PASS / 0 FAIL / 0 BLOCKED. 2 evolution / 0 shortcut (0%). Backend-only (no UI). Shaping: `docs/shaping/MCC-hardcoded/`. Verification: `docs/shaping/MCC-hardcoded/shape/wave-all-verify.md`.

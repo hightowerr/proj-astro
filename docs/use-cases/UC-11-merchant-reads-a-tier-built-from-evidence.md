@@ -1,7 +1,7 @@
 # UC-11 — Merchant reads a tier built from evidence
 
 **Rigor:** spec-anchored. **Issue:** #230. **Shaping:** [free-booking-scoring-shape.md](../shaping/free-booking-scoring/shape/free-booking-scoring-shape.md).
-**Status:** Reviewed. Shape B selected on 2026-12-23. The gate line in `docs/loops/feature-loop-contract.md`
+**Status:** Approved. Shape B selected and the gate approved by the owner on 2026-12-23. The gate line in `docs/loops/feature-loop-contract.md`
 is authoritative.
 
 ## Overview

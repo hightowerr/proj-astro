@@ -51,10 +51,13 @@ None. One slice.
 ## Discrimination (for VERIFY)
 
 - Revert `isEvidentialVoid` to return `outcome === "voided"` → AC-113, AC-114, AC-117 and AC-118 go red.
-- Drop the `status === "booked"` check from `noShowWhere` → AC-119 goes red.
+- Drop the status check from `noShowWhere` → AC-119 goes red (the cancelled void is counted).
 - Make `isEvidentialVoid` return false for every reason → AC-116 and AC-119 go red.
 
 ## Deviation table (IMPLEMENT fills)
 
 | # | Planned | Built | Why | Pattern reused |
 |---|---|---|---|---|
+| 1 | `isNoShow` and `noShowWhere` test `status === "booked"` | They test status `booked` or `ended` | The outcome job moves a resolved appointment to `ended`, so a booked-only rule counted no resolved no-show. AC-119 caught it. Structural: BR-3 still says "booked, not cancelled" | — |
+| 2 | Test files to modify: none outside the new tests | `src/app/api/jobs/resolve-outcomes/route.test.ts` changed | Its no-show case seeded a free booking, so it pinned the #230 defect. It now seeds a paid booking that ended unpaid | — |
+| 3 | AC-115 asserts the job total is 0 | It also narrows the job's history floor to the test's own window | The outcome job selects across every shop. The floor keeps older rows from other suites out of the total | extract-for-testability (env injection) |

@@ -2695,3 +2695,12 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Shape**: R0 to R6; B (one evidence rule module) passes all; A fails R4; C fails R3 and R5. UC-11, slices and V1-plan written.
 - **Unresolved**: gate `shape:pending`. Detail 2 and detail 4 parked in current-issues with their decisions owed.
 - **Shaping minutes**: one session, not timed. **Ambiguity stops**: 1 (the Connect card, answered by the owner).
+
+## [2026-12-23 09:28] implement | free-booking-scoring (#230) wave 1 — IMPLEMENTED, VERIFY owed
+
+- **Picked up**: V1 after the owner approved the gate in session, D3 included. Wave base `28c5c59`.
+- **Result**: one evidence rule module; scoring, the outcome job and the Connect count use it. AC-113 to AC-119 pass; anchored 151/151; `pnpm check` 0 errors.
+- **Deviations**: 3 structural, 0 behaviour. The no-show rule takes status booked or ended, because the outcome job sets ended on resolution.
+- **Found**: a settled visit never earns score credit, because scoring checks status booked. Present since February. Logged in current-issues as a decision owed.
+- **Unresolved**: VERIFY in a fresh session; TC1 and TC2 on staging after deploy.
+- **Ambiguity stops**: 1 (the settled-credit defect, asked of the owner).

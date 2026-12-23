@@ -1,6 +1,6 @@
 # Shaping — free bookings stop scoring as no-shows (#230)
 
-**Status:** SHAPE complete 2026-12-23. **Shape B selected.** Gate `shape:pending`.
+**Status:** SHAPE complete 2026-12-23. **Shape B selected.** Gate `shape:approved` 2026-12-23.
 **Rigor:** spec-anchored. Reason: the tier sets deposit amounts and payment mode, which is payment state.
 **Surface:** fullstack. Two jobs change, and one dashboard card changes what it shows.
 **Brief:** [feature-brief.md](../feature-brief.md) · **Spike:** [spike.md](../spike.md) ·

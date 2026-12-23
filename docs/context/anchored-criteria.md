@@ -192,3 +192,10 @@ is covered by Human Checks TC1 and TC2.
 | AC-104 | Merchant in a trial sees immediate-charge copy, not trial-ended copy, on the subscribe page. | V3 | `pnpm vitest run tests/anchored/uc-10-subscription-ui.test.tsx -t "AC-104"` |
 | AC-105 | System passes `checkEnv` in production with no Polar variable set. | V4 | `pnpm vitest run tests/anchored/uc-10-subscription.test.ts -t "AC-105"` |
 | AC-106 | System source and tests import no Polar package or module. | V4 | `! grep -rE "@polar-sh|@/lib/polar" src tests package.json` |
+| AC-113 | System scores a customer with one ended free appointment at 50, in the neutral tier. (DB) | V1 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-113"` |
+| AC-114 | System keeps a customer with two ended free appointments in 90 days out of the risk tier. (DB) | V1 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-114"` |
+| AC-115 | System records no no-show and counts none when the outcome job resolves a free appointment. (DB) | V1 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-115"` |
+| AC-116 | System scores a customer with one recent unpaid paid appointment at 10, in the risk tier. (DB) | V1 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-116"` |
+| AC-117 | System rescores a stored risk-tier customer whose only voids are free appointments to neutral. (DB) | V1 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-117"` |
+| AC-118 | Merchant sees no no-show count on the Connect card of a free shop with ended appointments. (DB) | V1 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-118"` |
+| AC-119 | System counts one dashboard no-show for a booked appointment that ended unpaid. (DB) | V1 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-119"` |

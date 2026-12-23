@@ -2,6 +2,7 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { appointmentEvents, appointments, customerScores } from "@/lib/schema";
 import type { AppointmentCounts, RecencyData, ScoringStats, Tier } from "@/lib/scoring";
+import { isEvidentialVoid } from "@/lib/scoring-evidence";
 
 const REFUNDED_REASON = "cancelled_refunded_before_cutoff";
 const LATE_CANCEL_REASON = "cancelled_no_refund_after_cutoff";
@@ -72,7 +73,9 @@ export async function aggregateAppointmentCounts(
 
     if (row.status === "booked" && row.financialOutcome === "settled") {
       bucket.settled += 1;
-    } else if (row.financialOutcome === "voided") {
+    } else if (isEvidentialVoid(row.financialOutcome, row.resolutionReason)) {
+      // A free appointment's void is no evidence (UC-11 BR-2): it falls through
+      // every branch and adds nothing.
       bucket.voided += 1;
       if (createdAt >= last90DaysStart) {
         voidedLast90Days += 1;

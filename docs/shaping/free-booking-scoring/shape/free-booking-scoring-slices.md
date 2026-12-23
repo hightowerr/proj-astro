@@ -1,6 +1,6 @@
 # Slices — free bookings stop scoring as no-shows (#230)
 
-**Shape:** B (one evidence rule, used by every reader). **Use case:** UC-11 — Status Reviewed.
+**Shape:** B (one evidence rule, used by every reader). **Use case:** UC-11 — Status Approved.
 **Waves:** 1. **Slices:** 1. **Critical path:** V1.
 
 One slice, because every part of B depends on B1, and the four readers are each a few lines. A split would
@@ -28,4 +28,4 @@ paid appointment, and the customer drops to 10, risk.
 
 | Use case | Status | Gate |
 |---|---|---|
-| UC-11 | Reviewed | V1: shape:pending |
+| UC-11 | Approved | V1: shape:approved |
