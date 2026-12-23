@@ -2686,3 +2686,12 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: nothing on the code. #175 stays OPEN until the owner fills placeholders, registers with the ICO, gets the review, and flips both files to `status: published`.
 - **Owed (owner)**: merge `feat/legal-pages`; go-live inputs above; after publish, confirm the footer links and sitemap on staging. Separately: #176 (analytics denylist), S2 follow-up (record accepted terms version + email all merchants).
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-12-23 09:10] shape | free-booking-scoring (#230) — SHAPE complete, gate pending
+
+- **Picked up**: #230, one attended free appointment makes a customer risk tier. Owner scope from the Perfect-few run: details 1, 3 and 5.
+- **Result**: spike found four readers of a void; the issue named two. The Connect card counts every void as a no-show in an unconnected shop.
+- **Decisions**: owner chose neutral (D1) and, after a Mental Models MCP run, option A for the card (D2); #232 opened for the amber trigger.
+- **Shape**: R0 to R6; B (one evidence rule module) passes all; A fails R4; C fails R3 and R5. UC-11, slices and V1-plan written.
+- **Unresolved**: gate `shape:pending`. Detail 2 and detail 4 parked in current-issues with their decisions owed.
+- **Shaping minutes**: one session, not timed. **Ambiguity stops**: 1 (the Connect card, answered by the owner).
