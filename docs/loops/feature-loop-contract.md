@@ -29,7 +29,7 @@ confirms them on production. Report: `docs/shaping/signup-confirmation-email/ver
 - Loop copy: v2.3 (CLAUDE.md names v2.2; the vault holds v2.5). Loop upstream: `/mnt/d/Dropbox/Obsidian/second-brain/docs/signals/friction/`.
 - Waves: 2. Wave 1 = V1, wave 2 = V2 (added 2026-12-23). Critical path V1 → V2.
 - Wave base: `28c5c59` (`feat/230-free-booking-scoring`, the SHAPE commit, at TRIGGER on 2026-12-23). Every Verify line and guard diffs from this base. SHAPE branched from `master` at `ecc021f`.
-- Phase: **DRIFT AUDIT 2026-12-23 done. V1 gate `shape:pending` for re-approval. RE-VERIFY owed in a fresh session**, then RETRO. VERIFY at `163e0fe` was PASS WITH FLAGS (F1 to F3). DRIFT AUDIT: 7 divergences, 2 SHORTCUT (29 percent). F1 fixed (sixth reader), F2 fixed with BR-11 and AC-124, F3 closed by an agreement test. Signal: `docs/signals/drift/free-booking-scoring-all-waves.md`.
+- Phase: **DRIFT AUDIT 2026-12-23 done. V1 gate `shape:pending` for re-approval. RE-VERIFY owed in a fresh session at `7a54350`**, then RETRO. VERIFY at `163e0fe` was PASS WITH FLAGS (F1 to F3). DRIFT AUDIT: 7 divergences, 2 SHORTCUT (29 percent). F1 fixed (sixth reader), F2 fixed with BR-11 and AC-124, F3 closed by an agreement test. Signal: `docs/signals/drift/free-booking-scoring-all-waves.md`.
 - Branch: `feat/230-free-booking-scoring`, worked in the worktree `../proj-astro-230`. The shared checkout stays on `master`.
 - Brief: docs/shaping/free-booking-scoring/feature-brief.md · Spike: spike.md · Shape: shape/free-booking-scoring-shape.md (B selected) · Slices: shape/free-booking-scoring-slices.md · Plan: shape/wave-1/V1-plan.md
 - Use case: docs/use-cases/UC-11-merchant-reads-a-tier-built-from-evidence.md (BR-1 to BR-8, AC-113 to AC-119, TC1, TC2)

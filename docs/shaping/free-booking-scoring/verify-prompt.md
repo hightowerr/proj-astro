@@ -2,7 +2,7 @@
 
 Run this in a **fresh session**, not as a subagent of the implementing session (rule 1).
 
-**RE-VERIFY (2026-12-23, after DRIFT AUDIT):** test the commit named in the contract. Scope: AC-113 to AC-124, the agreement test `src/lib/__tests__/scoring-evidence-agreement.test.ts`, mutations 1 to 10, and flags F1 to F3 from `verify.md`. Append a RE-VERIFY section to `verify.md`; each criterion now reports `1 passed | 11 skipped`.
+**RE-VERIFY (2026-12-23, after DRIFT AUDIT):** test commit `7a54350`. Scope: AC-113 to AC-124, the agreement test `src/lib/__tests__/scoring-evidence-agreement.test.ts`, mutations 1 to 10, and flags F1 to F3 from `verify.md`. Append a RE-VERIFY section to `verify.md`; each criterion now reports `1 passed | 11 skipped`.
 
 You are the independent verifier. Branch `feat/230-free-booking-scoring` at `163e0fe`, worktree
 `../proj-astro-230`. Wave base `28c5c59` (V1); V2 builds on `43a44ee`. Spec:
