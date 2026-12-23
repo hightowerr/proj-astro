@@ -1,0 +1,7 @@
+- Pattern name: One rule, two forms, one agreement test
+- Problem it solves: A rule needed both in code and in a database query drifts, because a mutation of one form passes every test that reads the other.
+- Solution: Keep both forms in one module, then seed every input combination and assert that the query selects exactly the rows the predicate accepts. `src/lib/__tests__/scoring-evidence-agreement.test.ts` seeds 4 statuses by 7 outcome and reason pairs and compares `noShowWhere()` with `isNoShow`.
+- First used in: free-booking-scoring DRIFT AUDIT (UC-11, #230), VERIFY flag F3.
+- Used in: free-booking-scoring (UC-11, #230) — first use.
+- Reusable? YES
+- Promoted to: none

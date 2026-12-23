@@ -37,7 +37,7 @@
 
 5. **Reliability scoring** — Each customer scored 0–100 based on 180-day appointment history (settled, voided, refunded, late cancels) with recency-weighted buckets. *Business reason:* Quantifies "gut feeling" about customer reliability.
 6. **Three-tier system** — Top (score ≥80, 0 voids in 90d), Neutral (default), Risk (score <40 or ≥2 voids in 90d). Tiers drive deposit amounts, slot recovery priority, and dashboard warnings. *Business reason:* Automates the "charge more for flaky clients" decision.
-7. **No-show detection** — Cron job resolves financial outcomes after appointment end + grace period. Voided outcomes increment no-show stats. *Business reason:* Feeds the scoring loop without manual input.
+7. **No-show detection** — Cron job resolves financial outcomes after appointment end + grace period. A void counts as evidence only when payment was required, so a free appointment is never a no-show (UC-11, #230). *Business reason:* Feeds the scoring loop without manual input.
 
 ### Slot Recovery
 

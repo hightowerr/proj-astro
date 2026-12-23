@@ -2747,3 +2747,12 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: TC1 to TC3, which need staging after deploy. BLOCKED.
 - **Report**: `docs/shaping/free-booking-scoring/verify.md` (RE-VERIFY section).
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-12-23 10:42] drift audit + retro | free-booking-scoring (#230) — LOOP COMPLETE on the code
+
+- **Picked up**: RE-VERIFY PASS WITH FLAGS at `7a54350`; F1 to F3 closed; F4 new.
+- **Result**: F4 ruled a follow-up, #233. RETRO applied invariant 43, the Tier Scoring flow and feature 7.
+- **Signals**: 1 new pattern, 2 reuses, guard-by-construction promoted to a skill, 4 friction (1 LOOP sent upstream), heuristics H6 and H7.
+- **Key learning**: a rule moved into one module still needs one criterion that pins every reader to it.
+- **Unresolved**: owner merge; TC1 to TC3 on staging; #232, #233, details 2 and 4.
+- **Ambiguity stops**: 0.

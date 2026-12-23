@@ -2,6 +2,8 @@
 
 ### Open
 
+- **No criterion pins the two Connect call sites to the shared no-show count (#233, from #230 RE-VERIFY F4).** Behaviour is correct at `7a54350`; a future edit could restore an inline void count without turning a test red.
+
 - **~~A paid visit that ends never earns score credit~~ — FIXED 2026-12-23 in #230 V2 (UC-11 BR-9, BR-10, AC-120 to AC-123), owner: "fix it". (Found 2026-12-23 in #230 IMPLEMENT.)** The outcome job sets a resolved appointment to status `ended` (`resolve-outcomes/route.ts:138`), but the scoring aggregate counts a settled visit only when its status is `booked` (`src/lib/queries/scoring.ts:74`). A probe seeded a paid, captured visit: it resolved to `ended` and `settled`, and the stored score read 50 with `settled: 0`. Effect: no customer gains the +10 per visit, no customer can reach the top tier, and a customer with one no-show cannot recover. The same check sits in `src/lib/queries/no-show-scoring.ts:71`. Present since February 2026. Not in UC-11. Decision owed: fix in #230 or in its own issue.
 
 - **Customer cancellations of free bookings score as voids (#230 follow-up, Perfect-few detail 2).** A customer who cancels a free booking from the manage page gets a void with reason "cancelled, no payment captured", which costs 40 points in the first 30 days. Out of scope for #230 by UC-11 BR-8. Decision owed: score it 0, or the late-cancel penalty after the cutoff; and how to tell a free booking from an unpaid one on a cancelled row.

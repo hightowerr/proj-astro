@@ -1,0 +1,5 @@
+- Date: 2026-12-23
+- Spec: free-booking-scoring (UC-11, #230), V1 plan and verify prompt
+- Description: The plan predicted that two predicate mutations would turn AC-118 and AC-119 red, but both criteria read only the query form.
+- Root cause: AGENT
+- Suggested fix: Before writing a discrimination list, trace which code path each criterion's fixture actually reads.
