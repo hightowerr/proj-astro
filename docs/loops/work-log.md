@@ -2771,3 +2771,11 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Result**: 11 affected jobs, not 5; AC-23 mocked the lock. Owner chose Shape C (lease row). UC-2 edited; V1-plan written.
 - **Unresolved**: gate `shape:pending`; D2 to D4 ride on it.
 - **Ambiguity stops**: 1 (shape choice, answered by the owner).
+
+## [2026-12-23 22:52] implement | job-leases (#236) wave 1 — IMPLEMENTED, VERIFY owed
+
+- **Picked up**: V1 after the owner approved the gate with D2 to D4. Wave base `7d86d30`.
+- **Result**: lease table, lease module and a required factory option; 11 routes converted. AC-125 to AC-131 pass; full suite 896/898, both failures pre-existing.
+- **Deviations**: 7 structural, 0 behaviour; the migration prefix collided again and was renamed to 0053.
+- **Unresolved**: VERIFY in a fresh session; TC5 on production after deploy.
+- **Ambiguity stops**: 0.

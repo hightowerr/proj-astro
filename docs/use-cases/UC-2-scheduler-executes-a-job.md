@@ -1,7 +1,7 @@
 # UC-2 — Scheduler Executes a Background Job
 
 **Rigor:** spec-anchored. **Issue:** #118. **Shaping:** [cron-execution-shape.md](../shaping/cron-execution/shape/cron-execution-shape.md). **Spike:** [spike-first-run-blast-radius.md](../shaping/cron-execution/shape/spike-first-run-blast-radius.md).
-**Status:** Reviewed. #236 (job leases) edits flow 3a, adds 3b and 3c, BR-7 to BR-10 and AC-125 to AC-131, and retires AC-23. Gate `shape:pending` in the loop contract. History: shape approved 2026-10-18; V1 and V2 implemented 2026-10-18 (#118).
+**Status:** Approved. #236 (job leases) edits flow 3a, adds 3b and 3c, BR-7 to BR-10 and AC-125 to AC-131, and retires AC-23. Gate `shape:approved` 2026-12-23 (owner). History: shape approved 2026-10-18; V1 and V2 implemented 2026-10-18 (#118).
 
 ## Actors
 

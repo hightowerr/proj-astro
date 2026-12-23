@@ -32,6 +32,17 @@ const {
   };
 });
 
+// #236: a job runs under its lease (src/lib/job-lease.ts). "Held" is a claim that returns null.
+const { claimLeaseMock, freeLeaseMock } = vi.hoisted(() => ({
+  claimLeaseMock: vi.fn(),
+  freeLeaseMock: vi.fn(),
+}));
+
+vi.mock("@/lib/job-lease", () => ({
+  claimJobLease: claimLeaseMock,
+  freeJobLease: freeLeaseMock,
+}));
+
 vi.mock("@/lib/db", () => ({
   db: dbMock,
 }));
@@ -46,7 +57,7 @@ const { POST } = await import("./route");
 
 describe("POST /api/jobs/scan-calendar-conflicts", () => {
   const makeRequest = (secret = "test-cron-secret") =>
-    new Request("http://localhost:3000/api/jobs/scan-calendar-conflicts?lockId=7654321", {
+    new Request("http://localhost:3000/api/jobs/scan-calendar-conflicts", {
       method: "POST",
       headers: {
         "x-cron-secret": secret,
@@ -56,7 +67,9 @@ describe("POST /api/jobs/scan-calendar-conflicts", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("CRON_SECRET", "test-cron-secret");
-    executeMock.mockResolvedValue([{ locked: true }]);
+    executeMock.mockResolvedValue([]);
+    claimLeaseMock.mockResolvedValue("test-holder");
+    freeLeaseMock.mockResolvedValue(undefined);
     groupByMock.mockResolvedValue([{ shopId: "shop-1" }]);
     scanAndDetectConflictsMock.mockResolvedValue({
       conflictsDetected: 2,
@@ -96,8 +109,8 @@ describe("POST /api/jobs/scan-calendar-conflicts", () => {
     expect(response.status).toBe(500);
   });
 
-  it("returns skipped when advisory lock is already held", async () => {
-    executeMock.mockResolvedValueOnce([{ locked: false }]);
+  it("returns skipped when the job lease is already held", async () => {
+    claimLeaseMock.mockResolvedValueOnce(null);
 
     const response = await POST(makeRequest());
     const body = (await response.json()) as { skipped: boolean; reason: string };
@@ -108,9 +121,6 @@ describe("POST /api/jobs/scan-calendar-conflicts", () => {
   });
 
   it("scans shops, aggregates totals, and runs cleanup", async () => {
-    executeMock
-      .mockResolvedValueOnce([{ locked: true }])
-      .mockResolvedValueOnce([{ unlocked: true }]);
     groupByMock.mockResolvedValue([{ shopId: "shop-1" }, { shopId: "shop-2" }]);
     scanAndDetectConflictsMock
       .mockResolvedValueOnce({
@@ -150,9 +160,6 @@ describe("POST /api/jobs/scan-calendar-conflicts", () => {
   });
 
   it("continues processing when one shop scan fails", async () => {
-    executeMock
-      .mockResolvedValueOnce([{ locked: true }])
-      .mockResolvedValueOnce([{ unlocked: true }]);
     groupByMock.mockResolvedValue([{ shopId: "shop-1" }, { shopId: "shop-2" }]);
     scanAndDetectConflictsMock
       .mockRejectedValueOnce(new Error("calendar api down"))
@@ -192,7 +199,7 @@ describe("POST /api/jobs/scan-calendar-conflicts", () => {
     });
 
     const request = new Request(
-      "http://localhost:3000/api/jobs/scan-calendar-conflicts?lockId=7654321&debug=1&debugLimit=5",
+      "http://localhost:3000/api/jobs/scan-calendar-conflicts?debug=1&debugLimit=5",
       {
         method: "POST",
         headers: {

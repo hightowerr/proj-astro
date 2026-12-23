@@ -47,3 +47,10 @@ One statement, so it is atomic on any connection and behind PgBouncer. A returne
 
 | # | Planned | Built | Why | Pattern reused |
 |---|---|---|---|---|
+| 1 | Factory answers `{ skipped: true, reason: "locked" }` | Adds an optional `onSkipped(req)`; `recompute-scores` and `scan-calendar-conflicts` pass their old, fuller skipped answers | R5: those two routes answered with extra fields before #236 | — |
+| 2 | `lease` is an option | `lease` is **required** in `CronRouteOptions` | A job route cannot be written without a lease; only the 11 jobs call the factory | guard-by-construction |
+| 3 | `resolve-outcomes` and `recompute-scores` drop `lockId` | `scan-calendar-conflicts` drops its `lockId` parser too | D4 applies to every route; the spike's table listed it but the plan named two | — |
+| 4 | Migration `00NN` | `drizzle-kit generate` wrote `0051_job_leases`, colliding with `0051_payment_stripe_account_id`; renamed SQL, snapshot and journal tag to `0053`, and a second `generate` reports no changes | Known snapshot-count prefix bug (friction `drizzle-prefix-by-snapshot-count`) | — |
+| 5 | Remove AC-23 from the UC-2 transport test | The transport test also mocks `@/lib/job-lease` and passes `{ lease: "uc2-transport" }` | AC-16 to AC-22 test authorization; the lease has its own DB-backed criteria | — |
+| 6 | Route tests hold a lease row | Five mocked route tests mock `claimJobLease`/`freeJobLease`; the two DB route tests insert a real lease row | The mocked tests never had a real database | — |
+| 7 | — | `RESOLVE_OUTCOMES_LOCK_ID`, `RECOMPUTE_SCORES_LOCK_ID` and `SCAN_CALENDAR_CONFLICTS_LOCK_ID` are no longer read | The lock ids they overrode are gone; no doc names them | — |

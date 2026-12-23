@@ -259,6 +259,8 @@ and the 2026-10-30 work-log entry.
 
 ## In Progress
 
+- **job-leases (#236, UC-2) — V1 IMPLEMENTED 2026-12-23** on `feat/236-job-leases`. Eleven cron jobs run under a `job_leases` row claimed in the cron factory, replacing session advisory locks that stuck on pooled connections. AC-125 to AC-131 pass; AC-23 retired. VERIFY owed in a fresh session.
+
 - **free-booking-scoring (#230, UC-11) — LOOP COMPLETE on the code 2026-12-23**, branch `feat/230-free-booking-scoring`. Free appointments are no evidence (V1); resolved visits count (V2). One rule in `src/lib/scoring-evidence.ts` (invariant 43). AC-113 to AC-124; VERIFY and RE-VERIFY passed with flags, F1 to F3 fixed, F4 → #233. Merged 2026-12-23 (PR #234). **TC1 to TC3 PASS on staging 2026-12-23; #230 closed.** Follow-ups: #232, #233, detail 2 and detail 4 in current-issues.
 
 - **Stripe Connect** — Loop COMPLETE. All 23 drift shortcuts fixed. Post-loop design review surfaced 15 issues (current-issues.md) and 3 roadmap items.

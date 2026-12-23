@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { invalidateCacheKey } from "@/lib/cache";
 import { defineCronRoute } from "@/lib/cron-route";
 import { db } from "@/lib/db";
@@ -10,27 +10,7 @@ import { calculateScore, assignTier, flattenRecencyData } from "@/lib/scoring";
 export const runtime = "nodejs";
 
 const BATCH_SIZE = 50;
-const DEFAULT_LOCK_ID = 482175;
 
-const parseLockId = (req: Request) => {
-  const url = new URL(req.url);
-  const queryLockId = url.searchParams.get("lockId");
-  const envLockId = process.env.RECOMPUTE_SCORES_LOCK_ID;
-
-  const raw =
-    process.env.NODE_ENV === "production" ? envLockId : queryLockId ?? envLockId;
-
-  if (!raw) {
-    return DEFAULT_LOCK_ID;
-  }
-
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    return DEFAULT_LOCK_ID;
-  }
-
-  return parsed;
-};
 
 const parseShopId = (req: Request) => {
   const url = new URL(req.url);
@@ -39,63 +19,45 @@ const parseShopId = (req: Request) => {
 };
 
 async function run(req: Request) {
-  const lockId = parseLockId(req);
   const shopIdFilter = parseShopId(req);
-  const lockResult = await db.execute(sql`select pg_try_advisory_lock(${lockId}) as locked`);
-  const locked = lockResult[0]?.locked === true;
+  let processed = 0;
+  const errors: Array<{ customerId: string; shopId: string; error: string }> = [];
 
-  if (!locked) {
-    return Response.json({
-      skipped: true,
-      reason: "locked",
-      processed: 0,
-      errors: 0,
-      errorDetails: [],
-    });
-  }
+  const allShops = shopIdFilter
+    ? [{ id: shopIdFilter }]
+    : await db.select({ id: shops.id }).from(shops);
 
-  try {
-    let processed = 0;
-    const errors: Array<{ customerId: string; shopId: string; error: string }> = [];
+  for (const shop of allShops) {
+    const shopCustomers = await db
+      .select({ id: customers.id })
+      .from(customers)
+      .where(eq(customers.shopId, shop.id));
 
-    const allShops = shopIdFilter
-      ? [{ id: shopIdFilter }]
-      : await db.select({ id: shops.id }).from(shops);
+    for (let i = 0; i < shopCustomers.length; i += BATCH_SIZE) {
+      const batch = shopCustomers.slice(i, i + BATCH_SIZE);
 
-    for (const shop of allShops) {
-      const shopCustomers = await db
-        .select({ id: customers.id })
-        .from(customers)
-        .where(eq(customers.shopId, shop.id));
-
-      for (let i = 0; i < shopCustomers.length; i += BATCH_SIZE) {
-        const batch = shopCustomers.slice(i, i + BATCH_SIZE);
-
-        for (const customer of batch) {
-          try {
-            await computeScoreAndTier(customer.id, shop.id);
-            processed += 1;
-          } catch (error) {
-            errors.push({
-              customerId: customer.id,
-              shopId: shop.id,
-              error: error instanceof Error ? error.message : String(error),
-            });
-          }
+      for (const customer of batch) {
+        try {
+          await computeScoreAndTier(customer.id, shop.id);
+          processed += 1;
+        } catch (error) {
+          errors.push({
+            customerId: customer.id,
+            shopId: shop.id,
+            error: error instanceof Error ? error.message : String(error),
+          });
         }
       }
-
-      await invalidateCacheKey(getTierDistributionCacheKey(shop.id));
     }
 
-    return Response.json({
-      processed,
-      errors: errors.length,
-      errorDetails: errors.slice(0, 25),
-    });
-  } finally {
-    await db.execute(sql`select pg_advisory_unlock(${lockId})`);
+    await invalidateCacheKey(getTierDistributionCacheKey(shop.id));
   }
+
+  return Response.json({
+    processed,
+    errors: errors.length,
+    errorDetails: errors.slice(0, 25),
+  });
 }
 
 export async function computeScoreAndTier(
@@ -136,6 +98,17 @@ export async function computeScoreAndTier(
   }
 }
 
-const route = defineCronRoute(run);
+const route = defineCronRoute(run, {
+  lease: "recompute-scores",
+  // The skipped answer keeps its pre-#236 counts (R5).
+  onSkipped: () =>
+    Response.json({
+      skipped: true,
+      reason: "locked",
+      processed: 0,
+      errors: 0,
+      errorDetails: [],
+    }),
+});
 export const GET = route.GET;
 export const POST = route.POST;
