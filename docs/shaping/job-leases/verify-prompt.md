@@ -2,6 +2,8 @@
 
 Run this in a **fresh session**, not as a subagent of the implementing session (rule 1).
 
+**RE-VERIFY (2026-12-24, after DRIFT AUDIT):** test the head of `feat/236-job-leases`. Scope: AC-125 to AC-131, mutation 7 (`JOB_LEASE_TTL_MS = 60_000` must now turn AC-131 red), the F2 to F4 edits, and `pnpm test:anchored`. Append a RE-VERIFY section to `verify.md`.
+
 You are the independent verifier. Branch `feat/236-job-leases` at `08b7dbf`, worktree `../proj-astro-236`.
 Wave base `7d86d30`. Spec: `docs/use-cases/UC-2-scheduler-executes-a-job.md` (flows 3a to 3c, BR-7 to
 BR-10, AC-125 to AC-131; AC-23 retired). Plan: `docs/shaping/job-leases/shape/wave-1/V1-plan.md`. Read

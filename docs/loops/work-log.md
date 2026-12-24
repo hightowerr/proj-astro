@@ -2792,3 +2792,10 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: TC5, which needs production after deploy. BLOCKED.
 - **Report**: `docs/shaping/job-leases/verify.md`.
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-12-24] drift audit | job-leases (#236) — narrow RE-VERIFY owed
+
+- **Picked up**: VERIFY PASS WITH FLAGS at `08b7dbf`, flags F1 to F6.
+- **Result**: 11 divergences, 4 SHORTCUT (36 percent). F1 to F4 fixed; F6 spike corrected; F5 queued for RETRO.
+- **Open**: which Neon endpoint serves production, `ep-little-dream` (env) or `ep-jolly-sun` (October note).
+- **Ambiguity stops**: 1 (production identity, raised with the owner).

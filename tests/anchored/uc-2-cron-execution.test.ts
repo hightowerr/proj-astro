@@ -1,7 +1,8 @@
 /* eslint-disable import/order */
-// Anchored test for UC-2 (scheduler executes a background job), AC-16 to AC-24.
+// Anchored test for UC-2 (scheduler executes a background job), AC-16 to AC-22 and AC-24.
+// AC-23 is retired (#236); the lease criteria AC-125 to AC-131 live in uc-2-job-leases.test.ts.
 //
-// Anchoring strategy: AC-16 to AC-21 and AC-23 exercise the shared transport, which is the
+// Anchoring strategy: AC-16 to AC-21 exercise the shared transport, which is the
 // system's authorization for every job. AC-22 then proves that every job endpoint goes
 // through that transport and answers both methods, so the two together cover all 11 routes
 // without importing eleven dependency trees per criterion.

@@ -191,8 +191,12 @@ describeIf("UC-2 job leases (#236)", () => {
 
     expect(seen?.job).toBe(job);
     expect(seen?.holder).toMatch(/^[0-9a-f-]{36}$/);
+    // BR-8 / decision D2: the lease is a fixed 15 minutes. Compare with the literal, not
+    // the constant, or a shorter TTL would pass (#236 VERIFY F1).
+    const FIFTEEN_MINUTES = 15 * 60_000;
+    expect(JOB_LEASE_TTL_MS).toBe(FIFTEEN_MINUTES);
     const ttl = (seen?.expiresAt.getTime() ?? 0) - before;
-    expect(ttl).toBeGreaterThan(JOB_LEASE_TTL_MS - 60_000);
-    expect(ttl).toBeLessThanOrEqual(JOB_LEASE_TTL_MS + 60_000);
+    expect(ttl).toBeGreaterThan(FIFTEEN_MINUTES - 60_000);
+    expect(ttl).toBeLessThanOrEqual(FIFTEEN_MINUTES + 60_000);
   });
 });
