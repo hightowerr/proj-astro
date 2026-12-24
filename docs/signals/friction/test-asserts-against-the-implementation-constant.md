@@ -1,0 +1,5 @@
+- Date: 2026-12-24
+- Spec: job-leases (UC-2, #236), AC-131 (VERIFY F1)
+- Description: AC-131 compared the stored expiry with the exported TTL constant, so any TTL passed and BR-8's fifteen minutes was unpinned.
+- Root cause: AGENT
+- Suggested fix: A criterion for a stated value compares with a literal declared in the test, never with the implementation's own constant.

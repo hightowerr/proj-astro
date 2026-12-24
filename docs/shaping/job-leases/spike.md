@@ -34,9 +34,9 @@ Each `db.execute` may take any of them, so the unlock can reach a connection tha
 `pg_advisory_unlock` there returns false and frees nothing.
 
 **S3 — pooling.** The local copy of the production URL (`.env.local`, `ep-little-dream-abj7u49o-pooler`) uses
-the `-pooler` host, and Neon offers the pooled host by default. **Corrected by VERIFY F6:** this spike first
-named `ep-jolly-sun-ab0x2lpf`, the endpoint the October infra note calls production; the two disagree, and
-which one serves `showup.dev` is an open question for the owner. `env-setup.md:70` already records that transaction pooling breaks
+the `-pooler` host, and Neon offers the pooled host by default. **Resolved 2026-12-24 by the owner:** production is the
+`main` branch, `ep-jolly-sun-ab0x2lpf` (the only branch with a ShowUp Pro subscription); `ep-little-dream` is
+`dev`, which `.env.local` points at. VERIFY F6 read `.env.local` as production and was itself wrong. `env-setup.md:70` already records that transaction pooling breaks
 session advisory locks. Treat production as pooled. A reserved client connection does not help there,
 because PgBouncer still moves each transaction to any server connection.
 

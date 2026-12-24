@@ -7,3 +7,5 @@
 
 - Used in (appended 2026-12-23): free-booking-scoring (UC-11, #230) — `src/lib/scoring-evidence.ts` is the one place the evidence rule lives. The wave repeated this pattern's own warning: a shared helper that each page may or may not call let two pages keep their inline count (VERIFY F1) and left the call sites unpinned (RE-VERIFY F4). The universal-adoption criterion is owed in #233.
 - Promoted to: skill (2026-12-23, RETRO of #230; Used in names 6 features)
+
+- Used in (appended 2026-12-24): job-leases V1 (UC-2, #236) — `lease` is a required option of `defineCronRoute`, so a job route cannot be written without one, and AC-130 walks every job directory for its named lease and for any session advisory lock. Seventh use.

@@ -2812,3 +2812,11 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: TC5, which needs production after deploy. BLOCKED.
 - **Report**: `docs/shaping/job-leases/verify.md` (RE-VERIFY section).
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-12-24] retro | job-leases (#236) — LOOP COMPLETE on the code
+
+- **Picked up**: RE-VERIFY PASS WITH FLAGS at `13942f9`; F7 parked under #239.
+- **Result**: invariant 44; nine context lines corrected; production branch identity recorded; 1 pattern, 4 friction (2 LOOP upstream), H8 and H9.
+- **Key learning**: a guarantee about locking must be tested on the real database and connection mode, not a mocked answer.
+- **Unresolved**: owner merge; TC5 on production after deploy.
+- **Ambiguity stops**: 0.
