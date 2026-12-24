@@ -2779,3 +2779,16 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Deviations**: 7 structural, 0 behaviour; the migration prefix collided again and was renamed to 0053.
 - **Unresolved**: VERIFY in a fresh session; TC5 on production after deploy.
 - **Ambiguity stops**: 0.
+
+## [2026-12-24 00:05] verify | job-leases (#236) wave 1 at `08b7dbf` — PASS WITH FLAGS
+
+- **Picked up**: the VERIFY owed in a fresh session (rule 1). Ran `docs/shaping/job-leases/verify-prompt.md`.
+- **Method**: every check ran from a git-archive export of `08b7dbf`, with its own `.git`, an alternates pointer for history, and symlinked `node_modules` and env files. A `master` export (`104cad3`) gave the baseline. Only the blocklist guard ran in the worktree, because it fetches `origin`. Both trees read clean throughout.
+- **Result**: AC-125 to AC-131 each exit 0, each `1 passed | 6 skipped`. Five gates pass: `pnpm check` 0 errors, anchored 163/163 across 18 files, full suite 896/898, blocklist pass at 2 wave commits, `db:generate` reports no schema changes.
+- **Discrimination**: 6 of 7 prescribed mutations discriminate. **Mutation 7 does not**: `JOB_LEASE_TTL_MS` at 60 000 leaves AC-131 and the whole anchored suite green, because AC-131 compares the stored expiry against the same constant. BR-8's fifteen minutes is unpinned (F1).
+- **Adversarial**: 5 checks, all PASS. The pooled host passes AC-125 to AC-129; a probe there shows eight concurrent unlocks against one lock return one true and seven "you don't own a lock", which is the defect #236 removes. Two concurrent claims give exactly one holder, four runs out of four. The jobs diff holds no change to any job's selection or work. Both fuller skipped answers reproduce live. `build` migrates before it builds, and the SQL only creates a table.
+- **Found, F1 to F6**: F1 above. F2 `onboarding-drips.ts:149` comment now states the opposite of the code. F3 the transport test header still claims AC-23. F4 dead `?lockId=` parameters in two anchored suites and three e2e specs, which now share one real lease on the shared test database (#239). F5 seven context lines still document advisory locks, and the shape queued only two of them. F6 the spike names the wrong production host. None is a FAIL. **DRIFT AUDIT owes rulings on F1 and F4; RETRO owes F5.**
+- **Method note**: a first full-suite run showed 7 failures. Five came from this session's own duplicate vitest process contending on the shared test database. With one process running the suite reports 896/898, the two named pre-existing failures.
+- **Could not resolve**: TC5, which needs production after deploy. BLOCKED.
+- **Report**: `docs/shaping/job-leases/verify.md`.
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
