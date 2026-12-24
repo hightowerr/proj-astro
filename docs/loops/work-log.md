@@ -2799,3 +2799,16 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Result**: 11 divergences, 4 SHORTCUT (36 percent). F1 to F4 fixed; F6 spike corrected; F5 queued for RETRO.
 - **Open**: which Neon endpoint serves production, `ep-little-dream` (env) or `ep-jolly-sun` (October note).
 - **Ambiguity stops**: 1 (production identity, raised with the owner).
+
+## [2026-12-24 07:00] re-verify | job-leases (#236) wave 1 at `13942f9` — PASS WITH FLAGS
+
+- **Picked up**: the narrow RE-VERIFY owed after DRIFT AUDIT, in a fresh session with no implementing context (rule 1). Ran `docs/shaping/job-leases/verify-prompt.md`.
+- **Method**: every check ran from a git-archive export of `13942f9`, with its own `.git`, an alternates pointer for history, symlinked `node_modules` and env files, and `origin` as a local path so the blocklist script could fetch. No worktree command ran at all. Both trees read clean throughout. One vitest process at a time.
+- **Result**: AC-125 to AC-131 each exit 0, each `1 passed | 6 skipped`. Three gates in scope pass: `pnpm check` 0 errors (the 2 known `master` warnings), anchored 163/163 across 18 files, blocklist pass at 5 wave commits.
+- **Discrimination**: **mutation 7 now discriminates** — `JOB_LEASE_TTL_MS = 60_000` turns AC-131 red, restoring it turns it green. **F1 CLOSED.** Added mutation 7b (shorten the written expiry, leave the constant) also turns AC-131 red, so the test pins both halves of BR-8.
+- **Edits confirmed**: F2 the drips comment matches the code — drips run in the body's `finally`, the factory frees the lease after the body returns. F3 the transport header names AC-16 to AC-22 and AC-24, and no test claims AC-23. F4 no file under `tests/anchored` carries `lockId`; the three e2e specs stay parked.
+- **Found, F7**: `src/app/api/jobs/resolve-outcomes/route.test.ts:18,68` is a fourth caller with a dead `?lockId=`. It uses the real database, imports the real route, mocks neither lease function, and so runs under the one real `resolve-outcomes` lease — F4's defect with F4's #239 staging exposure. It passes today on a ten-attempt retry loop and `fileParallelism: false`. Not a FAIL. **DRIFT AUDIT owes a ruling**: fix it or park it with the e2e specs. The reason it survived is that F4 listed five files by name and the audit fixed what F4 named.
+- **Not re-run**: `pnpm vitest run` and `pnpm db:generate`, out of the prompt's scope. The drift commit adds no migration, its one source edit is a doc comment, and every test it touches is anchored.
+- **Could not resolve**: TC5, which needs production after deploy. BLOCKED.
+- **Report**: `docs/shaping/job-leases/verify.md` (RE-VERIFY section).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.

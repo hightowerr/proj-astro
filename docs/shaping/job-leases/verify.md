@@ -161,3 +161,131 @@ empty between runs needs production after deploy. The owner runs it.
 Export: `/tmp/claude-1000/s/573527084447/scratchpad/exp` at `08b7dbf`; baseline export `exp-master` at
 `104cad3`. Logs for every criterion, gate, mutation and pooler run sit beside them in the same
 scratchpad directory. The scratchpad is session-scoped and will be cleared.
+
+---
+
+# RE-VERIFY — job-leases (#236), UC-2 V1
+
+**Verdict: PASS WITH FLAGS.** Branch `feat/236-job-leases`, commit under test `13942f9`, wave base
+`7d86d30`. Run 2026-12-24 in a fresh session with no implementing context (rule 1).
+
+Scope, as the prompt sets it: AC-125 to AC-131, mutation 7, the F2 to F4 edits, and `pnpm test:anchored`.
+
+All seven criteria exit 0 and each isolates. **Mutation 7 now discriminates, so F1 is CLOSED.** The F2,
+F3 and F4 edits each do what the drift audit claims. The anchored gate reports 18 files and 163 tests.
+One new flag, **F7**: a fourth caller still carries F4's dead `?lockId=`, and the drift audit never ruled
+on it. TC5 stays BLOCKED until the owner deploys.
+
+## Method
+
+Every check ran from a `git archive` export of `13942f9` in the scratchpad, never in the worktree, so a
+parallel session could not change a result (skill `verify-from-archive-export`). The export carries its
+own `.git`, an alternates pointer to `/home/yunix/learning-agentic/ideas/proj-astro/.git/objects` for
+history, and symlinks to the worktree `node_modules`, `.env`, `.env.local` and `.env.test.local`. The
+export's `origin` is the shared repository as a local path, because the blocklist script fetches it, so
+this run needed no worktree command at all. `git status` read empty in the export and in the worktree
+before and after the run.
+
+`TEST_POSTGRES_URL` points at the `ep-winter-bonus` Neon branch, the non-pooled host. The production
+host was never touched. No second vitest process ran, so no run contended on the test database.
+
+## Criteria
+
+Each command is the registry row from `docs/context/anchored-criteria.md`. Each reports
+`1 passed | 6 skipped`, so each selects one test.
+
+| AC | Criterion | Exit |
+|----|-----------|:----:|
+| AC-125 | System runs a job when no run holds its lease, and frees the lease when the run ends | 0 |
+| AC-126 | System reports a skipped run and does no work while another run holds an unexpired lease | 0 |
+| AC-127 | System takes over an expired lease and runs the job | 0 |
+| AC-128 | System frees the lease when the job's work fails | 0 |
+| AC-129 | System leaves another run's lease in place when a run frees its own | 0 |
+| AC-130 | System builds every scheduled job route with a named lease, and no job route takes a session lock | 0 |
+| AC-131 | Operator reads the job, holder and expiry of a held lease | 0 |
+
+## Gates
+
+| Gate | Expected | Result |
+|------|----------|:------:|
+| `pnpm check` | 0 errors | **0 errors, 2 warnings** — the same two `import/order` lines as `master`, in `settings/services/actions.ts:9` and `lib/messages.ts:14`. Neither file is in the wave. |
+| `pnpm test:anchored` | 18 files, 163 tests | **18 files, 163 tests, all pass** |
+| `BASE=7d86d30 pnpm blocklist` | pass | **pass (5 wave commits checked)** |
+
+`pnpm vitest run` and `pnpm db:generate` were not re-run. The drift commit adds no migration, and its one
+source edit is a doc comment in `src/lib/onboarding-drips.ts`; every test file it touches lives in
+`tests/anchored`, which the anchored gate covers whole.
+
+## Discrimination — mutation 7
+
+**Mutation 7 — DISCRIMINATES. F1 is CLOSED.** `JOB_LEASE_TTL_MS = 60_000` turns AC-131 red:
+`AssertionError: expected 60000 to be 900000`. Restoring `15 * 60_000` turns it green.
+
+The verifier added **mutation 7b** to test the other half of the rule. `claimJobLease` writes
+`now + 60_000` while the exported constant stays at fifteen minutes. AC-131 turns red:
+`AssertionError: expected 60011 to be greater than 840000`. Restoring it turns it green.
+
+So the test pins both halves of BR-8: the constant the module publishes, and the expiry the claim
+actually stores. Neither can drift alone. The fix works because AC-131 now compares against a literal
+fifteen minutes declared inside the test, not against the constant it measures.
+
+## The drift audit's edits
+
+**F2 — CLOSED.** `src/lib/onboarding-drips.ts:149` now reads "Called from the resolve-outcomes cron after
+outcome resolution, inside that job's lease (#236 decision D3)." The code agrees:
+`resolve-outcomes/route.ts:283-291` calls `processOnboardingDrips` in the body's own `finally`, and
+`cron-route.ts:99-103` frees the lease in the factory's `finally`, after the body returns. Drips
+therefore run inside the lease.
+
+**F3 — CLOSED.** `tests/anchored/uc-2-cron-execution.test.ts` now names "AC-16 to AC-22 and AC-24", and
+records that AC-23 is retired and that AC-125 to AC-131 live elsewhere. The file declares nine tests:
+AC-16 to AC-22, AC-24 and one helper. No test claims AC-23. The header matches the file.
+
+**F4 — CLOSED as it was written.** No file under `tests/anchored` carries `lockId` any more. Both edited
+call sites now request `/api/jobs/resolve-outcomes` plain, and each carries a comment naming the one real
+lease. The three e2e specs still carry theirs, which the drift audit parked as tech debt:
+`outcome-resolution.spec.ts:22,29`, `tier-system-edge-cases.spec.ts:35,185` and
+`tier-system-full-flow.spec.ts:48,55,86,234`.
+
+## Flags
+
+**F7 — a fourth caller still passes a dead `?lockId=`, and no ruling covers it.**
+`src/app/api/jobs/resolve-outcomes/route.test.ts:18,68` builds a random `testLockId` and passes it to the
+route. That file uses the real database through `requirePostgresUrl`, imports the real route, and mocks
+neither `claimJobLease` nor `freeJobLease`, so it runs under the one real `resolve-outcomes` lease. It is
+F4's defect exactly, with F4's staging exposure (#239): a real staging run holding that lease makes it
+read `{"skipped":true,"reason":"locked"}`.
+
+Three things hold it up today. Its `runResolveOutcomes` retries ten times with a 100 ms wait,
+`fileParallelism: false` keeps one local run serial, and the parameter is inert. So the file passes, and
+F7 is **not a FAIL**.
+
+The reason it survives is that VERIFY's F4 listed five files by name — two anchored suites and three e2e
+specs — and the drift audit fixed what F4 named. This file is neither an anchored suite nor an e2e spec,
+so no ruling reached it. **DRIFT AUDIT owes a ruling**: fix it with the anchored suites, or park it with
+the e2e specs under #239.
+
+**F5 — still open, still RETRO's.** Seven context lines document advisory locks. Nothing in this commit
+changes them. Rule 11 puts them in RETRO.
+
+**F1, F2, F3, F4, F6 — CLOSED**, F1 by mutation 7 above, F2 to F4 by the section above it, F6 by the
+spike correction in `docs/shaping/job-leases/spike.md`.
+
+## Nothing else changed
+
+`git diff 08b7dbf 13942f9` touches eleven files: five documents, one source file and four tests. The
+source edit is a doc comment. The test edits add the fifteen-minute assertion, drop two dead `lockId`
+builders and correct two header comments. No job's selection or work changed, and no runtime path
+changed at all, so the VERIFY findings at `08b7dbf` still stand for everything this section does not
+re-run.
+
+## Human check
+
+**TC5 — BLOCKED.** Seven nightly cycles with no `"reason":"locked"` in the cron log, and `job_leases`
+empty between runs, needs production after deploy. The owner runs it.
+
+## Evidence
+
+Export: `/tmp/claude-1000/s/143215012348/scratchpad/exp-13942f9` at `13942f9`, with
+`job-lease.ts.bak` beside it as the mutation backup. The scratchpad is session-scoped and will be
+cleared.
