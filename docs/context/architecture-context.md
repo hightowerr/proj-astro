@@ -12,7 +12,7 @@ A multi-tenant appointment booking and no-show risk management system for servic
 | Runtime | React 19.2.4 | UI with Server Components by default |
 | Language | TypeScript 5.9.3 (strict mode) | All source code |
 | ORM | Drizzle 0.44.7 + postgres.js 3.4.8 | Schema, queries, migrations |
-| Database | PostgreSQL 18 (pgvector image) | Primary data store; advisory locks for job concurrency |
+| Database | PostgreSQL 18 (pgvector image) | Primary data store; `job_leases` rows for job concurrency (#236) |
 | Auth | Better Auth 1.4.18 | Email/password, session management, rate limiting |
 | Payments | Stripe 16.12.0 (API v2024-06-20) | Payment intents, refunds, webhook processing, Connect **direct charges** with Stripe-managed risk and a full dashboard (UC-8, #151) |
 | Billing | Stripe Billing on the platform account (Stripe 16.12.0) | ShowUp Pro subscription: hosted Checkout, Billing portal, `customer.subscription.*` on the platform webhook (UC-10, #167; Polar removed, ADR-0003) |
@@ -36,7 +36,7 @@ A multi-tenant appointment booking and no-show risk management system for servic
 │  ┌──────────────┐   ┌──────────────────┐   ┌────────────────────┐  │
 │  │  Public Pages │   │  Dashboard (Auth) │   │  Cron Jobs (/jobs) │  │
 │  │  /book/[slug] │   │  /app/*           │   │  x-cron-secret     │  │
-│  │  /manage/[tk] │   │  requireShopAuth()│   │  advisory locks    │  │
+│  │  /manage/[tk] │   │  requireShopAuth()│   │  job leases        │  │
 │  └──────┬───────┘   └────────┬──────────┘   └─────────┬──────────┘  │
 │         │                    │                         │             │
 │         └────────────┬───────┴─────────────────────────┘             │
@@ -81,7 +81,7 @@ A multi-tenant appointment booking and no-show risk management system for servic
 | `/api/twilio/inbound` | HMAC-SHA1 signature validation, returns TwiML XML | "YES" accepts slot offer; "STOP" opts out of SMS | `src/app/api/twilio/inbound/route.ts` |
 | `/api/connect-prompt-event` | Logs `shown`/`clicked` events for deferred Connect card. Dedup: only one `shown` per shop. | Fire-and-forget from client components — logging failure must not block page render | `src/app/api/connect-prompt-event/route.ts` |
 | `/app/app/page.tsx` | Shows `OnboardingFlow` if shop is null, else `AtelierDashboard` | Conditional rendering based on shop existence | `src/app/app/page.tsx` |
-| All `/api/jobs/*` | PostgreSQL advisory locks prevent concurrent execution | Each job has a unique lock ID; overlap = skip | `src/app/api/jobs/*/route.ts` |
+| All `/api/jobs/*` | A `job_leases` row per job prevents concurrent execution | Lease name = route name; overlap = skip; a crashed run's lease expires after 15 min | `src/lib/cron-route.ts`, `src/lib/job-lease.ts` |
 | `/terms`, `/privacy` | Render `src/content/legal/{terms,privacy}.md` at **build** (`export const dynamic = "force-static"`) via `loadLegalDocument`. A file starting `status: draft` returns `notFound()` (404); a `status: published` file must pass `assertPublishable` (no `[...]` placeholder that isn't a Markdown link, no `REVIEW`/`DRAFT`, no unreplaced `{{token}}`) or the **build fails**. `{{support_email}}`/`{{support_reply_time}}` are filled from `src/lib/support.ts`. Both files ship `status: draft` until the owner's review (#175 D1, I3→#174) | `src/lib/legal-documents.ts`, `src/app/{terms,privacy}/page.tsx`, `src/content/legal/` |
 | `/sitemap.xml` | Lists `/contact` always, but `/terms` and `/privacy` **only when their file is published** (`isLegalPublished`), so search engines never index a 404 | `src/app/sitemap.ts` |
 
@@ -261,7 +261,7 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 `resolve-outcomes` is scheduled (daily 04:30 UTC), bounded by `JOBS_HISTORY_FLOOR` (#128, invariant 35):
 it resolves no appointment dated before the floor, so no pre-floor backlog is resolved in one run (UC-2 BR-5).
 
-1. Cron `resolve-outcomes` acquires advisory lock
+1. Cron `resolve-outcomes` runs under its job lease
 2. Query appointments: `financialOutcome=unresolved`, `status=booked`, `endsAt <= now - graceMinutes`
 3. Determine outcome: settled (payment captured) or voided (no-show)
 4. If voided: increment `customerNoShowStats.noShowCount`
@@ -368,7 +368,7 @@ it resolves no appointment dated before the floor, so no pre-floor backlog is re
 1. **Outcome resolver filters by `status='booked'`** — prevents overwriting cancelled appointments. `src/app/api/jobs/resolve-outcomes/route.ts`
 2. **Check `stripeRefundId` before issuing refund** — idempotency guard against double refunds. `src/lib/stripe-refund.ts`
 3. **All cron jobs require `x-cron-secret` header** — unauthenticated cron calls return 401. Each `src/app/api/jobs/*/route.ts`
-4. **Each cron job acquires a PostgreSQL advisory lock** — concurrent runs skip rather than duplicate work. Lock IDs listed in §4.
+4. **Each cron job runs under its `job_leases` row** — concurrent runs skip rather than duplicate work; see invariant 44.
 5. **Policy snapshots (`policyVersions`) used at booking time** — never join to current `shopPolicies` for refund/pricing decisions. `src/lib/schema.ts`
 6. **Phone numbers parsed via `libphonenumber-js`** — raw string phones are never stored. `src/lib/phone.ts`
 7. **Manage tokens are hashed (SHA256)** — raw token shown only once at booking confirmation. `src/lib/manage-tokens.ts`
@@ -413,6 +413,7 @@ it resolves no appointment dated before the floor, so no pre-floor backlog is re
 41. **Every ShowUp Pro price a Merchant reads comes from the Stripe Prices Checkout charges** — `getProPrices()` (cached one hour; errors are not cached) feeds the subscribe card and the landing page; no price is hard-coded (UC-10 BR-13). `src/lib/stripe-prices.ts`.
 42. **The Billing Customer and the Connected Account are unrelated** — `shops.stripe_customer_id` is the merchant's customer on ShowUp's own Stripe account (subscription); `shops.stripe_account_id` is the merchant's own Stripe account (deposits). Never use one for the other. See CONTEXT.md.
 43. **What counts as evidence of customer behaviour lives in `src/lib/scoring-evidence.ts`, and every reader goes through it** — a free appointment (no payment required) resolves as `voided`, but ShowUp cannot see attendance without a payment, so it is no evidence: `isEvidentialVoid` excludes reason `no_payment_required`. A no-show is a kept appointment (status `booked` or `ended`) with an evidential void: `isNoShow` in code, `noShowWhere()` in queries, pinned together by `src/lib/__tests__/scoring-evidence-agreement.test.ts`. A completed visit is kept and settled (`isCompletedVisit`). **`resolve-outcomes` moves a resolved appointment to status `ended`**, so a predicate on `status === "booked"` alone never sees a resolved row — that hid every settled credit and every resolved no-show from February to #230. Readers: the scoring aggregate, `resolve-outcomes`, the no-show stats aggregate, `countShopNoShows` (both Connect prompts) and the customer history label. A new reader that compares `financialOutcome` with `"voided"` inline brings the defect back (#233 adds the guard). `tests/anchored/uc-11-free-booking-scoring.test.tsx` AC-113 to AC-124 (UC-11 BR-1 to BR-11, #230).
+44. **A background job runs only while it holds its `job_leases` row** — `defineCronRoute(run, { lease })` in `src/lib/cron-route.ts` claims the lease after authorization and frees it in `finally`; `lease` is required, so a job route cannot be written without one. `claimJobLease` (`src/lib/job-lease.ts`) is one statement: insert the row, or take it over only when `expires_at < now()`; `freeJobLease` deletes only the caller's own holder. A lease lasts 15 minutes (`JOB_LEASE_TTL_MS`), longer than any run, so a crashed run's lease expires and the next run takes it over. **Never use `pg_try_advisory_lock` for a job**: it is session-scoped, the lock and unlock ran on different pooled connections (and behind PgBouncer on different server connections), and a lock stuck on an idle connection made every later run skip as `locked` (#236, seen on staging 2026-12-23). `tests/anchored/uc-2-job-leases.test.ts` AC-125 to AC-131 (UC-2 BR-7 to BR-10).
 
 ## 11. Codebase Quality Assessment
 
@@ -437,6 +438,6 @@ it resolves no appointment dated before the floor, so no pre-floor backlog is re
 
 ### Top 3 Strengths
 
-1. **Idempotent, lock-protected cron jobs** — advisory locks + event dedup tables make the entire background job system safe for concurrent deployment and retries.
+1. **Idempotent, lease-protected cron jobs** — job leases + event dedup tables make the entire background job system safe for concurrent deployment and retries.
 2. **Tier-driven dynamic pricing** — the scoring → tier → payment override pipeline is cleanly separated across `scoring.ts`, `tier-pricing.ts`, and `cancellation.ts`, making policy changes safe.
 3. **Comprehensive slot recovery loop** — SMS-based offer system with cooldowns, priority ordering, expiry handling, and acceptance flow is fully automated end-to-end.

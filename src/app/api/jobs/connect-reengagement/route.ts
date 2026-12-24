@@ -7,60 +7,49 @@ import { eventTypes, shopHours, shops, user } from "@/lib/schema";
 
 export const runtime = "nodejs";
 
-const LOCK_ID = 482181;
 
 async function run(_req: Request) {
   const startTime = Date.now();
 
-  const lockResult = await db.execute(
-    sql`select pg_try_advisory_lock(${LOCK_ID}) as locked`
-  );
-  const locked = lockResult[0]?.locked === true;
+  const now = new Date();
+  const fortyEightHoursAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+  const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
 
-  if (!locked) {
-    return Response.json({ skipped: true, reason: "locked" });
-  }
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
 
-  try {
-    const now = new Date();
-    const fortyEightHoursAgo = new Date(now.getTime() - 48 * 60 * 60 * 1000);
-    const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+  // Query shops with pending onboarding, created 24-48h ago, joined with owner user
+  const pendingShops = await db
+    .select({
+      shopId: shops.id,
+      userName: user.name,
+      userEmail: user.email,
+    })
+    .from(shops)
+    .innerJoin(user, eq(shops.ownerUserId, user.id))
+    .where(
+      and(
+        eq(shops.stripeOnboardingStatus, "pending"),
+        isNull(shops.connectReengagementSentAt),
+        between(
+          shops.stripeAccountCreatedAt,
+          fortyEightHoursAgo,
+          twentyFourHoursAgo
+        ),
+        sql`exists (select 1 from ${eventTypes} where ${eventTypes.shopId} = ${shops.id} and ${eventTypes.isActive} = true)`,
+        sql`exists (select 1 from ${shopHours} where ${shopHours.shopId} = ${shops.id})`
+      )
+    );
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  let sent = 0;
+  const errors: Array<{ shopId: string; error: string }> = [];
 
-    // Query shops with pending onboarding, created 24-48h ago, joined with owner user
-    const pendingShops = await db
-      .select({
-        shopId: shops.id,
-        userName: user.name,
-        userEmail: user.email,
-      })
-      .from(shops)
-      .innerJoin(user, eq(shops.ownerUserId, user.id))
-      .where(
-        and(
-          eq(shops.stripeOnboardingStatus, "pending"),
-          isNull(shops.connectReengagementSentAt),
-          between(
-            shops.stripeAccountCreatedAt,
-            fortyEightHoursAgo,
-            twentyFourHoursAgo
-          ),
-          sql`exists (select 1 from ${eventTypes} where ${eventTypes.shopId} = ${shops.id} and ${eventTypes.isActive} = true)`,
-          sql`exists (select 1 from ${shopHours} where ${shopHours.shopId} = ${shops.id})`
-        )
-      );
+  for (const shop of pendingShops) {
+    try {
+      const firstName = (shop.userName ?? "").split(" ")[0] || "there";
+      const firstNameHtml = escapeHtml(firstName);
+      const setupUrl = `${appUrl}/api/settings/stripe-connect/refresh`;
 
-    let sent = 0;
-    const errors: Array<{ shopId: string; error: string }> = [];
-
-    for (const shop of pendingShops) {
-      try {
-        const firstName = (shop.userName ?? "").split(" ")[0] || "there";
-        const firstNameHtml = escapeHtml(firstName);
-        const setupUrl = `${appUrl}/api/settings/stripe-connect/refresh`;
-
-        const html = `<!DOCTYPE html>
+      const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -109,47 +98,44 @@ async function run(_req: Request) {
 </body>
 </html>`;
 
-        const text = `Hi ${firstName},\n\nYou began setting up deposits — finish in under 5 minutes.\n\nOnce set up, customer deposits will go directly to your bank account on every booking.\n\nComplete setup (this usually takes under 5 minutes):\n${setupUrl}\n\n— ShowUp\n\n---\nYou're receiving this because you began setting up deposit collection for your ShowUp account. This is a transactional account-setup message.\n\nSHOWUP · Stop losing money to no-shows.`;
+      const text = `Hi ${firstName},\n\nYou began setting up deposits — finish in under 5 minutes.\n\nOnce set up, customer deposits will go directly to your bank account on every booking.\n\nComplete setup (this usually takes under 5 minutes):\n${setupUrl}\n\n— ShowUp\n\n---\nYou're receiving this because you began setting up deposit collection for your ShowUp account. This is a transactional account-setup message.\n\nSHOWUP · Stop losing money to no-shows.`;
 
-        const result = await sendEmail({
-          to: shop.userEmail,
-          subject: "You're one step away from collecting deposits",
-          html,
-          text,
-        });
+      const result = await sendEmail({
+        to: shop.userEmail,
+        subject: "You're one step away from collecting deposits",
+        html,
+        text,
+      });
 
-        if (result.success) {
-          await db
-            .update(shops)
-            .set({ connectReengagementSentAt: new Date() })
-            .where(eq(shops.id, shop.shopId));
-          sent += 1;
-        } else {
-          errors.push({
-            shopId: shop.shopId,
-            error: result.error ?? "Unknown send failure",
-          });
-        }
-      } catch (error) {
+      if (result.success) {
+        await db
+          .update(shops)
+          .set({ connectReengagementSentAt: new Date() })
+          .where(eq(shops.id, shop.shopId));
+        sent += 1;
+      } else {
         errors.push({
           shopId: shop.shopId,
-          error: error instanceof Error ? error.message : String(error),
+          error: result.error ?? "Unknown send failure",
         });
       }
+    } catch (error) {
+      errors.push({
+        shopId: shop.shopId,
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
-
-    return Response.json({
-      total: pendingShops.length,
-      sent,
-      errors: errors.length,
-      errorDetails: errors.slice(0, 10),
-      durationMs: Date.now() - startTime,
-    });
-  } finally {
-    await db.execute(sql`select pg_advisory_unlock(${LOCK_ID})`);
   }
+
+  return Response.json({
+    total: pendingShops.length,
+    sent,
+    errors: errors.length,
+    errorDetails: errors.slice(0, 10),
+    durationMs: Date.now() - startTime,
+  });
 }
 
-const route = defineCronRoute(run);
+const route = defineCronRoute(run, { lease: "connect-reengagement" });
 export const GET = route.GET;
 export const POST = route.POST;

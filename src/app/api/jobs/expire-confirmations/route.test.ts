@@ -10,6 +10,17 @@ const {
   findExpiredConfirmationAppointmentsMock: vi.fn(),
 }));
 
+// #236: a job runs under its lease (src/lib/job-lease.ts). "Held" is a claim that returns null.
+const { claimLeaseMock, freeLeaseMock } = vi.hoisted(() => ({
+  claimLeaseMock: vi.fn(),
+  freeLeaseMock: vi.fn(),
+}));
+
+vi.mock("@/lib/job-lease", () => ({
+  claimJobLease: claimLeaseMock,
+  freeJobLease: freeLeaseMock,
+}));
+
 vi.mock("@/lib/db", () => ({
   db: {
     execute: executeMock,
@@ -38,7 +49,9 @@ describe("POST /api/jobs/expire-confirmations", () => {
     vi.clearAllMocks();
     vi.stubEnv("CRON_SECRET", "test-cron-secret");
     vi.stubEnv("JOBS_HISTORY_FLOOR", FLOOR);
-    executeMock.mockResolvedValue([{ locked: true }]);
+    executeMock.mockResolvedValue([]);
+    claimLeaseMock.mockResolvedValue("test-holder");
+    freeLeaseMock.mockResolvedValue(undefined);
     findExpiredConfirmationAppointmentsMock.mockResolvedValue([]);
   });
 
@@ -60,8 +73,8 @@ describe("POST /api/jobs/expire-confirmations", () => {
     expect(response.status).toBe(500);
   });
 
-  it("returns skipped when advisory lock is already held", async () => {
-    executeMock.mockResolvedValueOnce([{ locked: false }]);
+  it("returns skipped when the job lease is already held", async () => {
+    claimLeaseMock.mockResolvedValueOnce(null);
 
     const response = await POST(makeRequest());
     const body = (await response.json()) as { skipped: boolean; reason: string };
@@ -72,9 +85,6 @@ describe("POST /api/jobs/expire-confirmations", () => {
   });
 
   it("expires confirmations and tracks refunded, skipped, and failed items", async () => {
-    executeMock
-      .mockResolvedValueOnce([{ locked: true }])
-      .mockResolvedValueOnce([{ unlocked: true }]);
     findExpiredConfirmationAppointmentsMock.mockResolvedValue([
       { appointmentId: "appt-1" },
       { appointmentId: "appt-2" },
