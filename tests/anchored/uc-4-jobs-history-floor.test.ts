@@ -121,7 +121,8 @@ const seedAppointment = async (input: {
 
 const resolveRequest = () =>
   new Request(
-    `http://localhost:3000/api/jobs/resolve-outcomes?lockId=${810000 + Math.floor(Math.random() * 90000)}`,
+    // The job runs under its one real lease, "resolve-outcomes" (#236); there is no lock id to vary.
+    "http://localhost:3000/api/jobs/resolve-outcomes",
     { method: "POST", headers: { "x-cron-secret": SECRET } }
   );
 

@@ -1,7 +1,7 @@
 # UC-11 — Merchant reads a tier built from evidence
 
 **Rigor:** spec-anchored. **Issue:** #230. **Shaping:** [free-booking-scoring-shape.md](../shaping/free-booking-scoring/shape/free-booking-scoring-shape.md).
-**Status:** Approved. Shape B selected and the V1 gate approved by the owner on 2026-12-23. V2 added and approved the same day ("fix it"). DRIFT AUDIT 2026-12-23 added BR-11 and AC-124 (SPEC EVOLUTION, VERIFY flag F2), and the owner re-approved the V1 gate the same day. The gate line in `docs/loops/feature-loop-contract.md`
+**Status:** Complete. TC1 to TC3 passed on staging 2026-12-23. Shape B selected and the V1 gate approved by the owner on 2026-12-23. V2 added and approved the same day ("fix it"). DRIFT AUDIT 2026-12-23 added BR-11 and AC-124 (SPEC EVOLUTION, VERIFY flag F2), and the owner re-approved the V1 gate the same day. The gate line in `docs/loops/feature-loop-contract.md`
 is authoritative.
 
 ## Overview
@@ -99,8 +99,8 @@ No criterion covers A3: BR-8 keeps that behaviour as it is, and the existing sco
 
 ## Human Checks (VERIFY)
 
-| # | Check |
-|---|-------|
-| TC1 | On staging, run the scoring job by hand, then open the customers page. "Attended Once" and "Attended Twice" from run `202612220729` show neutral. |
-| TC2 | On staging, rerun recorder journey J6. The outcome job reports no detected no-show for the free bookings. |
-| TC3 | On staging, after both nightly jobs, a customer with two paid visits shows score 90 and the top tier on the customers page (two visits in the last 30 days, +20 each). |
+| # | Check | Result |
+|---|-------|--------|
+| TC1 | On staging, run the scoring job by hand, then open the customers page. "Attended Once" and "Attended Twice" from run `202612220729` show neutral. | **PASS 2026-12-23** on shop `tc1-again` (the run `202612220729` shop no longer existed). Free visits resolved `voided / no_payment_required`; scores reset by hand to the #230 state (0, risk, 2 voids); after both jobs, both read 50, neutral, 0 voids, no-show count 0. History card "No payment taken"; dashboard shows no Connect no-show line. |
+| TC2 | On staging, rerun recorder journey J6. The outcome job reports no detected no-show for the free bookings. | **PASS 2026-12-23**. A new free booking resolved with `noShowsDetected: 0`. The same step on the stale pre-fix build had reported 4. |
+| TC3 | On staging, after both nightly jobs, a customer with two paid visits shows score 90 and the top tier on the customers page (two visits in the last 30 days, +20 each). | **PASS 2026-12-23**. Two Stripe test-mode deposits (£10 each) on the same customer as three free visits: resolved `settled / payment_captured`, no-show stats completed 2 / no-show 0, score 90, top, voids 0. Customers page and dashboard show the top tier. |

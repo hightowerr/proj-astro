@@ -89,3 +89,22 @@ tests seeded rows in the state the predicate expected.
 
 **The test**: for any predicate on a status or outcome, list the jobs that write that field and the value each
 leaves. Seed fixtures through the real job, not with the final state typed in.
+
+## H8 — Test a concurrency or infrastructure guarantee against the real mechanism
+
+**Added**: 2026-12-24, from job-leases (#236).
+
+AC-23 and five route tests answered "locked" from a mock. A lock that stuck on a pooled connection could not
+fail any of them, so eleven jobs carried the defect through four verified waves.
+
+**The test**: a criterion for mutual exclusion, expiry, retry or delivery runs against the real database,
+queue or provider, on the connection mode production uses. Mock the answer only in tests of the callers.
+
+## H9 — A drift fix greps for every instance, not only the flagged files
+
+**Added**: 2026-12-24, from job-leases (#236).
+
+VERIFY F4 listed five files with a dead parameter; the drift fix edited those five, and RE-VERIFY found a
+sixth. H6 applies to the drift audit as well as to the spike.
+
+**The test**: before closing a flag, rerun the grep that would find the defect and classify every hit.

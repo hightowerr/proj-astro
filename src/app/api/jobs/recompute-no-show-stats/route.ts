@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { defineCronRoute } from "@/lib/cron-route";
 import { db } from "@/lib/db";
 import { flattenRecencyBuckets } from "@/lib/no-show-scoring";
@@ -7,55 +7,43 @@ import { appointments, shops } from "@/lib/schema";
 
 export const runtime = "nodejs";
 
-const LOCK_ID = 482177;
 const BATCH_SIZE = 50;
 
 async function run(_req: Request) {
-  const lockResult = await db.execute(sql`select pg_try_advisory_lock(${LOCK_ID}) as locked`);
-  const locked = lockResult[0]?.locked === true;
+  let processed = 0;
+  const errors: Array<{ customerId: string; shopId: string; error: string }> = [];
 
-  if (!locked) {
-    return Response.json({ skipped: true, reason: "locked" });
-  }
+  const allShops = await db.select({ id: shops.id }).from(shops);
 
-  try {
-    let processed = 0;
-    const errors: Array<{ customerId: string; shopId: string; error: string }> = [];
+  for (const shop of allShops) {
+    const shopCustomers = await db
+      .selectDistinct({ customerId: appointments.customerId })
+      .from(appointments)
+      .where(eq(appointments.shopId, shop.id));
 
-    const allShops = await db.select({ id: shops.id }).from(shops);
+    for (let i = 0; i < shopCustomers.length; i += BATCH_SIZE) {
+      const batch = shopCustomers.slice(i, i + BATCH_SIZE);
 
-    for (const shop of allShops) {
-      const shopCustomers = await db
-        .selectDistinct({ customerId: appointments.customerId })
-        .from(appointments)
-        .where(eq(appointments.shopId, shop.id));
-
-      for (let i = 0; i < shopCustomers.length; i += BATCH_SIZE) {
-        const batch = shopCustomers.slice(i, i + BATCH_SIZE);
-
-        for (const customer of batch) {
-          try {
-            await computeNoShowStatsForCustomer(customer.customerId, shop.id);
-            processed += 1;
-          } catch (error) {
-            errors.push({
-              customerId: customer.customerId,
-              shopId: shop.id,
-              error: error instanceof Error ? error.message : String(error),
-            });
-          }
+      for (const customer of batch) {
+        try {
+          await computeNoShowStatsForCustomer(customer.customerId, shop.id);
+          processed += 1;
+        } catch (error) {
+          errors.push({
+            customerId: customer.customerId,
+            shopId: shop.id,
+            error: error instanceof Error ? error.message : String(error),
+          });
         }
       }
     }
-
-    return Response.json({
-      processed,
-      errors: errors.length,
-      errorDetails: errors.slice(0, 25),
-    });
-  } finally {
-    await db.execute(sql`select pg_advisory_unlock(${LOCK_ID})`);
   }
+
+  return Response.json({
+    processed,
+    errors: errors.length,
+    errorDetails: errors.slice(0, 25),
+  });
 }
 
 export async function computeNoShowStatsForCustomer(
@@ -82,6 +70,6 @@ export async function computeNoShowStatsForCustomer(
   });
 }
 
-const route = defineCronRoute(run);
+const route = defineCronRoute(run, { lease: "recompute-no-show-stats" });
 export const GET = route.GET;
 export const POST = route.POST;

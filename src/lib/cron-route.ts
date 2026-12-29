@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { claimJobLease, freeJobLease } from "@/lib/job-lease";
 
 export type CronHandler = (req: Request) => Promise<Response>;
 
@@ -51,14 +52,36 @@ export function authorizeCronRequest(req: Request): Response | null {
   return Response.json({ error: "Unauthorized" }, { status: 401 });
 }
 
+export type CronRouteOptions = {
+  /**
+   * The job's lease name, its route name (decision D4). Every job runs only while it
+   * holds this lease (UC-2 BR-7), so two runs of one job never work at the same time.
+   */
+  lease: string;
+  /**
+   * The answer when another run holds the lease (UC-2 flow 3a). Defaults to
+   * `{ skipped: true, reason: "locked" }`; a route whose skipped answer carried more
+   * fields before #236 passes its own, so the answer does not change (R5).
+   */
+  onSkipped?: (req: Request) => Response;
+};
+
+const skippedResponse = (): Response => Response.json({ skipped: true, reason: "locked" });
+
 /**
  * Wraps a job body so that both the scheduler's GET and an operator's POST reach it
- * (UC-2 BR-2). Vercel Cron requests a cron path with GET, so a route that exports POST
+ * (UC-2 BR-2), and so that the body runs only under the job's lease (UC-2 BR-7 to
+ * BR-10, #236). Vercel Cron requests a cron path with GET, so a route that exports POST
  * alone is never invoked and answers 405 (#118).
  *
- * A route built through this factory cannot expose one method without the other.
+ * A route built through this factory cannot expose one method without the other, and
+ * cannot run without a lease: the lease is claimed here, after authorization and before
+ * the body, and freed in `finally`, whether the body returns or throws.
  */
-export function defineCronRoute(handler: CronHandler): {
+export function defineCronRoute(
+  handler: CronHandler,
+  options: CronRouteOptions
+): {
   GET: CronHandler;
   POST: CronHandler;
 } {
@@ -67,7 +90,17 @@ export function defineCronRoute(handler: CronHandler): {
     if (refusal) {
       return refusal;
     }
-    return handler(req);
+
+    const holder = await claimJobLease(options.lease);
+    if (!holder) {
+      return options.onSkipped ? options.onSkipped(req) : skippedResponse();
+    }
+
+    try {
+      return await handler(req);
+    } finally {
+      await freeJobLease(options.lease, holder);
+    }
   };
 
   return { GET: guarded, POST: guarded };

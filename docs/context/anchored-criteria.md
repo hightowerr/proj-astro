@@ -48,7 +48,7 @@ Test file: `tests/anchored/uc-2-cron-execution.test.ts`
 | AC-20 | System refuses every request when the environment holds no cron secret. | V1 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-20"` |
 | AC-21 | System performs no work when it refuses a request. | V1 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-21"` |
 | AC-22 | System answers both request methods on every job endpoint. | V1 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-22"` |
-| AC-23 | System reports a skipped run when another run holds the same job's lock. | V1 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-23"` |
+| ~~AC-23~~ | Retired by #236: it mocked the lock answer and could not see a stuck lock. AC-126 replaces it. | V1 | — |
 | AC-24 | System schedules the eleven jobs cleared to run, and no other job. | V2 | `pnpm vitest run tests/anchored/uc-2-cron-execution.test.ts -t "AC-24"` |
 
 ## UC-3 — Offer Loop Never Offers a Slot That Has Passed (#120)
@@ -204,3 +204,10 @@ is covered by Human Checks TC1 and TC2.
 | AC-122 | System counts a resolved unpaid paid appointment as a no-show in the no-show stats. (DB) | V2 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-122"` |
 | AC-123 | System counts no free appointment as a no-show in the no-show stats, resolved or not. (DB) | V2 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-123"` |
 | AC-124 | Merchant sees no "No-show" label in the customer history for an ended free appointment. (DB) | V1 (UC-11) | `pnpm vitest run tests/anchored/uc-11-free-booking-scoring.test.tsx -t "AC-124"` |
+| AC-125 | System runs a job when no run holds its lease, and frees the lease when the run ends. (DB) | #236 V1 (UC-2) | `pnpm vitest run tests/anchored/uc-2-job-leases.test.ts -t "AC-125"` |
+| AC-126 | System reports a skipped run and does no work while another run holds an unexpired lease. (DB) | #236 V1 (UC-2) | `pnpm vitest run tests/anchored/uc-2-job-leases.test.ts -t "AC-126"` |
+| AC-127 | System takes over an expired lease and runs the job. (DB) | #236 V1 (UC-2) | `pnpm vitest run tests/anchored/uc-2-job-leases.test.ts -t "AC-127"` |
+| AC-128 | System frees the lease when the job's work fails. (DB) | #236 V1 (UC-2) | `pnpm vitest run tests/anchored/uc-2-job-leases.test.ts -t "AC-128"` |
+| AC-129 | System leaves another run's lease in place when a run frees its own. (DB) | #236 V1 (UC-2) | `pnpm vitest run tests/anchored/uc-2-job-leases.test.ts -t "AC-129"` |
+| AC-130 | System builds every scheduled job route with a named lease, and no job route takes a session lock. | #236 V1 (UC-2) | `pnpm vitest run tests/anchored/uc-2-job-leases.test.ts -t "AC-130"` |
+| AC-131 | Operator reads the job, holder and expiry of a held lease. (DB) | #236 V1 (UC-2) | `pnpm vitest run tests/anchored/uc-2-job-leases.test.ts -t "AC-131"` |

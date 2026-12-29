@@ -1111,3 +1111,15 @@ export const processedPolarEvents = pgTable("processed_polar_events", {
     .defaultNow()
     .notNull(),
 });
+
+/**
+ * One lease per background job (UC-2 BR-7 to BR-10, #236). A run claims the row in one
+ * statement and deletes it when it ends; a crashed run's row expires. Replaces session
+ * advisory locks, which stick on a pooled connection. See src/lib/job-lease.ts.
+ */
+export const jobLeases = pgTable("job_leases", {
+  job: text("job").primaryKey(),
+  holder: uuid("holder").notNull(),
+  acquiredAt: timestamp("acquired_at", { withTimezone: true }).notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});

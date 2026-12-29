@@ -10,6 +10,17 @@ const {
   sendAppointmentReminderEmailMock: vi.fn(),
 }));
 
+// #236: a job runs under its lease (src/lib/job-lease.ts). "Held" is a claim that returns null.
+const { claimLeaseMock, freeLeaseMock } = vi.hoisted(() => ({
+  claimLeaseMock: vi.fn(),
+  freeLeaseMock: vi.fn(),
+}));
+
+vi.mock("@/lib/job-lease", () => ({
+  claimJobLease: claimLeaseMock,
+  freeJobLease: freeLeaseMock,
+}));
+
 vi.mock("@/lib/db", () => ({
   db: {
     execute: executeMock,
@@ -52,7 +63,9 @@ describe("POST /api/jobs/send-email-reminders", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("CRON_SECRET", "test-cron-secret");
-    executeMock.mockResolvedValue([{ locked: true }]);
+    executeMock.mockResolvedValue([]);
+    claimLeaseMock.mockResolvedValue("test-holder");
+    freeLeaseMock.mockResolvedValue(undefined);
     findAppointmentsForEmailReminderMock.mockResolvedValue([]);
   });
 
@@ -74,8 +87,8 @@ describe("POST /api/jobs/send-email-reminders", () => {
     expect(response.status).toBe(500);
   });
 
-  it("returns skipped when advisory lock is already held", async () => {
-    executeMock.mockResolvedValueOnce([{ locked: false }]);
+  it("returns skipped when the job lease is already held", async () => {
+    claimLeaseMock.mockResolvedValueOnce(null);
 
     const response = await POST(makeRequest());
     const body = (await response.json()) as { skipped: boolean; reason: string };
@@ -86,9 +99,6 @@ describe("POST /api/jobs/send-email-reminders", () => {
   });
 
   it("processes appointments and reports sent, skipped, and errors", async () => {
-    executeMock
-      .mockResolvedValueOnce([{ locked: true }])
-      .mockResolvedValueOnce([{ unlocked: true }]);
     findAppointmentsForEmailReminderMock.mockResolvedValue([
       candidate("appt-1"),
       candidate("appt-2"),
@@ -125,9 +135,6 @@ describe("POST /api/jobs/send-email-reminders", () => {
   });
 
   it("returns a zero-count summary when there is no work", async () => {
-    executeMock
-      .mockResolvedValueOnce([{ locked: true }])
-      .mockResolvedValueOnce([{ unlocked: true }]);
     findAppointmentsForEmailReminderMock.mockResolvedValue([]);
 
     const response = await POST(makeRequest());
@@ -146,15 +153,12 @@ describe("POST /api/jobs/send-email-reminders", () => {
     expect(sendAppointmentReminderEmailMock).not.toHaveBeenCalled();
   });
 
-  it("always releases the advisory lock", async () => {
-    executeMock
-      .mockResolvedValueOnce([{ locked: true }])
-      .mockResolvedValueOnce([{ unlocked: true }]);
+  it("always releases the job lease", async () => {
     findAppointmentsForEmailReminderMock.mockRejectedValue(
       new Error("query failed")
     );
 
     await expect(POST(makeRequest())).rejects.toThrow("query failed");
-    expect(executeMock).toHaveBeenCalledTimes(2);
+    expect(freeLeaseMock).toHaveBeenCalledTimes(1);
   });
 });

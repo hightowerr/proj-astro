@@ -69,7 +69,6 @@ const { computeNoShowStatsForCustomer } = noShowStatsRoute;
 const describeIf = hasPostgresUrl ? describe : describe.skip;
 
 const SECRET = "uc11-cron-secret";
-const lockId = String(900001 + Math.floor(Math.random() * 90000));
 
 let userId: string;
 let shopId: string;
@@ -81,7 +80,8 @@ let floorIso: string;
 const runResolveOutcomes = async () => {
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const response = await resolveRoute.POST(
-      new Request(`http://localhost:3000/api/jobs/resolve-outcomes?lockId=${lockId}`, {
+      // One real lease per job (#236): a staging run holding "resolve-outcomes" makes this skip.
+      new Request("http://localhost:3000/api/jobs/resolve-outcomes", {
         method: "POST",
         headers: { "x-cron-secret": SECRET },
       })

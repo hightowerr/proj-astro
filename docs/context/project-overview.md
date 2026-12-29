@@ -133,7 +133,7 @@
 | Layer | Choice | Why |
 |-------|--------|-----|
 | Framework | Next.js 16 (App Router) | Server Components reduce client JS; file-based routing matches the simple page structure |
-| Database | PostgreSQL 18 + Drizzle ORM | Relational model fits appointment/customer/payment domain; advisory locks for cron concurrency |
+| Database | PostgreSQL 18 + Drizzle ORM | Relational model fits appointment/customer/payment domain; a `job_leases` row per cron job for concurrency (#236) |
 | Auth | Better Auth | Self-hosted, no vendor lock-in, built-in rate limiting, Drizzle adapter |
 | Payments | Stripe | Industry standard for deposit collection and automated refunds; webhook-driven status updates |
 | SMS | Twilio (REST) | Programmable SMS with inbound handling for offer acceptance and opt-out compliance |

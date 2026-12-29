@@ -1,13 +1,21 @@
 /* eslint-disable import/order */
-// Anchored test for UC-2 (scheduler executes a background job), AC-16 to AC-24.
+// Anchored test for UC-2 (scheduler executes a background job), AC-16 to AC-22 and AC-24.
+// AC-23 is retired (#236); the lease criteria AC-125 to AC-131 live in uc-2-job-leases.test.ts.
 //
-// Anchoring strategy: AC-16 to AC-21 and AC-23 exercise the shared transport, which is the
+// Anchoring strategy: AC-16 to AC-21 exercise the shared transport, which is the
 // system's authorization for every job. AC-22 then proves that every job endpoint goes
 // through that transport and answers both methods, so the two together cover all 11 routes
 // without importing eleven dependency trees per criterion.
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+// AC-16 to AC-22 test the transport. The lease has its own DB-backed criteria
+// (uc-2-job-leases.test.ts), so here every claim succeeds.
+vi.mock("@/lib/job-lease", () => ({
+  claimJobLease: vi.fn(async () => "uc2-holder"),
+  freeJobLease: vi.fn(async () => undefined),
+}));
 
 import { authorizeCronRequest, defineCronRoute } from "@/lib/cron-route";
 
@@ -46,7 +54,7 @@ afterEach(() => {
 describe("UC-2 cron execution", () => {
   it("AC-16 runs a job when the scheduler presents a valid bearer token", async () => {
     const handler = vi.fn(async () => Response.json({ ran: true }));
-    const route = defineCronRoute(handler);
+    const route = defineCronRoute(handler, { lease: "uc2-transport" });
 
     const response = await route.GET(
       request({ authorization: `Bearer ${SECRET}` })
@@ -59,7 +67,7 @@ describe("UC-2 cron execution", () => {
 
   it("AC-17 runs a job when an operator presents a valid custom header", async () => {
     const handler = vi.fn(async () => Response.json({ ran: true }));
-    const route = defineCronRoute(handler);
+    const route = defineCronRoute(handler, { lease: "uc2-transport" });
 
     const response = await route.POST(request({ "x-cron-secret": SECRET }));
 
@@ -70,7 +78,8 @@ describe("UC-2 cron execution", () => {
 
   it("AC-18 refuses a request that presents no secret", async () => {
     const response = await defineCronRoute(
-      vi.fn(async () => Response.json({ ran: true }))
+      vi.fn(async () => Response.json({ ran: true })),
+      { lease: "uc2-transport" }
     ).GET(request());
 
     expect(response.status).toBe(401);
@@ -79,10 +88,12 @@ describe("UC-2 cron execution", () => {
 
   it("AC-19 refuses a request that presents a secret which does not match", async () => {
     const wrongBearer = await defineCronRoute(
-      vi.fn(async () => Response.json({ ran: true }))
+      vi.fn(async () => Response.json({ ran: true })),
+      { lease: "uc2-transport" }
     ).GET(request({ authorization: "Bearer not-the-secret" }));
     const wrongHeader = await defineCronRoute(
-      vi.fn(async () => Response.json({ ran: true }))
+      vi.fn(async () => Response.json({ ran: true })),
+      { lease: "uc2-transport" }
     ).POST(request({ "x-cron-secret": "not-the-secret" }));
 
     expect(wrongBearer.status).toBe(401);
@@ -90,7 +101,8 @@ describe("UC-2 cron execution", () => {
 
     // A secret of a different length must be refused, not throw.
     const shortSecret = await defineCronRoute(
-      vi.fn(async () => Response.json({ ran: true }))
+      vi.fn(async () => Response.json({ ran: true })),
+      { lease: "uc2-transport" }
     ).POST(request({ "x-cron-secret": "short" }));
 
     expect(shortSecret.status).toBe(401);
@@ -99,7 +111,7 @@ describe("UC-2 cron execution", () => {
   it("AC-20 refuses every request when the environment holds no cron secret", async () => {
     delete process.env.CRON_SECRET;
     const handler = vi.fn(async () => Response.json({ ran: true }));
-    const route = defineCronRoute(handler);
+    const route = defineCronRoute(handler, { lease: "uc2-transport" });
 
     const getResponse = await route.GET(
       request({ authorization: `Bearer ${SECRET}` })
@@ -116,7 +128,7 @@ describe("UC-2 cron execution", () => {
 
   it("AC-21 performs no work when it refuses a request", async () => {
     const handler = vi.fn(async () => Response.json({ ran: true }));
-    const route = defineCronRoute(handler);
+    const route = defineCronRoute(handler, { lease: "uc2-transport" });
 
     await route.GET(request());
     await route.POST(request({ "x-cron-secret": "not-the-secret" }));
@@ -184,41 +196,9 @@ describe("UC-2 cron execution", () => {
   });
 });
 
-describe("UC-2 cron execution, lock behaviour", () => {
-  it("AC-23 reports a skipped run when another run holds the same job's lock", async () => {
-    vi.resetModules();
-
-    vi.doMock("@/lib/db", () => ({
-      db: { execute: vi.fn(async () => [{ locked: false }]) },
-    }));
-    vi.doMock("@/lib/messages", () => ({
-      sendAppointmentReminderSMS: vi.fn(),
-    }));
-    vi.doMock("@/lib/queries/appointments", () => ({
-      findHighRiskAppointments: vi.fn(async () => []),
-    }));
-
-    process.env.CRON_SECRET = SECRET;
-
-    const route = (await import("@/app/api/jobs/send-reminders/route")) as {
-      GET: (req: Request) => Promise<Response>;
-    };
-
-    const response = await route.GET(
-      request({ authorization: `Bearer ${SECRET}` })
-    );
-
-    await expect(response.json()).resolves.toEqual({
-      skipped: true,
-      reason: "locked",
-    });
-
-    vi.doUnmock("@/lib/db");
-    vi.doUnmock("@/lib/messages");
-    vi.doUnmock("@/lib/queries/appointments");
-    vi.resetModules();
-  });
-});
+// AC-23 retired by #236: it mocked the lock answer, so a lock that stuck on a pooled
+// connection could never fail it. tests/anchored/uc-2-job-leases.test.ts (AC-125 to
+// AC-131) replaces it with DB-backed criteria.
 
 describe("UC-2 transport, direct", () => {
   it("authorizeCronRequest returns null for an authorized caller", () => {

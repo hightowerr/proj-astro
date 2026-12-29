@@ -1,0 +1,5 @@
+- Date: 2026-12-24
+- Spec: job-leases (UC-2, #236), VERIFY F4 and RE-VERIFY F7
+- Description: DRIFT AUDIT fixed the dead lockId in the files F4 listed; a sixth caller, resolve-outcomes/route.test.ts, kept it and became a new flag.
+- Root cause: LOOP
+- Suggested fix: The DRIFT AUDIT prompt should require a fresh grep for every instance of a flagged defect, not only the files the flag lists.

@@ -1,0 +1,5 @@
+- Date: 2026-12-24
+- Spec: job-leases (UC-2, #236), AC-23 and five route tests
+- Description: AC-23 and five route tests mocked the lock answer, so a lock that stuck on a pooled connection could never fail them across four verified waves.
+- Root cause: SPEC
+- Suggested fix: Heuristic H8: a criterion for a concurrency or infrastructure guarantee runs against the real mechanism, never a mock of its answer.

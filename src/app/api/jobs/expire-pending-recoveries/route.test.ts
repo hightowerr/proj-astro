@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
-import postgres from "postgres";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { requirePostgresUrl } from "@/test/db-test-guard";
 
@@ -8,7 +7,6 @@ const hasPostgresUrl = Boolean(
   requirePostgresUrl("src/app/api/jobs/expire-pending-recoveries/route.test.ts"),
 );
 
-const LOCK_ID = 482176;
 
 const [{ db }, { createShop }, schema, route] = await Promise.all([
   import("@/lib/db"),
@@ -368,12 +366,17 @@ describeIf("POST /api/jobs/expire-pending-recoveries", () => {
     vi.stubEnv("APP_URL", "http://localhost:3000");
   });
 
-  it("returns skipped when advisory lock is already held", async () => {
-    const connectionString = process.env.POSTGRES_URL!;
-    const client = postgres(connectionString);
-
-    // Hold lock in a separate connection to ensure isolation
-    await client`select pg_advisory_lock(${LOCK_ID})`;
+  it("returns skipped when the job lease is already held", async () => {
+    // #236: another run holds an unexpired lease row (UC-2 flow 3a).
+    const otherHolder = randomUUID();
+    const expiresAt = new Date(Date.now() + 10 * 60_000);
+    await db
+      .insert(schema.jobLeases)
+      .values({ job: "expire-pending-recoveries", holder: otherHolder, acquiredAt: new Date(), expiresAt })
+      .onConflictDoUpdate({
+        target: schema.jobLeases.job,
+        set: { holder: otherHolder, acquiredAt: new Date(), expiresAt },
+      });
 
     try {
       const response = await POST(makeRequest());
@@ -386,8 +389,9 @@ describeIf("POST /api/jobs/expire-pending-recoveries", () => {
       expect(body.skipped).toBe(true);
       expect(body.reason).toBe("locked");
     } finally {
-      await client`select pg_advisory_unlock(${LOCK_ID})`;
-      await client.end();
+      await db
+        .delete(schema.jobLeases)
+        .where(eq(schema.jobLeases.job, "expire-pending-recoveries"));
     }
   });
 });

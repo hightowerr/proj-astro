@@ -1,0 +1,5 @@
+- Date: 2026-12-24
+- Spec: free-booking-scoring (UC-11, #230), TC1 to TC3
+- Description: Three staging setup faults (an alias pinned to an old build, a stuck job lock, a mismatched webhook secret) blocked the human checks before any criterion ran.
+- Root cause: LOOP
+- Suggested fix: The VERIFY human-check section should start with a pre-flight: the deployed commit, one webhook delivery returning 200, and no held job lock.

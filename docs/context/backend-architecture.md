@@ -10,7 +10,7 @@
 All cron jobs require `x-cron-secret` header authentication. 
 * **Key Jobs:** `resolve-outcomes`, `offer-loop`, `expire-offers`, `recompute-scores`, `send-reminders`.
 * **Resolver Safety:** The outcomes resolver MUST strictly filter by `eq(appointments.status, "booked")` to avoid overwriting cancelled appointments.
-* **Locks:** * Jobs use `pg_try_advisory_lock` to prevent concurrent execution overlapping.
+* **Locks:** * Each job runs under a `job_leases` row, claimed by `defineCronRoute(run, { lease })` (`src/lib/job-lease.ts`, invariant 44). Session advisory locks were removed in #236.
   * Slot recovery uses Upstash Redis locks to prevent duplicate offers.
 
 ## Customer Identity & Links

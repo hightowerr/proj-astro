@@ -1,0 +1,7 @@
+- Pattern name: Lease row, not session lock
+- Problem it solves: A session-scoped lock taken and released through a connection pool, or behind PgBouncer, can stick on a connection that no longer serves the caller.
+- Solution: Keep the lock as a row claimed in one statement, `insert ... on conflict do update ... where expires_at < now() returning holder`, freed by `delete where job = $1 and holder = $2`, with an expiry longer than any run. `src/lib/job-lease.ts`, claimed in `defineCronRoute`.
+- First used in: job-leases V1 (UC-2, #236).
+- Used in: job-leases V1 (UC-2, #236) — first use.
+- Reusable? YES — any mutual exclusion through a pooled or serverless database client.
+- Promoted to: none

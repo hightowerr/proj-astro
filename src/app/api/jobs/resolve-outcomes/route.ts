@@ -20,7 +20,6 @@ export const runtime = "nodejs";
 
 const DEFAULT_LIMIT = 200;
 const MAX_LIMIT = 1000;
-const DEFAULT_LOCK_ID = 482173;
 
 const parseLimit = (req: Request) => {
   const url = new URL(req.url);
@@ -33,26 +32,6 @@ const parseLimit = (req: Request) => {
   return Math.min(parsed, MAX_LIMIT);
 };
 
-const parseLockId = (req: Request) => {
-  const url = new URL(req.url);
-  const queryLockId = url.searchParams.get("lockId");
-  const envLockId = process.env.RESOLVE_OUTCOMES_LOCK_ID;
-
-  // Allow query override only outside production for test isolation.
-  const raw =
-    process.env.NODE_ENV === "production" ? envLockId : queryLockId ?? envLockId;
-
-  if (!raw) {
-    return DEFAULT_LOCK_ID;
-  }
-
-  const parsed = Number.parseInt(raw, 10);
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    return DEFAULT_LOCK_ID;
-  }
-
-  return parsed;
-};
 
 /**
  * Resolve financial outcomes for ended appointments.
@@ -66,24 +45,14 @@ const parseLockId = (req: Request) => {
  */
 async function run(req: Request) {
   // History floor (UC-2 BR-5, #128): fail-closed before any work, so an unbounded run
-  // over all history is impossible. Checked before the advisory lock so a misconfigured
-  // environment touches no database state.
+  // over all history is impossible. Checked inside the job lease (#236): a misconfigured
+  // environment claims and frees the lease, and changes no job data.
   const floor = getJobsHistoryFloor();
   if (!floor) {
     return Response.json(JOBS_HISTORY_FLOOR_ERROR, { status: 500 });
   }
 
   const limit = parseLimit(req);
-  const lockId = parseLockId(req);
-
-  const lockResult = await db.execute(
-    sql`select pg_try_advisory_lock(${lockId}) as locked, pg_backend_pid() as pid`
-  );
-  const locked = lockResult[0]?.locked === true;
-
-  if (!locked) {
-    return Response.json({ skipped: true, reason: "locked" });
-  }
 
   try {
     const candidates = await db
@@ -312,9 +281,7 @@ async function run(req: Request) {
       errors,
     });
   } finally {
-    await db.execute(sql`select pg_advisory_unlock(${lockId})`);
-
-    // Onboarding drips — runs outside the advisory lock
+    // Onboarding drips — run after outcome resolution, inside the job lease (#236 decision D3)
     // Failures do not affect outcome resolution
     try {
       await processOnboardingDrips();
@@ -357,6 +324,6 @@ async function detectAndRecordNoShow(
     });
 }
 
-const route = defineCronRoute(run);
+const route = defineCronRoute(run, { lease: "resolve-outcomes" });
 export const GET = route.GET;
 export const POST = route.POST;

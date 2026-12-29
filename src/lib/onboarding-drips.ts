@@ -146,8 +146,8 @@ const DRIP_SCHEDULE: DripDefinition[] = [
 /**
  * Process onboarding drip emails for all trialing shops.
  *
- * Called from the resolve-outcomes cron AFTER the advisory lock is released,
- * so failures here never block outcome resolution.
+ * Called from the resolve-outcomes cron after outcome resolution, inside that job's
+ * lease (#236 decision D3). Failures here never block outcome resolution.
  */
 /**
  * User-keyed activation track (UC-5 BR-4, #101).
