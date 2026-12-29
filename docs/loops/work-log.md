@@ -2820,3 +2820,10 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Key learning**: a guarantee about locking must be tested on the real database and connection mode, not a mocked answer.
 - **Unresolved**: owner merge; TC5 on production after deploy.
 - **Ambiguity stops**: 0.
+
+## [2026-12-29 14:07] shape | payment-sync (#241) — SHAPE complete, gates pending
+
+- **Picked up**: #241, "deposit paid" shown before ShowUp records the payment.
+- **Result**: the webhook is the only booking path; Reconcile differs from it. Owner chose B + C (mental models) and a daily-plus-dashboard sweep (Hobby plan).
+- **Unresolved**: gates for V1 and V2; decisions D3 to D8 ride on them.
+- **Ambiguity stops**: 2 (shape, sweep trigger; both answered by the owner).
