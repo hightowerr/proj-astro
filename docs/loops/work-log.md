@@ -2871,3 +2871,11 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: TC7 and TC8 need a staging deploy, with the pre-flight owed first. BLOCKED.
 - **Report**: `docs/shaping/payment-sync/verify.md` (RE-VERIFY section).
 - **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-12-29 16:06] retro | payment-sync (#241) — LOOP COMPLETE on the code
+
+- **Picked up**: RE-VERIFY PASS at `ac15b08`; F6 to #247.
+- **Result**: invariant 45 and the booking flow updated; the Cron Schedule table now twelve jobs with lease names; 1 pattern, 3 friction, H10 and H11.
+- **Key learning**: a pull backup for a webhook must share the webhook's code and a guarded transition, or it becomes a second, different implementation.
+- **Unresolved**: owner merge; staging pre-flight, TC7, TC8; #246, #247.
+- **Ambiguity stops**: 0.

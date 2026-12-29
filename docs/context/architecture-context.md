@@ -91,21 +91,22 @@ A multi-tenant appointment booking and no-show risk management system for servic
 `Authorization: Bearer <secret>`. An operator runs the same job with `POST` and `x-cron-secret`. Both
 transports carry equal authority through `defineCronRoute` in `src/lib/cron-route.ts` (UC-2, #118).
 
-**Scheduled (11).** Each reaches no row older than its configured bound.
+**Scheduled (12).** Each reaches no row older than its configured bound, and runs only under its `job_leases` row (invariant 44); the lease name is the job name. Vercel **Hobby** allows each cron at most once a day.
 
-| Job | Schedule | Lock ID | Purpose |
-|-----|----------|---------|---------|
-| `recompute-scores` | Daily 02:00 UTC | 482175 | Recalculate customer tier scores |
-| `recompute-no-show-stats` | Daily 02:00 UTC | 482177 | Update no-show frequency stats |
-| `send-email-reminders` | Daily 02:00 UTC | 202603171 | Send email reminders via Resend |
-| `send-reminders` | Daily 03:00 UTC | 482178 | Send SMS reminders for high-risk appointments |
-| `send-confirmations` | Daily 03:05 UTC | 482179 | Send confirmation request SMS/email |
-| `scan-calendar-conflicts` | Daily 04:00 UTC | 987654321 | Google Calendar overlap detection |
-| `expire-offers` | Daily 04:10 UTC | 482174 | Expire lapsed offers, then offer the next customer. Past-slot guard (#120, invariant 34); 25 per run. Daily at launch (plan limit); `*/15` post-launch |
-| `expire-pending-recoveries` | Daily 04:20 UTC | 482176 | Expire recoveries abandoned past the 2 h TTL, reopen the slot, offer the next customer. Same guard; 25 per run. Daily at launch; `*/15` post-launch |
-| `resolve-outcomes` | Daily 04:30 UTC | 482173 | Resolve financial outcomes for ended appointments. Bounded by `JOBS_HISTORY_FLOOR` (#128, invariant 35) |
-| `expire-confirmations` | Daily 04:40 UTC | 482180 | Cancel + refund past-deadline pending confirmations. Bounded by `JOBS_HISTORY_FLOOR` (#128); 25 per run. Daily at launch; hourly post-launch |
-| `connect-reengagement` | Daily 05:00 UTC | 482181 | One reminder email to a merchant who began Stripe onboarding 24–48 h ago. Window-bounded + deduped |
+| Job | Schedule | Lease | Purpose |
+|-----|----------|-------|---------|
+| `sync-stale-payments` | Daily 01:30 UTC | `sync-stale-payments` | Check payments pending > 10 min with Stripe and apply them through `syncPaymentIntent` (#241, invariant 45); logs a warning when it repairs any, which means the webhook did not deliver them |
+| `recompute-scores` | Daily 02:00 UTC | `recompute-scores` | Recalculate customer tier scores |
+| `recompute-no-show-stats` | Daily 02:00 UTC | `recompute-no-show-stats` | Update no-show frequency stats |
+| `send-email-reminders` | Daily 02:00 UTC | `send-email-reminders` | Send email reminders via Resend |
+| `send-reminders` | Daily 03:00 UTC | `send-reminders` | Send SMS reminders for high-risk appointments |
+| `send-confirmations` | Daily 03:05 UTC | `send-confirmations` | Send confirmation request SMS/email |
+| `scan-calendar-conflicts` | Daily 04:00 UTC | `scan-calendar-conflicts` | Google Calendar overlap detection |
+| `expire-offers` | Daily 04:10 UTC | `expire-offers` | Expire lapsed offers, then offer the next customer. Past-slot guard (#120, invariant 34); 25 per run. Daily at launch (plan limit); `*/15` post-launch |
+| `expire-pending-recoveries` | Daily 04:20 UTC | `expire-pending-recoveries` | Expire recoveries abandoned past the 2 h TTL, reopen the slot, offer the next customer. Same guard; 25 per run. Daily at launch; `*/15` post-launch |
+| `resolve-outcomes` | Daily 04:30 UTC | `resolve-outcomes` | Resolve financial outcomes for ended appointments. Bounded by `JOBS_HISTORY_FLOOR` (#128, invariant 35) |
+| `expire-confirmations` | Daily 04:40 UTC | `expire-confirmations` | Cancel + refund past-deadline pending confirmations. Bounded by `JOBS_HISTORY_FLOOR` (#128); 25 per run. Daily at launch; hourly post-launch |
+| `connect-reengagement` | Daily 05:00 UTC | `connect-reengagement` | One reminder email to a merchant who began Stripe onboarding 24–48 h ago. Window-bounded + deduped |
 
 **Held (0).** Every background job now carries a schedule.
 
@@ -140,7 +141,7 @@ pending ──→ booked ──→ ended
 
 | Transition | Trigger | Side Effects |
 |-----------|---------|-------------|
-| `pending → booked` | Stripe `payment_intent.succeeded` webhook, or no payment required | SMS confirmation sent, calendar event synced |
+| `pending → booked` | A payment success reaching `syncPaymentIntent` — the webhook, the booking page's return check, the daily sweep or the dashboard sweep — or no payment required | SMS and email confirmation sent once, calendar event synced (#241) |
 | `pending → cancelled` | Customer cancellation before payment | Payment intent cancelled if exists |
 | `booked → cancelled` | Customer self-service via `/manage/[token]/cancel` | Refund check (before/after cutoff), slot opening created, calendar event deleted |
 | `booked → ended` | Cron `resolve-outcomes` after `endsAt + graceMinutes` | `financialOutcome` resolved, no-show recorded if voided |
@@ -233,6 +234,7 @@ matched ──→ accepted (customer replies YES — triggers Sooner Swap)
 8. Return `clientSecret` + `manageToken` to frontend
 9. Frontend captures payment via Stripe Elements
 10. Stripe fires `payment_intent.succeeded` → **for a direct charge this arrives at `/api/stripe/connect-webhook`** (a pre-cutover platform payment arrives at `/api/stripe/webhook`); both routes run the shared `payment-intent-events.ts`, which updates status to `booked`, sends SMS, syncs calendar (UC-8 BR-6)
+11. **The webhook is not the only path (#241).** After paying, the page calls `POST /api/bookings/[bookingId]/payment-status`, which checks Stripe and applies the result through `syncPaymentIntent`; the page waits up to 10 s and says "confirmed, deposit paid" only on `booked`, otherwise "Payment processing." or "We've received your payment…" (`src/components/booking/payment-confirmation.tsx`). A booking whose webhook never arrives is repaired by the daily `sync-stale-payments` job or when the Merchant opens the dashboard or appointments page
 
 ### Cancellation (Self-Service)
 
@@ -414,6 +416,7 @@ it resolves no appointment dated before the floor, so no pre-floor backlog is re
 42. **The Billing Customer and the Connected Account are unrelated** — `shops.stripe_customer_id` is the merchant's customer on ShowUp's own Stripe account (subscription); `shops.stripe_account_id` is the merchant's own Stripe account (deposits). Never use one for the other. See CONTEXT.md.
 43. **What counts as evidence of customer behaviour lives in `src/lib/scoring-evidence.ts`, and every reader goes through it** — a free appointment (no payment required) resolves as `voided`, but ShowUp cannot see attendance without a payment, so it is no evidence: `isEvidentialVoid` excludes reason `no_payment_required`. A no-show is a kept appointment (status `booked` or `ended`) with an evidential void: `isNoShow` in code, `noShowWhere()` in queries, pinned together by `src/lib/__tests__/scoring-evidence-agreement.test.ts`. A completed visit is kept and settled (`isCompletedVisit`). **`resolve-outcomes` moves a resolved appointment to status `ended`**, so a predicate on `status === "booked"` alone never sees a resolved row — that hid every settled credit and every resolved no-show from February to #230. Readers: the scoring aggregate, `resolve-outcomes`, the no-show stats aggregate, `countShopNoShows` (both Connect prompts) and the customer history label. A new reader that compares `financialOutcome` with `"voided"` inline brings the defect back (#233 adds the guard). `tests/anchored/uc-11-free-booking-scoring.test.tsx` AC-113 to AC-124 (UC-11 BR-1 to BR-11, #230).
 44. **A background job runs only while it holds its `job_leases` row** — `defineCronRoute(run, { lease })` in `src/lib/cron-route.ts` claims the lease after authorization and frees it in `finally`; `lease` is required, so a job route cannot be written without one. `claimJobLease` (`src/lib/job-lease.ts`) is one statement: insert the row, or take it over only when `expires_at < now()`; `freeJobLease` deletes only the caller's own holder. A lease lasts 15 minutes (`JOB_LEASE_TTL_MS`), longer than any run, so a crashed run's lease expires and the next run takes it over. **Never use `pg_try_advisory_lock` for a job**: it is session-scoped, the lock and unlock ran on different pooled connections (and behind PgBouncer on different server connections), and a lock stuck on an idle connection made every later run skip as `locked` (#236, seen on staging 2026-12-23). `tests/anchored/uc-2-job-leases.test.ts` AC-125 to AC-131 (UC-2 BR-7 to BR-10).
+45. **A payment's state reaches ShowUp only through `syncPaymentIntent`** (`src/lib/payment-sync.ts`) — which runs the webhook's own `applyPaymentIntentEvent` and `runPaymentIntentSideEffects` on the PaymentIntent as Stripe reports it now. Its callers: the two webhook routes, the booking page's return check, the daily sweep, the dashboard and appointments page sweep (`sweepShopOnPageLoad`, at most 10 payments and 3 s, never throws) and the Reconcile route. The `pending → booked` update is guarded on `pending`, so whichever path learns of a success first books it and sends the one confirmation; later paths change nothing. A success on a booking cancelled before capture is refunded (`paymentToRefund`). The status poll has its own rate-limit counter (`checkPaymentStatusRateLimit`), never the booking-create budget. **Never let the page say "paid" on Stripe's browser answer alone**, and never add a payment path that bypasses the module. `tests/anchored/uc-8-payment-sync.test.ts` AC-132 to AC-136 and AC-140; `uc-8-payment-page.test.tsx` AC-137 to AC-139 (UC-8 BR-12 to BR-15, #241).
 
 ## 11. Codebase Quality Assessment
 

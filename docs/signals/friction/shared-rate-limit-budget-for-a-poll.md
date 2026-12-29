@@ -1,0 +1,5 @@
+- Date: 2026-12-29
+- Spec: payment-sync (UC-8, #241), VERIFY F1 and RE-VERIFY F6
+- Description: The plan put a once-a-second poll behind the booking-create limiter; in enforce mode it would have spent the customer's booking budget and returned 429 from the sixth second.
+- Root cause: SPEC
+- Suggested fix: Heuristic H11: before reusing a rate limiter, compare the new caller's request rate with each window of the limiter it would share.
