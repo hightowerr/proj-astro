@@ -2858,3 +2858,16 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Result**: 17 divergences, 4 SHORTCUT (24 percent). F1 to F4 fixed; F5 to #246. Full suite 909/911.
 - **Key finding**: the poll would have spent the customer's booking rate-limit budget once enforce mode is on.
 - **Ambiguity stops**: 0.
+
+## [2026-12-29 16:05] re-verify | payment-sync (#241) V1 and V2 at `ac15b08` — PASS
+
+- **Picked up**: the narrow RE-VERIFY owed after DRIFT AUDIT. Ran `docs/shaping/payment-sync/verify-prompt.md` in a fresh session with no implementing context (rule 1). Head `ac15b08`, wave base `89f2839`.
+- **Method**: every check ran from a git-archive export of `ac15b08` in the scratchpad, with its own `.git`, an alternates pointer for history, `origin` as a local path (the blocklist script fetches it), and symlinked `node_modules` and env files. A second export took the mutations and probes. The worktree and both exports read clean throughout.
+- **Result**: AC-132 to AC-140 each exit 0 and each selects one test. Four gates pass: `pnpm check` 0 errors with the 2 known warnings, anchored 174/174 across 20 files, full suite 909/911 with the two known failures, blocklist pass over the wave's 5 commits.
+- **Discrimination**: all 8 prescribed mutations now discriminate. Mutation 4 turns AC-136 red (was green, F2) and mutation 8 turns AC-137 red (was green everywhere, F3). Five verifier-added mutations test the DRIFT AUDIT's own new assertions — the extra immediate confirm, the dropped resume check, both pages' sweep order, and a single-quoted name collision — and all five discriminate, so no fix is an unevidenced claim.
+- **Flags closed**: F1 (ten polls return ten 200s under `RATE_LIMIT_MODE=enforce` against the real Upstash store, the counter reads 10 so the limiter did not fail open, and both booking keys stay null), F2, F3, F4 (the collision is caught with the new regex and was invisible with the old one), F5 (issue #246 is open).
+- **Found, F6**: the new `rl:paystatus:ip` counter is one window, 30 a minute, where the guard it replaced also held 20 an hour. In enforce mode the ceiling on the route rose from 20 to 1 800 calls an hour, and each poll of a not-yet-booked booking calls `paymentIntents.retrieve`. One booking, an unguessable uuid, and enforce mode is still off, so this is advisory, not the BR-13 defect F1 was. **DRIFT AUDIT owes a ruling.** Two notes below flag level: AC-140's custom failure message sits on the wrong assertion, and AC-137's count of one `onSuccess("confirmed")` will age badly.
+- **Friction**: three full-suite runs were needed. The first two carried extra failures that all traced to `connect ENETUNREACH ... :5432` reaching Neon from WSL, and each file passed alone; the third reported zero such lines and the clean 909/911.
+- **Could not resolve**: TC7 and TC8 need a staging deploy, with the pre-flight owed first. BLOCKED.
+- **Report**: `docs/shaping/payment-sync/verify.md` (RE-VERIFY section).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
