@@ -2834,3 +2834,11 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Result**: one sync module over the webhook handler; late-success refund for every path; daily job and dashboard sweep; Reconcile through the module. AC-132 to AC-136 and AC-140 pass; full suite 903/905.
 - **Found**: the Reconcile button has no click handler; logged.
 - **Ambiguity stops**: 0.
+
+## [2026-12-29 15:04] implement | payment-sync (#241) wave 2 — V2 IMPLEMENTED, VERIFY owed
+
+- **Picked up**: V2 after V1 (`33950b6`).
+- **Result**: return-check route, bounded wait and honest copy; the resume path asks ShowUp once. AC-137 to AC-139 pass; full suite 907/909.
+- **Deviations**: 5 structural, 0 behaviour.
+- **Unresolved**: VERIFY for V1 and V2 in a fresh session; TC7 and TC8 on staging after deploy.
+- **Ambiguity stops**: 0.

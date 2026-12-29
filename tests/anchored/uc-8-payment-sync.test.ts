@@ -237,6 +237,7 @@ describe("UC-8 payment sync (#241)", () => {
       "src/app/api/jobs/sync-stale-payments/route.ts",
       "src/app/app/dashboard/page.tsx",
       "src/app/app/appointments/page.tsx",
+      "src/app/api/bookings/[bookingId]/payment-status/route.ts",
     ]) {
       expect(read(file), `${file} bypasses the payment-sync module`).toContain("@/lib/payment-sync");
     }

@@ -16,6 +16,12 @@ import {
   useStripe,
 } from "@stripe/react-stripe-js";
 import { loadStripe } from "@stripe/stripe-js";
+import {
+  type PaymentOutcome,
+  PaymentOutcomeMessage,
+  checkPaymentStateOnce,
+  waitForBooking,
+} from "@/components/booking/payment-confirmation";
 import { BookingPrivacyNotice } from "@/components/legal/booking-privacy-notice";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -187,6 +193,7 @@ function PaymentStep({
   usePaymentSimulator,
   bookingUrl,
   returnUrl,
+  bookingId,
   onSuccess,
   onBack,
   onCancel,
@@ -202,7 +209,8 @@ function PaymentStep({
   usePaymentSimulator: boolean;
   bookingUrl?: string | null;
   returnUrl?: string | null;
-  onSuccess: () => void;
+  bookingId?: string | null;
+  onSuccess: (outcome: PaymentOutcome) => void;
   onBack: () => void;
   onCancel?: (() => Promise<void>) | undefined;
   isCancelling?: boolean;
@@ -265,7 +273,8 @@ function PaymentStep({
         mode: "mock",
         outcome: "succeeded",
       });
-      onSuccess();
+      // The simulator never touches Stripe; there is nothing for ShowUp to check.
+      onSuccess("confirmed");
       setIsPaying(false);
       return;
     }
@@ -307,7 +316,9 @@ function PaymentStep({
           mode: "stripe",
           outcome: paymentIntent.status,
         });
-        onSuccess();
+        // UC-8 BR-13 (#241): Stripe accepted the payment, but ShowUp has not recorded it
+        // yet. Ask ShowUp (which checks Stripe itself) before saying "paid".
+        onSuccess(bookingId ? await waitForBooking(bookingId) : "received");
         return;
       }
 
@@ -470,7 +481,10 @@ export function BookingForm({
   const [availabilityError, setAvailabilityError] = useState<string | null>(
     null
   );
-  const [success, setSuccess] = useState(false);
+  // What the Customer is told after booking (UC-8 BR-13, #241): null until done.
+  const [success, setSuccess] = useState<PaymentOutcome | null>(null);
+  // The booking a real Stripe payment belongs to, for the return check.
+  const [paymentBookingId, setPaymentBookingId] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [stripeAccountId, setStripeAccountId] = useState<string | null>(null);
@@ -687,9 +701,23 @@ export function BookingForm({
         });
 
         if (!data.paymentRequired || data.appointment.paymentStatus === "paid") {
-          setSuccess(true);
+          setSuccess("confirmed");
           return;
         }
+
+        // #241: a redirect return (3-D Secure) can land before the webhook. Ask ShowUp
+        // once before offering the payment form to someone who may already have paid.
+        const current = await checkPaymentStateOnce(resumeAppointmentId);
+        if (!active) return;
+        if (current === "booked") {
+          setSuccess("confirmed");
+          return;
+        }
+        if (current === "processing") {
+          setSuccess("processing");
+          return;
+        }
+        setPaymentBookingId(resumeAppointmentId);
 
         if (!data.clientSecret) {
           logBookingDiagnostic("resume-blocked", {
@@ -743,7 +771,7 @@ export function BookingForm({
   };
 
   const handleBookAgain = () => {
-    setSuccess(false);
+    setSuccess(null);
     setError(null);
     setAvailabilityError(null);
     setCancelBookingError(null);
@@ -904,6 +932,7 @@ export function BookingForm({
         setBookingUrl(null);
       }
       setManageToken(data.manageToken ?? null);
+      setPaymentBookingId(data.appointment.id);
       logBookingDiagnostic("submit-success", {
         shopSlug,
         appointmentId: data.appointment.id,
@@ -952,7 +981,7 @@ export function BookingForm({
         return;
       }
 
-      setSuccess(true);
+      setSuccess("confirmed");
     } catch (submitError) {
       logBookingDiagnostic("submit-failed-exception", {
         shopSlug,
@@ -977,17 +1006,7 @@ export function BookingForm({
     return (
       <div className="space-y-5 rounded-2xl border border-al-outline-variant bg-al-surface-container-lowest p-6 shadow-sm">
         <div className="space-y-2">
-          <p className="text-xs font-semibold uppercase text-al-primary">
-            Booking confirmed
-          </p>
-          <h2 className="text-balance text-2xl font-semibold text-al-on-surface">
-            Your booking is confirmed.
-          </h2>
-          <p className="text-pretty text-sm text-al-on-surface-variant">
-            {depositCollected
-              ? `${formattedDeposit} deposit paid. The balance is settled in studio after your appointment.`
-              : "We\u2019ve reserved your slot. See you on the day."}
-          </p>
+          <PaymentOutcomeMessage outcome={success} formattedDeposit={depositCollected ? formattedDeposit : null} />
           {selectedSlot ? (
             <p className="text-sm font-medium text-al-on-surface">
               {timeFormatter.format(new Date(selectedSlot))} ({timezone})
@@ -1123,7 +1142,8 @@ export function BookingForm({
           usePaymentSimulator
           bookingUrl={bookingUrl}
           returnUrl={bookingUrl}
-          onSuccess={() => setSuccess(true)}
+          bookingId={paymentBookingId}
+          onSuccess={setSuccess}
           onBack={() => {
             setShowPaymentDetails(true);
           }}
@@ -1147,7 +1167,8 @@ export function BookingForm({
           usePaymentSimulator={false}
           bookingUrl={bookingUrl}
           returnUrl={bookingUrl}
-          onSuccess={() => setSuccess(true)}
+          bookingId={paymentBookingId}
+          onSuccess={setSuccess}
           onBack={() => {
             setShowPaymentDetails(true);
           }}

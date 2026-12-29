@@ -217,3 +217,6 @@ is covered by Human Checks TC1 and TC2.
 | AC-135 | System's daily job repairs payments pending longer than 10 minutes in every shop and reports the count. (DB) | #241 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-135"` |
 | AC-136 | Merchant sees a repaired booking on the dashboard, and a Stripe error leaves the page usable. (DB) | #241 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-136"` |
 | AC-140 | System applies a payment's state through one module on the webhook, return check, sweep and Reconcile paths. | #241 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-140"` |
+| AC-137 | Customer sees "confirmed, deposit paid" only after ShowUp reports the booking booked. | #241 V2 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-page.test.tsx -t "AC-137"` |
+| AC-138 | Customer sees the received-and-confirming message, not an error, when ShowUp has not booked within 10 seconds. | #241 V2 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-page.test.tsx -t "AC-138"` |
+| AC-139 | Customer sees "payment processing", not "paid", while Stripe reports the payment processing. | #241 V2 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-page.test.tsx -t "AC-139"` |
