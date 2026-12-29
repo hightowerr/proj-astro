@@ -1,174 +1,45 @@
-/* eslint-disable import/order */
+// The Reconcile route is a thin caller of the payment-sync module (#241, UC-8 BR-12).
+// What a reconcile does to a payment — book it, confirm it once, refund a late success on a
+// cancelled booking — is tested against the real database in
+// tests/anchored/uc-8-payment-sync.test.ts (AC-132 to AC-134). This file pins the wiring:
+// the shop, no age limit, and the reply shape the page reads.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const {
-  dbFindAppointmentMock,
-  dbFindPaymentMock,
-  findManyPaymentsMock,
-  getShopByOwnerIdMock,
-  normalizeStripePaymentStatusMock,
-  paymentIntentRetrieveMock,
-  processRefundMock,
-  requireShopAuthMock,
-  stripeIsMockedMock,
-  syncAppointmentCalendarEventMock,
-  txFindAppointmentMock,
-  txUpdateMock,
-} = vi.hoisted(() => {
-  const txUpdateWhereMock = vi.fn(() => ({
-    returning: vi.fn(async () => [{ id: "appt-1" }]),
-  }));
-  const txUpdateSetMock = vi.fn(() => ({
-    where: txUpdateWhereMock,
-  }));
-  const txUpdateMock = vi.fn(() => ({
-    set: txUpdateSetMock,
-  }));
-
-  return {
-    dbFindAppointmentMock: vi.fn(),
-    dbFindPaymentMock: vi.fn(),
-    findManyPaymentsMock: vi.fn(),
-    getShopByOwnerIdMock: vi.fn(),
-    normalizeStripePaymentStatusMock: vi.fn(),
-    paymentIntentRetrieveMock: vi.fn(),
-    processRefundMock: vi.fn(),
-    requireShopAuthMock: vi.fn(),
-    stripeIsMockedMock: vi.fn(),
-    syncAppointmentCalendarEventMock: vi.fn(),
-    txFindAppointmentMock: vi.fn(),
-    txUpdateMock,
-  };
-});
-
-vi.mock("@/lib/db", () => ({
-  db: {
-    query: {
-      appointments: {
-        findFirst: dbFindAppointmentMock,
-      },
-      payments: {
-        findFirst: dbFindPaymentMock,
-        findMany: findManyPaymentsMock,
-      },
-    },
-    transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) =>
-      callback({
-        query: {
-          appointments: {
-            findFirst: txFindAppointmentMock,
-          },
-        },
-        update: txUpdateMock,
-      })
-    ),
-  },
+const { sweepMock, requireShopAuthMock } = vi.hoisted(() => ({
+  sweepMock: vi.fn(),
+  requireShopAuthMock: vi.fn(),
 }));
 
-vi.mock("@/lib/queries/appointments", () => ({
-  syncAppointmentCalendarEvent: syncAppointmentCalendarEventMock,
-}));
+vi.mock("@/lib/payment-sync", () => ({ sweepStalePayments: sweepMock }));
+vi.mock("@/lib/session", () => ({ requireShopAuth: requireShopAuthMock }));
 
-vi.mock("@/lib/queries/shops", () => ({
-  getShopByOwnerId: getShopByOwnerIdMock,
-}));
-
-vi.mock("@/lib/session", () => ({
-  requireShopAuth: requireShopAuthMock,
-}));
-
-vi.mock("@/lib/stripe", () => ({
-  getStripeClient: () => ({
-    paymentIntents: {
-      retrieve: paymentIntentRetrieveMock,
-    },
-  }),
-  normalizeStripePaymentStatus: normalizeStripePaymentStatusMock,
-  stripeIsMocked: stripeIsMockedMock,
-}));
-
-vi.mock("@/lib/stripe-refund", () => ({
-  processRefund: processRefundMock,
-}));
-
-import { POST } from "./route";
+const { POST } = await import("./route");
 
 describe("POST /app/payments/reconcile", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    requireShopAuthMock.mockResolvedValue({ shop: { id: "shop-1" } });
+  });
 
-    requireShopAuthMock.mockResolvedValue({
-      session: { user: { id: "user-1" } },
-      shop: { id: "shop-1" },
-      isPastDue: false,
-    });
-    getShopByOwnerIdMock.mockResolvedValue({ id: "shop-1" });
-    stripeIsMockedMock.mockReturnValue(false);
+  it("sweeps this shop's unsettled payments with no age limit and reports the counts", async () => {
+    sweepMock.mockResolvedValue({ checked: 4, repaired: 2, errors: ["payment p3: boom"] });
 
-    findManyPaymentsMock.mockResolvedValue([
-      {
-        id: "pay-1",
-        appointmentId: "appt-1",
-        shopId: "shop-1",
-        stripePaymentIntentId: "pi_live_123",
-        status: "requires_payment_method",
-      },
-    ]);
-    paymentIntentRetrieveMock.mockResolvedValue({ status: "succeeded" });
-    normalizeStripePaymentStatusMock.mockReturnValue("succeeded");
-    processRefundMock.mockResolvedValue({
-      success: true,
-      refundId: "re_1",
-      amount: 2000,
+    const response = await POST();
+
+    expect(sweepMock).toHaveBeenCalledWith({ shopId: "shop-1", olderThanMs: 0, limit: 500 });
+    await expect(response.json()).resolves.toEqual({
+      total: 4,
+      updated: 2,
+      unchanged: 1,
+      errors: ["payment p3: boom"],
     });
   });
 
-  it("issues a compensating refund for cancelled_no_payment_captured appointments", async () => {
-    txFindAppointmentMock.mockResolvedValue({
-      id: "appt-1",
-      status: "cancelled",
-      resolutionReason: "cancelled_no_payment_captured",
-    });
-    dbFindAppointmentMock.mockResolvedValue({
-      id: "appt-1",
-      status: "cancelled",
-      resolutionReason: "cancelled_no_payment_captured",
-    });
-    dbFindPaymentMock.mockResolvedValue({
-      id: "pay-1",
-      status: "succeeded",
-    });
+  it("reports a skip when Stripe is disabled", async () => {
+    sweepMock.mockResolvedValue({ checked: 0, repaired: 0, errors: [], skipped: "Stripe is disabled in test mode" });
 
     const response = await POST();
-    const body = (await response.json()) as {
-      updated?: number;
-      errors?: string[];
-    };
 
-    expect(response.status).toBe(200);
-    expect(body.updated).toBe(1);
-    expect(body.errors).toEqual([]);
-    expect(processRefundMock).toHaveBeenCalledTimes(1);
-    expect(syncAppointmentCalendarEventMock).not.toHaveBeenCalled();
-  });
-
-  it("books pending appointments on successful payment and syncs calendar", async () => {
-    txFindAppointmentMock.mockResolvedValue({
-      id: "appt-1",
-      status: "pending",
-      resolutionReason: null,
-    });
-
-    const response = await POST();
-    const body = (await response.json()) as {
-      updated?: number;
-      errors?: string[];
-    };
-
-    expect(response.status).toBe(200);
-    expect(body.updated).toBe(1);
-    expect(body.errors).toEqual([]);
-    expect(syncAppointmentCalendarEventMock).toHaveBeenCalledWith("appt-1");
-    expect(processRefundMock).not.toHaveBeenCalled();
+    await expect(response.json()).resolves.toEqual({ skipped: true, reason: "Stripe is disabled in test mode" });
   });
 });

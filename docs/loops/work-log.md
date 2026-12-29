@@ -2827,3 +2827,10 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Result**: the webhook is the only booking path; Reconcile differs from it. Owner chose B + C (mental models) and a daily-plus-dashboard sweep (Hobby plan).
 - **Unresolved**: gates for V1 and V2; decisions D3 to D8 ride on them.
 - **Ambiguity stops**: 2 (shape, sweep trigger; both answered by the owner).
+
+## [2026-12-29 14:59] implement | payment-sync (#241) wave 1 — V1 IMPLEMENTED
+
+- **Picked up**: V1 after the owner approved both gates with D3 to D8. Wave base `89f2839`.
+- **Result**: one sync module over the webhook handler; late-success refund for every path; daily job and dashboard sweep; Reconcile through the module. AC-132 to AC-136 and AC-140 pass; full suite 903/905.
+- **Found**: the Reconcile button has no click handler; logged.
+- **Ambiguity stops**: 0.

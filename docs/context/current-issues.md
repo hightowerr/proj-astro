@@ -2,6 +2,8 @@
 
 ### Open
 
+- **The Reconcile Payments button does nothing (found 2026-12-29, #241 spike).** `src/components/payments/reconcile-button.tsx` renders a button with no click handler, so `POST /app/payments/reconcile` is unreachable from the UI. Since #241 the dashboard and appointments pages sweep stale payments on load, so the button is no longer the only repair. Decide: wire it (it now goes through the payment-sync module) or remove it.
+
 - **Dead `lockId` query parameters left in tests (#236 VERIFY F4 parked, RE-VERIFY F7).** `src/app/api/jobs/resolve-outcomes/route.test.ts:18,68` and the e2e specs `outcome-resolution.spec.ts:22,29`, `tier-system-edge-cases.spec.ts:35,185`, `tier-system-full-flow.spec.ts:48,55,86,234` still pass `?lockId=`, which no route reads since #236. They run under the one real job lease, so a staging run holding it makes them read "locked" (#239). Remove with #239.
 
 - **No criterion pins the two Connect call sites to the shared no-show count (#233, from #230 RE-VERIFY F4).** Behaviour is correct at `7a54350`; a future edit could restore an inline void count without turning a test red.

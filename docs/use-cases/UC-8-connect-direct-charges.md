@@ -7,7 +7,7 @@
 
 **Spec EVOLUTION 2026-11-13 (owner: "do it at cutover", #163):** BR-11 and AC-72 added as slice V5. **V5 approved by the owner and implemented 2026-11-13. V5 re-verified PASS WITH FLAGS.**
 
-**Spec EVOLUTION 2026-12-29 (#241, gate `shape:pending`):** step 6 reworded; flows 6a to 6d, BR-12 to BR-15, AC-132 to AC-140, TC7 and TC8 added. A payment no longer depends on the webhook alone.
+**Spec EVOLUTION 2026-12-29 (#241, gates `shape:approved` 2026-12-29 by the owner):** step 6 reworded; flows 6a to 6d, BR-12 to BR-15, AC-132 to AC-140, TC7 and TC8 added. A payment no longer depends on the webhook alone.
 
 **Merged and deployed 2026-11-19** (`56b31f9`, production `proj-astro-qmk1j7lja`). **TC6 PASS 2026-11-20/21 (owner, live, shop `kicksnare`).** **PRODUCTION-COMPLETE — #151 CLOSED 2026-11-21.**
 

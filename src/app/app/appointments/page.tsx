@@ -3,6 +3,7 @@ import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { ConflictAlertBanner } from "@/components/conflicts/conflict-alert-banner";
 import { ReconcilePaymentsButton } from "@/components/payments/reconcile-button";
 import { db } from "@/lib/db";
+import { sweepShopOnPageLoad } from "@/lib/payment-sync";
 import {
   getBookingSettingsForShop,
   getOutcomeSummaryForShop,
@@ -100,6 +101,9 @@ const RECOVERY_STATUS = {
 
 export default async function AppointmentsPage() {
   const { shop } = await requireShopAuth();
+  // UC-8 BR-14 (#241): book any paid appointment whose webhook never arrived, before
+  // reading what to show. Bounded and never throws, so the page always renders.
+  await sweepShopOnPageLoad(shop.id);
 
   const needsConnectQueries = shop.stripeOnboardingStatus !== "complete" && shop.stripeOnboardingStatus !== "suspended";
 

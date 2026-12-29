@@ -16,5 +16,5 @@ check; with a processing test method, it says processing.
 
 | Use case | Status | Gate |
 |---|---|---|
-| UC-8 | Reviewed | V1: shape:pending · V2: shape:pending |
+| UC-8 | Reviewed | V1: shape:approved · V2: shape:approved |
 | UC-2 | Reviewed | (V1 adds the twelfth job) |

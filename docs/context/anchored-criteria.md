@@ -211,3 +211,9 @@ is covered by Human Checks TC1 and TC2.
 | AC-129 | System leaves another run's lease in place when a run frees its own. (DB) | #236 V1 (UC-2) | `pnpm vitest run tests/anchored/uc-2-job-leases.test.ts -t "AC-129"` |
 | AC-130 | System builds every scheduled job route with a named lease, and no job route takes a session lock. | #236 V1 (UC-2) | `pnpm vitest run tests/anchored/uc-2-job-leases.test.ts -t "AC-130"` |
 | AC-131 | Operator reads the job, holder and expiry of a held lease. (DB) | #236 V1 (UC-2) | `pnpm vitest run tests/anchored/uc-2-job-leases.test.ts -t "AC-131"` |
+| AC-132 | System books the appointment and sends one confirmation when a check finds a success whose webhook never arrived. (DB) | #241 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-132"` |
+| AC-133 | System sends no second confirmation when the webhook arrives after a check booked the appointment. (DB) | #241 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-133"` |
+| AC-134 | System refunds a payment that succeeds after its booking was cancelled before capture. (DB) | #241 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-134"` |
+| AC-135 | System's daily job repairs payments pending longer than 10 minutes in every shop and reports the count. (DB) | #241 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-135"` |
+| AC-136 | Merchant sees a repaired booking on the dashboard, and a Stripe error leaves the page usable. (DB) | #241 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-136"` |
+| AC-140 | System applies a payment's state through one module on the webhook, return check, sweep and Reconcile paths. | #241 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-140"` |

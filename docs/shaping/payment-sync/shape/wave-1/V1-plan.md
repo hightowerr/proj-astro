@@ -39,3 +39,10 @@
 
 | # | Planned | Built | Why | Pattern reused |
 |---|---|---|---|---|
+| 1 | The webhook delegates to P1 | P1 delegates to the webhook: `syncPaymentIntent` builds the event Stripe would have sent and runs `applyPaymentIntentEvent` and `runPaymentIntentSideEffects` | Same single implementation, and the two webhook routes need no edit (BR-6 unchanged) | guard-by-construction |
+| 2 | D5's refund lives in P1 | It lives in the shared webhook module (`paymentToRefund`, `refundLateSuccess`), so every path, the webhook included, gets it | One place for the late-success rule | — |
+| 3 | Sweep with an age window | Newest first; `olderThanMs: 0` means no age filter | AC-68 showed a just-written payment missed by a clock comparison when the database clock runs ahead | — |
+| 4 | Pages race the sweep against 3 s | `sweepShopOnPageLoad(shopId)` in the module does the race and the catch; both pages call it | One bounded entry point | extract-for-testability |
+| 5 | Test files: the new anchored file only | `src/app/app/payments/reconcile/route.test.ts` rewritten as a wiring test | It mocked `db` to the old inline calls; AC-132 and AC-134 now cover the behaviour against the real database | — |
+| 6 | — | Not fixed: the **Reconcile Payments button has no click handler** and never calls the route | Found in the spike; out of scope; the dashboard sweep covers the need. Logged in current-issues | — |
+| 7 | — | A pull applies only final statuses (`succeeded`, `canceled`); a failed payment is recorded, and the webhook keeps the failure handling and slot recovery | R0 to R6 concern successes; failure recovery through a pull is not asked for | — |

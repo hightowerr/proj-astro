@@ -43,6 +43,10 @@
     {
       "path": "/api/jobs/connect-reengagement",
       "schedule": "0 5 * * *"
+    },
+    {
+      "path": "/api/jobs/sync-stale-payments",
+      "schedule": "30 1 * * *"
     }
   ]
 }
