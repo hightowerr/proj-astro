@@ -2851,3 +2851,10 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: TC7 and TC8 need a staging deploy; the staging pre-flight is owed with them. All twelve plan deviations are structural, so no behaviour decision is owed.
 - **Shaping minutes**: 0 (verify session).
 - **Ambiguity stops**: 0.
+
+## [2026-12-29 15:39] drift audit | payment-sync (#241) — narrow RE-VERIFY owed
+
+- **Picked up**: VERIFY PASS WITH FLAGS at `12f7daf`, flags F1 to F5.
+- **Result**: 17 divergences, 4 SHORTCUT (24 percent). F1 to F4 fixed; F5 to #246. Full suite 909/911.
+- **Key finding**: the poll would have spent the customer's booking rate-limit budget once enforce mode is on.
+- **Ambiguity stops**: 0.

@@ -4,6 +4,8 @@
 // Drives the real wait (`waitForBooking`) with a virtual clock and a scripted answer from
 // ShowUp's return check, then renders the real message component to static markup and
 // asserts the text the Customer reads.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import {
@@ -49,6 +51,14 @@ describe("UC-8 payment page (#241)", () => {
     const markup = render(outcome);
     expect(markup).toContain("Your booking is confirmed.");
     expect(markup).toContain("£10.00 deposit paid.");
+
+    // The page is wired to the wait (VERIFY F3): no test renders the form, so pin the call
+    // sites. A real Stripe success awaits ShowUp; a redirect return asks ShowUp first; only
+    // the Stripe-free simulator confirms at once.
+    const form = readFileSync(path.join(process.cwd(), "src/components/booking/booking-form.tsx"), "utf-8");
+    expect(form).toContain('onSuccess(bookingId ? await waitForBooking(bookingId) : "received")');
+    expect(form).toContain("await checkPaymentStateOnce(resumeAppointmentId)");
+    expect(form.match(/onSuccess\("confirmed"\)/g) ?? []).toHaveLength(1);
   });
 
   it("AC-138 Customer sees the received-and-confirming message, not an error, when ShowUp has not booked within 10 seconds", async () => {

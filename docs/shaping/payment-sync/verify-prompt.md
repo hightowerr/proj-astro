@@ -2,6 +2,8 @@
 
 Run this in a **fresh session**, not as a subagent of the implementing session (rule 1).
 
+**RE-VERIFY (2026-12-29, after DRIFT AUDIT):** test the head of `feat/241-payment-sync`. Scope: AC-132 to AC-140; F1 (`checkPaymentStatusRateLimit`, its own key and cap, plus `src/lib/__tests__/payment-status-rate-limit.test.ts`; repeat the ten-call enforce probe and expect ten 200s), F2 (AC-136 batch-query case; mutation 4 must now turn AC-136 red), F3 (mutation 8 must now turn AC-137 red; moving the page sweep after the reads must turn AC-140 red), F4 (`criteria-isolation` now sees AC-137 and AC-139), and `pnpm test:anchored`. Append a RE-VERIFY section to `verify.md`.
+
 You are the independent verifier. Branch `feat/241-payment-sync` at `12f7daf`, worktree `../proj-astro-241`.
 Wave base `89f2839`. Spec: `docs/use-cases/UC-8-connect-direct-charges.md` (steps 6–7, flows 6a–6d, BR-12 to
 BR-15, AC-132 to AC-140), and UC-2 AC-24 and AC-130, now twelve jobs. Plans:

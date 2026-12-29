@@ -223,6 +223,11 @@ describe("UC-8 payment sync (#241)", () => {
     expect(failing?.errors).toHaveLength(1);
     expect((await loadAppointment(booking.appointmentId)).status).toBe("pending");
 
+    // The batch query itself fails (VERIFY F2): the outer guard keeps the page alive.
+    const findMany = vi.spyOn(db.query.payments, "findMany").mockRejectedValueOnce(new Error("database unavailable"));
+    await expect(sweepShopOnPageLoad(shopId)).resolves.toBeNull();
+    findMany.mockRestore();
+
     // Stripe answers: the page load books it before the dashboard reads booked appointments.
     await sweepShopOnPageLoad(shopId, async (payment) => succeeded(payment.stripePaymentIntentId!));
     expect((await loadAppointment(booking.appointmentId)).status).toBe("booked");
@@ -244,6 +249,16 @@ describe("UC-8 payment sync (#241)", () => {
     const sync = read("src/lib/payment-sync.ts");
     expect(sync).toContain("applyPaymentIntentEvent");
     expect(sync).toContain("runPaymentIntentSideEffects");
+
+    // Both pages sweep before they read what to show (VERIFY note under F3).
+    for (const [file, firstRead] of [
+      ["src/app/app/dashboard/page.tsx", "getDashboardData("],
+      ["src/app/app/appointments/page.tsx", "Promise.all("],
+    ] as const) {
+      const source = read(file);
+      expect(source.indexOf("await sweepShopOnPageLoad(shop.id)"), `${file} sweeps after it reads`).toBeGreaterThan(-1);
+      expect(source.indexOf("await sweepShopOnPageLoad(shop.id)")).toBeLessThan(source.indexOf(firstRead));
+    }
 
     // No pull path keeps its own copy of the transition.
     expect(read("src/app/app/payments/reconcile/route.ts")).not.toMatch(/paymentIntents\.retrieve|update\(appointments\)/);

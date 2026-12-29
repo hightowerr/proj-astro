@@ -3,7 +3,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { paymentStripeOptions } from "@/lib/payment-stripe-options";
 import { syncPaymentIntent } from "@/lib/payment-sync";
-import { checkBookingRateLimit } from "@/lib/rate-limit";
+import { checkPaymentStatusRateLimit } from "@/lib/rate-limit";
 import { appointments, payments } from "@/lib/schema";
 import { getStripeClient, stripeIsMocked } from "@/lib/stripe";
 
@@ -42,7 +42,8 @@ export async function POST(
     return Response.json({ error: "Invalid booking id" }, { status: 400 });
   }
 
-  const limited = await checkBookingRateLimit(req, undefined);
+  // Its own counter (VERIFY F1): the poll must not spend the booking-create budget.
+  const limited = await checkPaymentStatusRateLimit(req);
   if (!limited.ok) {
     return Response.json(
       { error: "Too many requests" },
