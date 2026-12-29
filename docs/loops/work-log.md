@@ -2842,3 +2842,12 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Deviations**: 5 structural, 0 behaviour.
 - **Unresolved**: VERIFY for V1 and V2 in a fresh session; TC7 and TC8 on staging after deploy.
 - **Ambiguity stops**: 0.
+
+## [2026-12-29 15:40] verify | payment-sync (#241) V1 and V2 — PASS WITH FLAGS
+
+- **Picked up**: `docs/shaping/payment-sync/verify-prompt.md` at `12f7daf`, wave base `89f2839`, fresh session, no implementing context.
+- **Result**: AC-132 to AC-140 exit 0 and each selects one test. `pnpm check` 0 errors with the 2 known warnings, `pnpm test:anchored` 20 files and 174 tests, `pnpm vitest run` 907/909 with the two failures reproduced on `origin/master`, `BASE=89f2839 pnpm blocklist` pass over the wave's 2 commits. Mutations 1, 2, 3, 5, 6, 7 discriminate; mutation 4 does not (F2) and mutation 8 does not (F3). Seven adversarial checks pass; an eighth, added here, failed and is F1.
+- **Found**: F1 the return check counts against the booking-create IP limit, proved `200×5` then `429×5` under `RATE_LIMIT_MODE=enforce`; F2 AC-136 leaves the outer `sweepShopOnPageLoad` guard unpinned; F3 no test imports `booking-form.tsx`, so restoring the #241 defect at the call site turns nothing red; F4 the criteria-isolation guard cannot see single-quoted test names, so AC-137 and AC-139 escape it; F5 a lost `payment_intent.payment_failed` is still unrecoverable (V1 deviation 7 owns it).
+- **Could not resolve**: TC7 and TC8 need a staging deploy; the staging pre-flight is owed with them. All twelve plan deviations are structural, so no behaviour decision is owed.
+- **Shaping minutes**: 0 (verify session).
+- **Ambiguity stops**: 0.
