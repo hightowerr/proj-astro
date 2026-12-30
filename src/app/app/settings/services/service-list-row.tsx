@@ -9,6 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 import type { ServiceRow, ShopContext } from "./types";
 
@@ -23,20 +24,25 @@ type ServiceListRowProps = {
   hasCalendarConnection: boolean;
 };
 
+/** The deposit a service charges, in the shop's currency (UC-8 BR-16, #240). */
+export function serviceDepositLabel(
+  serviceDepositCents: number | null,
+  shopContext: Pick<ShopContext, "defaultDepositCents" | "currency">
+): string {
+  if (serviceDepositCents !== null) return formatMoney(serviceDepositCents, shopContext.currency);
+  if (shopContext.defaultDepositCents !== null) {
+    return `Policy default (${formatMoney(shopContext.defaultDepositCents, shopContext.currency)})`;
+  }
+  return "Policy default";
+}
+
 type ServiceBadgeProps = {
   icon: string;
   label: string;
   tone: "default" | "hidden" | "inactive" | "virtual";
 };
 
-const currencyFormatter = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-});
 
-function formatCents(cents: number) {
-  return currencyFormatter.format(cents / 100);
-}
 
 function ServiceBadge({ icon, label, tone }: ServiceBadgeProps) {
   return (
@@ -73,12 +79,7 @@ export function ServiceListRow({
 }: ServiceListRowProps) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
 
-  const depositLabel =
-    service.depositAmountCents !== null
-      ? formatCents(service.depositAmountCents)
-      : shopContext.defaultDepositCents !== null
-        ? `Policy default (${formatCents(shopContext.defaultDepositCents)})`
-        : "Policy default";
+  const depositLabel = serviceDepositLabel(service.depositAmountCents, shopContext);
 
   const isVirtualDisconnected = service.isVirtual && !hasCalendarConnection;
   const hasAttentionState = service.isHidden || !service.isActive || isVirtualDisconnected;

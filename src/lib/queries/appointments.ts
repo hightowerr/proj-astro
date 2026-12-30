@@ -20,6 +20,7 @@ import {
   fetchCalendarEventsWithCache,
   filterSlotsForConflicts,
 } from "@/lib/google-calendar-cache";
+import { DEFAULT_SHOP_CURRENCY } from "@/lib/money";
 import {
   assignNoShowRisk,
   calculateNoShowScore,
@@ -55,7 +56,7 @@ import {
 import type Stripe from "stripe";
 
 const DEFAULT_PAYMENT_POLICY = {
-  currency: "GBP",
+  currency: DEFAULT_SHOP_CURRENCY,
   paymentMode: "deposit" as const,
   depositAmountCents: 2000,
 };

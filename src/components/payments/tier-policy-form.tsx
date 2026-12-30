@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useMemo, type ReactNode } from "react";
+import { DEFAULT_SHOP_CURRENCY, currencySymbol } from "@/lib/money";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -15,7 +16,7 @@ type TierPolicyFormProps = {
     excludeRiskFromOffers: boolean;
     excludeHighNoShowFromOffers: boolean;
     baseDepositAmountCents: number | null;
-    /** ISO-4217 currency code used for formatting. Defaults to "USD". */
+    /** ISO-4217 currency code used for formatting. Defaults to the shop default (GBP). */
     currency?: string;
     /** Base payment mode from the parent policy. Defaults to "deposit". */
     basePaymentMode?: "deposit" | "full_prepay" | "none";
@@ -57,27 +58,13 @@ const TIER_COLORS = {
   },
 } as const;
 
-const CURRENCY_SYMBOLS: Record<string, string> = {
-  USD: "$",
-  CAD: "$",
-  AUD: "$",
-  EUR: "\u20AC",
-  GBP: "\u00A3",
-  JPY: "\u00A5",
-  CNY: "\u00A5",
-  CHF: "CHF",
-  SEK: "kr",
-  NOK: "kr",
-  DKK: "kr",
-};
+// Currency symbols come from the money module (UC-8 BR-16, #240).
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-function currencySymbol(code: string): string {
-  return CURRENCY_SYMBOLS[code?.toUpperCase()] || code || "";
-}
+
 
 function formatMajor(cents: number | null, code: string): string {
   if (cents == null || isNaN(cents)) return "\u2014";
@@ -580,7 +567,7 @@ function CheckBox({
 // ---------------------------------------------------------------------------
 
 export function TierPolicyForm({ action, initial }: TierPolicyFormProps) {
-  const currency = initial.currency ?? "USD";
+  const currency = initial.currency ?? DEFAULT_SHOP_CURRENCY;
   const baseMode = initial.basePaymentMode ?? "deposit";
   const baseDepositAmountCents = initial.baseDepositAmountCents;
 

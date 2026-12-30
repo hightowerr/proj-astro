@@ -15,6 +15,8 @@ export type ShopContext = {
   slotMinutes: number;
   defaultBufferMinutes: 0 | 5 | 10;
   defaultDepositCents: number | null;
+  /** UC-8 BR-16: the shop policy's currency, or the default for a shop with none. */
+  currency: string;
   bookingBaseUrl: string;
 };
 

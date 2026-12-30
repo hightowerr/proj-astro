@@ -14,4 +14,4 @@ card shows $; a new shop's Payment policy page pre-selects GBP.
 
 | Use case | Status | Gate |
 |---|---|---|
-| UC-8 | Reviewed | V1: shape:pending |
+| UC-8 | Reviewed | V1: shape:approved |

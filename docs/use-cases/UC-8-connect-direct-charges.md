@@ -9,7 +9,7 @@
 
 **Spec EVOLUTION 2026-12-29 (#241, gates `shape:approved` 2026-12-29 by the owner):** step 6 reworded; flows 6a to 6d, BR-12 to BR-15, AC-132 to AC-140, TC7 and TC8 added. A payment no longer depends on the webhook alone.
 
-**Spec EVOLUTION 2026-12-30 (#240, gate `shape:pending`):** BR-16, BR-17, AC-141 to AC-147 and TC9 added. Every amount shows its record's currency, from one owner.
+**Spec EVOLUTION 2026-12-30 (#240, gate `shape:approved` 2026-12-30 by the owner):** BR-16, BR-17, AC-141 to AC-147 and TC9 added. Every amount shows its record's currency, from one owner.
 
 **Merged and deployed 2026-11-19** (`56b31f9`, production `proj-astro-qmk1j7lja`). **TC6 PASS 2026-11-20/21 (owner, live, shop `kicksnare`).** **PRODUCTION-COMPLETE — #151 CLOSED 2026-11-21.**
 

@@ -2,6 +2,8 @@
 
 ### Open
 
+- **`EventTypeList` has no callers (found 2026-12-30, #240).** `src/components/services/event-type-list.tsx` is not rendered anywhere; the services page uses `service-list-row.tsx`. #240 converted it to the money module so the guard covers all of `src/`. Decide: delete it.
+
 - **Full test runs wiped the staging database (fixed 2026-12-30; #239 still open).** `expire-offers/route.test.ts` ran `db.delete(shops)` and `db.delete(user)` before every test. The test database has been staging's since October, so every full run emptied staging: the cloned production shops, the #230 recorder shop and the TC1–TC3 data (`tc1-again`) all went that way. Fixed by scoping the test to its own rows, with a guard (`tests/anchored/no-unscoped-test-writes.test.ts`) that fails on any whole-table write. Staging is empty and needs a fresh merchant for the next human checks. #239 (separate test and staging databases) remains the real fix.
 
 - **Before `RATE_LIMIT_MODE=enforce`: the payment-status limiter needs an hourly window (#247, #241 RE-VERIFY F6).** Also two test nits from that report: in `uc-8-payment-sync.test.ts` AC-140 the "sweeps after it reads" message sits on the wrong assertion, and the appointments-page anchor is the first `Promise.all(`; AC-137 pins exactly one `onSuccess("confirmed")`, which a harmless refactor would break.

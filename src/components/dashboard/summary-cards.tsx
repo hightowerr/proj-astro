@@ -1,17 +1,14 @@
+import { formatMoney } from "@/lib/money";
 import type { DashboardMonthlyStats } from "@/types/dashboard";
 
 function formatCurrency(amountCents: number, currency: string): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(amountCents / 100);
+  return formatMoney(amountCents, currency, { wholeUnits: true });
 }
 
-function renderDepositsAtRisk(depositsAtRisk: Record<string, number>): string {
+function renderDepositsAtRisk(depositsAtRisk: Record<string, number>, shopCurrency: string): string {
   const entries = Object.entries(depositsAtRisk);
 
-  if (entries.length === 0) return formatCurrency(0, "USD");
+  if (entries.length === 0) return formatCurrency(0, shopCurrency);
 
   if (entries.length === 1) {
     const [currency, amountCents] = entries[0]!;
@@ -59,7 +56,7 @@ export function SummaryCards({
         </div>
         <h3 className="text-xs font-medium uppercase tracking-wider text-amber-700 mb-2">Deposits at Risk</h3>
         <p className="text-4xl font-extrabold tabular-nums text-amber-800">
-          {renderDepositsAtRisk(depositsAtRisk)}
+          {renderDepositsAtRisk(depositsAtRisk, monthlyStats.currency)}
         </p>
       </article>
 
@@ -72,13 +69,13 @@ export function SummaryCards({
           <div className="flex items-center justify-between">
             <span className="text-al-on-surface-variant">Retained</span>
             <span className="font-semibold text-green-700">
-              {formatCurrency(monthlyStats.depositsRetained, "USD")}
+              {formatCurrency(monthlyStats.depositsRetained, monthlyStats.currency)}
             </span>
           </div>
           <div className="flex items-center justify-between">
             <span className="text-al-on-surface-variant">Refunded</span>
             <span className="font-semibold text-red-600">
-              {formatCurrency(monthlyStats.refundsIssued, "USD")}
+              {formatCurrency(monthlyStats.refundsIssued, monthlyStats.currency)}
             </span>
           </div>
         </div>

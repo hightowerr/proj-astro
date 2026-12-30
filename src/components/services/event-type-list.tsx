@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { EventTypeForm } from "@/components/services/event-type-form";
+import { DEFAULT_SHOP_CURRENCY, formatMoney } from "@/lib/money";
 
 type EventTypeItem = {
   id: string;
@@ -20,10 +21,12 @@ type EventTypeListProps = {
   bookingBaseUrl: string;
   slotMinutes: number;
   updateAction: (id: string, formData: FormData) => Promise<void>;
+  /** UC-8 BR-16: the shop policy's currency. */
+  currency?: string;
 };
 
-const formatDeposit = (amountCents: number) =>
-  `Deposit override: $${(amountCents / 100).toFixed(2)}`;
+const formatDeposit = (amountCents: number, currency: string) =>
+  `Deposit override: ${formatMoney(amountCents, currency)}`;
 
 /** Status pill mapped to design system semantic tokens */
 function StatusPill({
@@ -66,6 +69,7 @@ export function EventTypeList({
   bookingBaseUrl,
   slotMinutes,
   updateAction,
+  currency = DEFAULT_SHOP_CURRENCY,
 }: EventTypeListProps) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
@@ -147,7 +151,7 @@ export function EventTypeList({
 
                 {eventType.depositAmountCents !== null ? (
                   <p className="text-sm" style={{ color: "var(--al-on-surface-variant)" }}>
-                    {formatDeposit(eventType.depositAmountCents)}
+                    {formatDeposit(eventType.depositAmountCents, currency)}
                   </p>
                 ) : null}
 

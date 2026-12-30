@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef, type CSSProperties } from "react";
+import { currencySymbol } from "@/lib/money";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -21,22 +22,10 @@ type PaymentMode = "deposit" | "full_prepay" | "none";
 /*  Constants                                                          */
 /* ------------------------------------------------------------------ */
 
-const CURRENCY_SYMBOLS: Record<string, string> = {
-  USD: "$",
-  CAD: "$",
-  AUD: "$",
-  EUR: "\u20AC",
-  GBP: "\u00A3",
-  JPY: "\u00A5",
-  CNY: "\u00A5",
-  CHF: "CHF",
-  SEK: "kr",
-  NOK: "kr",
-  DKK: "kr",
-};
+// Currency symbols come from the money module (UC-8 BR-16, #240).
 
 function getCurrencySymbol(code: string): string {
-  return CURRENCY_SYMBOLS[code.toUpperCase()] ?? code.toUpperCase();
+  return currencySymbol(code);
 }
 
 /* ------------------------------------------------------------------ */

@@ -37,3 +37,11 @@
 
 | # | Planned | Built | Why | Pattern reused |
 |---|---|---|---|---|
+| 1 | D4: `en-GB` gives `$20.00` | `en-GB` writes `US$20.00`; the module adds `currencyDisplay: "narrowSymbol"`, which gives `$20.00`, `£20.00`, `€20.00` as the gate stated | AC-143 and AC-145 caught the stated example being wrong; the fix delivers what the owner approved | — |
+| 2 | Files from the spike | AC-147 found two more: the dispute email's own formatter (listed in the plan, missed at first) and `conflict-row.tsx`, whose toast read "Refunded $X" (not in the spike); the conflicts action now returns the payment's currency | The guard ran over all of `src/` | guard-by-construction |
+| 3 | Refund message edited in the route | `src/lib/refund-message.ts`; the route calls it three times | A Next.js route file may export only its handlers, and AC-143 needs to call the message | extract-for-testability |
+| 4 | Services row formats inline | `serviceDepositLabel` exported from the row; the row calls it | AC-141 tests the label and pins the call (H10) | extract-for-testability |
+| 5 | — | `formatMoney(..., { wholeUnits: true })` for the dashboard, billing page and payments table | Those three showed whole units before | — |
+| 6 | — | The empty "deposits at risk" fallback also used `USD`; it now takes the shop currency | Found while converting `summary-cards.tsx` | — |
+| 7 | — | `EventTypeList` has no callers; converted anyway with a `currency` prop | The guard covers all of `src/`; the dead component is logged | — |
+| 8 | — | `src/lib/queries/__tests__/dashboard.test.ts` mock gains `query.shopPolicies` | `getMonthlyFinancialStats` now reads the policy currency | — |

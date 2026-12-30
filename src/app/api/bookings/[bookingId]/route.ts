@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { ensureManageToken } from "@/lib/manage-tokens";
+import { DEFAULT_SHOP_CURRENCY } from "@/lib/money";
 import { paymentStripeOptions } from "@/lib/payment-stripe-options";
 import { appointments, payments } from "@/lib/schema";
 import { getStripeClient, stripeIsMocked } from "@/lib/stripe";
@@ -140,7 +141,7 @@ export async function GET(
         }
       : null,
     amountCents: row.amountCents ?? 0,
-    currency: row.currency ?? "USD",
+    currency: row.currency ?? DEFAULT_SHOP_CURRENCY,
     paymentRequired: row.paymentRequired,
     clientSecret,
     stripeAccountId: row.stripeAccountId,

@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import { getCached } from "@/lib/cache";
 import { db } from "@/lib/db";
+import { DEFAULT_SHOP_CURRENCY } from "@/lib/money";
 import {
   appointmentEvents,
   appointments,
@@ -200,9 +201,15 @@ export async function getMonthlyFinancialStats(shopId: string): Promise<Dashboar
     )
     .groupBy(appointments.financialOutcome);
 
+  const policy = await db.query.shopPolicies.findFirst({
+    where: (table, { eq: whereEq }) => whereEq(table.shopId, shopId),
+    columns: { currency: true },
+  });
+
   return {
     depositsRetained: rows.find((row) => row.financialOutcome === "settled")?.total ?? 0,
     refundsIssued: rows.find((row) => row.financialOutcome === "refunded")?.total ?? 0,
+    currency: policy?.currency ?? DEFAULT_SHOP_CURRENCY,
   };
 }
 

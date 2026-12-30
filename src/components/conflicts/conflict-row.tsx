@@ -17,6 +17,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { formatMoney } from "@/lib/money";
 import type { ConflictWithDetails } from "@/lib/queries/calendar-conflicts";
 import { SeverityBadge } from "./severity-badge";
 
@@ -89,7 +90,9 @@ export function ConflictRow({ conflict, timezone }: ConflictRowProps) {
       setIsHidden(true);
 
       if (result.refunded && typeof result.amount === "number") {
-        toast.success(`Appointment cancelled. Refunded $${result.amount.toFixed(2)}`);
+        toast.success(
+          `Appointment cancelled. Refunded ${formatMoney(Math.round(result.amount * 100), result.currency)}`
+        );
       } else {
         toast.success("Appointment cancelled");
       }

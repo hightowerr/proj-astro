@@ -17,7 +17,8 @@
 | `settings/services/service-list-row.tsx:32-34` | hard-coded `USD` formatter | wrong — #240 symptom |
 | `components/dashboard/summary-cards.tsx:14,75,81` | hard-coded `"USD"` | wrong — #240 symptom |
 | `api/manage/[token]/cancel/route.ts:280,299,416` | literal `$` in "Refunded $X to your card" | wrong — customer-facing |
-| `components/services/event-type-list.tsx:26` | literal `$` in "Deposit override" | wrong |
+| `components/services/event-type-list.tsx:26` | literal `$` in "Deposit override" | wrong (component has no callers) |
+| `components/conflicts/conflict-row.tsx:92` | literal `$` in the merchant toast "Refunded $X" | wrong — **missed by this spike, found by AC-147 at IMPLEMENT** |
 | `components/appointments/payment-card.tsx:37-39` | `formatGBP`, literal `£` | wrong for a non-GBP shop |
 | `components/payments/payment-policy-form.tsx`, `tier-policy-form.tsx` | own symbol maps; tier form defaults to `USD` | duplicated; wrong default |
 | `settings/billing/page.tsx:109`, `api/bookings/[bookingId]/route.ts:143`, `manage/[token]/page.tsx:147,155` | record currency, falling back to `"USD"` | wrong fallback |

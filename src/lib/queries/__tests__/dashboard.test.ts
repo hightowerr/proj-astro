@@ -80,6 +80,8 @@ const {
 vi.mock("@/lib/db", () => ({
   db: {
     select: selectMock,
+    // #240: monthly stats carry the shop policy's currency.
+    query: { shopPolicies: { findFirst: vi.fn(async () => ({ currency: "GBP" })) } },
   },
 }));
 
@@ -135,6 +137,7 @@ describe("dashboard queries", () => {
     expect(result).toEqual({
       depositsRetained: 12000,
       refundsIssued: 3000,
+      currency: "GBP",
     });
     expect(groupByMock).toHaveBeenCalledOnce();
   });

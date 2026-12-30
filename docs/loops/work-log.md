@@ -2893,3 +2893,10 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Result**: 17 formatting files classified; two currency defaults disagree and one can be saved; no amount defect. Owner chose Shape B.
 - **Unresolved**: gate; D4 and D5 ride on it.
 - **Ambiguity stops**: 1 (shape, answered through the Siapno framing).
+
+## [2026-12-30 10:09] implement | money-display (#240) wave 1 — IMPLEMENTED, VERIFY owed
+
+- **Picked up**: V1 after the owner approved the gate with D4 and D5. Wave base `01717f2`.
+- **Result**: one money module; all formatters, defaults and fallbacks on it; AC-141 to AC-147 pass; full suite 920/922.
+- **Found**: `en-GB` writes US$ (fixed with the narrow symbol); the guard found the conflict toast and the dispute email; `EventTypeList` is dead.
+- **Ambiguity stops**: 0.

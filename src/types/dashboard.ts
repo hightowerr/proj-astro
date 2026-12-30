@@ -20,6 +20,8 @@ export interface DashboardAppointment {
 export interface DashboardMonthlyStats {
   depositsRetained: number;
   refundsIssued: number;
+  /** UC-8 BR-16: the shop policy's currency (decision D5). */
+  currency: string;
 }
 
 export interface DashboardTierDistribution {
