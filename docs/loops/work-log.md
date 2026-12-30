@@ -2820,3 +2820,62 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Key learning**: a guarantee about locking must be tested on the real database and connection mode, not a mocked answer.
 - **Unresolved**: owner merge; TC5 on production after deploy.
 - **Ambiguity stops**: 0.
+
+## [2026-12-29 14:07] shape | payment-sync (#241) — SHAPE complete, gates pending
+
+- **Picked up**: #241, "deposit paid" shown before ShowUp records the payment.
+- **Result**: the webhook is the only booking path; Reconcile differs from it. Owner chose B + C (mental models) and a daily-plus-dashboard sweep (Hobby plan).
+- **Unresolved**: gates for V1 and V2; decisions D3 to D8 ride on them.
+- **Ambiguity stops**: 2 (shape, sweep trigger; both answered by the owner).
+
+## [2026-12-29 14:59] implement | payment-sync (#241) wave 1 — V1 IMPLEMENTED
+
+- **Picked up**: V1 after the owner approved both gates with D3 to D8. Wave base `89f2839`.
+- **Result**: one sync module over the webhook handler; late-success refund for every path; daily job and dashboard sweep; Reconcile through the module. AC-132 to AC-136 and AC-140 pass; full suite 903/905.
+- **Found**: the Reconcile button has no click handler; logged.
+- **Ambiguity stops**: 0.
+
+## [2026-12-29 15:04] implement | payment-sync (#241) wave 2 — V2 IMPLEMENTED, VERIFY owed
+
+- **Picked up**: V2 after V1 (`33950b6`).
+- **Result**: return-check route, bounded wait and honest copy; the resume path asks ShowUp once. AC-137 to AC-139 pass; full suite 907/909.
+- **Deviations**: 5 structural, 0 behaviour.
+- **Unresolved**: VERIFY for V1 and V2 in a fresh session; TC7 and TC8 on staging after deploy.
+- **Ambiguity stops**: 0.
+
+## [2026-12-29 15:40] verify | payment-sync (#241) V1 and V2 — PASS WITH FLAGS
+
+- **Picked up**: `docs/shaping/payment-sync/verify-prompt.md` at `12f7daf`, wave base `89f2839`, fresh session, no implementing context.
+- **Result**: AC-132 to AC-140 exit 0 and each selects one test. `pnpm check` 0 errors with the 2 known warnings, `pnpm test:anchored` 20 files and 174 tests, `pnpm vitest run` 907/909 with the two failures reproduced on `origin/master`, `BASE=89f2839 pnpm blocklist` pass over the wave's 2 commits. Mutations 1, 2, 3, 5, 6, 7 discriminate; mutation 4 does not (F2) and mutation 8 does not (F3). Seven adversarial checks pass; an eighth, added here, failed and is F1.
+- **Found**: F1 the return check counts against the booking-create IP limit, proved `200×5` then `429×5` under `RATE_LIMIT_MODE=enforce`; F2 AC-136 leaves the outer `sweepShopOnPageLoad` guard unpinned; F3 no test imports `booking-form.tsx`, so restoring the #241 defect at the call site turns nothing red; F4 the criteria-isolation guard cannot see single-quoted test names, so AC-137 and AC-139 escape it; F5 a lost `payment_intent.payment_failed` is still unrecoverable (V1 deviation 7 owns it).
+- **Could not resolve**: TC7 and TC8 need a staging deploy; the staging pre-flight is owed with them. All twelve plan deviations are structural, so no behaviour decision is owed.
+- **Shaping minutes**: 0 (verify session).
+- **Ambiguity stops**: 0.
+
+## [2026-12-29 15:39] drift audit | payment-sync (#241) — narrow RE-VERIFY owed
+
+- **Picked up**: VERIFY PASS WITH FLAGS at `12f7daf`, flags F1 to F5.
+- **Result**: 17 divergences, 4 SHORTCUT (24 percent). F1 to F4 fixed; F5 to #246. Full suite 909/911.
+- **Key finding**: the poll would have spent the customer's booking rate-limit budget once enforce mode is on.
+- **Ambiguity stops**: 0.
+
+## [2026-12-29 16:05] re-verify | payment-sync (#241) V1 and V2 at `ac15b08` — PASS
+
+- **Picked up**: the narrow RE-VERIFY owed after DRIFT AUDIT. Ran `docs/shaping/payment-sync/verify-prompt.md` in a fresh session with no implementing context (rule 1). Head `ac15b08`, wave base `89f2839`.
+- **Method**: every check ran from a git-archive export of `ac15b08` in the scratchpad, with its own `.git`, an alternates pointer for history, `origin` as a local path (the blocklist script fetches it), and symlinked `node_modules` and env files. A second export took the mutations and probes. The worktree and both exports read clean throughout.
+- **Result**: AC-132 to AC-140 each exit 0 and each selects one test. Four gates pass: `pnpm check` 0 errors with the 2 known warnings, anchored 174/174 across 20 files, full suite 909/911 with the two known failures, blocklist pass over the wave's 5 commits.
+- **Discrimination**: all 8 prescribed mutations now discriminate. Mutation 4 turns AC-136 red (was green, F2) and mutation 8 turns AC-137 red (was green everywhere, F3). Five verifier-added mutations test the DRIFT AUDIT's own new assertions — the extra immediate confirm, the dropped resume check, both pages' sweep order, and a single-quoted name collision — and all five discriminate, so no fix is an unevidenced claim.
+- **Flags closed**: F1 (ten polls return ten 200s under `RATE_LIMIT_MODE=enforce` against the real Upstash store, the counter reads 10 so the limiter did not fail open, and both booking keys stay null), F2, F3, F4 (the collision is caught with the new regex and was invisible with the old one), F5 (issue #246 is open).
+- **Found, F6**: the new `rl:paystatus:ip` counter is one window, 30 a minute, where the guard it replaced also held 20 an hour. In enforce mode the ceiling on the route rose from 20 to 1 800 calls an hour, and each poll of a not-yet-booked booking calls `paymentIntents.retrieve`. One booking, an unguessable uuid, and enforce mode is still off, so this is advisory, not the BR-13 defect F1 was. **DRIFT AUDIT owes a ruling.** Two notes below flag level: AC-140's custom failure message sits on the wrong assertion, and AC-137's count of one `onSuccess("confirmed")` will age badly.
+- **Friction**: three full-suite runs were needed. The first two carried extra failures that all traced to `connect ENETUNREACH ... :5432` reaching Neon from WSL, and each file passed alone; the third reported zero such lines and the clean 909/911.
+- **Could not resolve**: TC7 and TC8 need a staging deploy, with the pre-flight owed first. BLOCKED.
+- **Report**: `docs/shaping/payment-sync/verify.md` (RE-VERIFY section).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-12-29 16:06] retro | payment-sync (#241) — LOOP COMPLETE on the code
+
+- **Picked up**: RE-VERIFY PASS at `ac15b08`; F6 to #247.
+- **Result**: invariant 45 and the booking flow updated; the Cron Schedule table now twelve jobs with lease names; 1 pattern, 3 friction, H10 and H11.
+- **Key learning**: a pull backup for a webhook must share the webhook's code and a guarded transition, or it becomes a second, different implementation.
+- **Unresolved**: owner merge; staging pre-flight, TC7, TC8; #246, #247.
+- **Ambiguity stops**: 0.

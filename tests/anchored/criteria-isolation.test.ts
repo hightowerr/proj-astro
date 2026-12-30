@@ -30,14 +30,15 @@ const fullTestNames = (source: string): string[] => {
   const names: string[] = [];
   let suite = "";
   for (const line of source.split("\n")) {
-    const openSuite = /^\s*describe\(\s*"([^"]+)"/.exec(line);
-    if (openSuite?.[1]) {
-      suite = openSuite[1];
+    // Either quote: a name that contains a double-quoted phrase is single-quoted (#241 VERIFY F4).
+    const openSuite = /^\s*describe\(\s*(["'])(.+?)\1/.exec(line);
+    if (openSuite?.[2]) {
+      suite = openSuite[2];
       continue;
     }
-    const test = /^\s*it\(\s*"([^"]+)"/.exec(line);
-    if (test?.[1]) {
-      names.push(`${suite} > ${test[1]}`);
+    const test = /^\s*it\(\s*(["'])(.+?)\1/.exec(line);
+    if (test?.[2]) {
+      names.push(`${suite} > ${test[2]}`);
     }
   }
   return names;

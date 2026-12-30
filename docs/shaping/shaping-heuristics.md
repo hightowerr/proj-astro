@@ -108,3 +108,24 @@ VERIFY F4 listed five files with a dead parameter; the drift fix edited those fi
 sixth. H6 applies to the drift audit as well as to the spike.
 
 **The test**: before closing a flag, rerun the grep that would find the defect and classify every hit.
+
+## H10 — Pin the call site of an extracted helper
+
+**Added**: 2026-12-29, from payment-sync (#241).
+
+`waitForBooking` and the message component were extracted so criteria could test them. The booking form that
+calls them was not pinned, and restoring the defect there left every test green (VERIFY F3).
+
+**The test**: for each helper extracted for testability, one criterion asserts the production call site,
+by rendering it or by a source assertion in the house style.
+
+## H11 — Check a new caller's rate against every window of a shared limiter
+
+**Added**: 2026-12-29, from payment-sync (#241).
+
+A once-a-second poll was put behind a limiter of 5 a minute and 20 an hour, and would have spent the
+customer's booking budget once enforce mode was on (VERIFY F1). Its replacement then dropped the hourly
+window (RE-VERIFY F6, #247).
+
+**The test**: list the new caller's worst-case requests per window, compare with each window of the limiter,
+and give it its own counter when it is a different kind of call.

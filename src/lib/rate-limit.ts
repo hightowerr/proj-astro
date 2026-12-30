@@ -105,3 +105,23 @@ export async function checkBookingRateLimit(
   }
   return { ok: true, retryAfter: 0 };
 }
+
+/**
+ * The booking page's payment-status poll (#241, VERIFY F1) has its own counter, so it
+ * never spends the Customer's booking-create budget. One payment polls up to eleven
+ * times in ten seconds; 30 a minute per IP leaves room for a few payments at once on
+ * a shared connection. Same mode as the booking guard: "log" records, "enforce" refuses.
+ */
+export const PAYMENT_STATUS_RATE_LIMIT: Window = { max: 30, windowSeconds: 60 };
+
+export async function checkPaymentStatusRateLimit(req: Request): Promise<RateResult> {
+  const ip = clientIp(req);
+  const { max, windowSeconds } = PAYMENT_STATUS_RATE_LIMIT;
+  const result = await rateLimit(`rl:paystatus:ip:${ip}:${windowSeconds}`, max, windowSeconds);
+  if (result.ok) {
+    return result;
+  }
+  const mode = getRateLimitMode();
+  console.warn("[rate-limit] payment-status would-block", { mode, ip, retryAfter: result.retryAfter });
+  return mode === "enforce" ? result : { ok: true, retryAfter: 0 };
+}

@@ -1,0 +1,5 @@
+- Date: 2026-12-29
+- Spec: payment-sync (UC-8, #241), SHAPE
+- Description: The shape defaulted to a 15-minute sweep before checking the plan; Vercel Hobby runs each cron at most once a day.
+- Root cause: CODEBASE
+- Suggested fix: The architecture context's Cron Schedule now states the Hobby limit; check it before proposing any schedule.

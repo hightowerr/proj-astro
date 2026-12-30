@@ -1,0 +1,7 @@
+- Pattern name: Pull backup for a push event
+- Problem it solves: A state change that arrives only by webhook is lost silently when delivery fails or the signing secret drifts.
+- Solution: Give the receiver a pull path that asks the provider for the current state and applies it through the push handler's own code, triggered by the user's return, a schedule and the operator's page; a guarded transition makes whichever path arrives first the only one with side effects. `src/lib/payment-sync.ts`.
+- First used in: payment-sync V1 (UC-8, #241).
+- Used in: payment-sync V1 and V2 (UC-8, #241) — first use.
+- Reusable? YES — any provider webhook that drives a state change (Stripe, Twilio status callbacks, calendar push).
+- Promoted to: none
