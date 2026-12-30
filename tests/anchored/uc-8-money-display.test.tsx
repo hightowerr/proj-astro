@@ -1,7 +1,7 @@
 // @vitest-environment node
 // Anchored test for UC-8 money display (#240), AC-141 to AC-147.
 //
-// AC-141 to AC-145 render or call the real display code with a GBP shop or a USD payment and
+// AC-141 to AC-145 (AC-144 retired) render or call the real display code with a GBP shop or a USD payment and
 // assert the text a Merchant or Customer reads; each also pins its production call site (H10).
 // AC-146 pins the one default. AC-147 is the merge-time guard over all of src/.
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -11,7 +11,6 @@ import { describe, expect, it } from "vitest";
 import { serviceDepositLabel } from "@/app/app/settings/services/service-list-row";
 import { resolvePayoutDisplay } from "@/components/appointments/payment-card";
 import { SummaryCards } from "@/components/dashboard/summary-cards";
-import { EventTypeList } from "@/components/services/event-type-list";
 import { DEFAULT_SHOP_CURRENCY } from "@/lib/money";
 import { refundMessage } from "@/lib/refund-message";
 
@@ -40,15 +39,32 @@ describe("UC-8 money display (#240)", () => {
         totalUpcoming={0}
         highRiskCustomerCount={0}
         depositsAtRisk={{}}
-        monthlyStats={{ depositsRetained: 2000, refundsIssued: 500, currency: "GBP" }}
+        monthlyStats={{ depositsRetained: { GBP: 2000 }, refundsIssued: { GBP: 500 }, currency: "GBP" }}
       />
     );
 
     expect(markup).toContain("£20");
     expect(markup).toContain("£5");
     expect(markup).not.toMatch(/\$\d/);
-    // The monthly stats carry the shop policy's currency (decision D5).
-    expect(read("src/lib/queries/dashboard.ts")).toContain("currency: policy?.currency ?? DEFAULT_SHOP_CURRENCY");
+
+    // A shop that moved from GBP to EUR: each payment keeps its own currency, never summed across
+    // (decision D5, #240 F3). The shop's currency comes first.
+    const mixed = renderToStaticMarkup(
+      <SummaryCards
+        totalUpcoming={0}
+        highRiskCustomerCount={0}
+        depositsAtRisk={{}}
+        monthlyStats={{ depositsRetained: { GBP: 1000, EUR: 2000 }, refundsIssued: {}, currency: "EUR" }}
+      />
+    );
+    expect(mixed).toContain("€20 · £10");
+    expect(mixed).toContain("€0");
+    expect(mixed).not.toContain("€30");
+
+    // The query groups by the payment's currency; an empty month shows the policy's (D5).
+    const query = read("src/lib/queries/dashboard.ts");
+    expect(query).toContain(".groupBy(appointments.financialOutcome, payments.currency)");
+    expect(query).toContain("currency: policy?.currency ?? DEFAULT_SHOP_CURRENCY");
   });
 
   it("AC-143 Customer receives the refund message in the payment's currency", () => {
@@ -58,33 +74,6 @@ describe("UC-8 money display (#240)", () => {
     const route = read("src/app/api/manage/[token]/cancel/route.ts");
     expect(route.match(/refundMessage\(/g) ?? []).toHaveLength(3);
     expect(route).not.toMatch(/Refunded \$\$\{/);
-  });
-
-  it("AC-144 Merchant sees a service's deposit override in the shop's currency", () => {
-    const markup = renderToStaticMarkup(
-      <EventTypeList
-        eventTypes={[
-          {
-            id: "svc-1",
-            name: "Trim",
-            description: null,
-            durationMinutes: 60,
-            bufferMinutes: null,
-            depositAmountCents: 1000,
-            isHidden: false,
-            isActive: true,
-            isDefault: false,
-          },
-        ]}
-        bookingBaseUrl="https://showup.dev/book/x"
-        slotMinutes={60}
-        updateAction={async () => undefined}
-        currency="GBP"
-      />
-    );
-
-    expect(markup).toContain("Deposit override: £10.00");
-    expect(markup).not.toContain("$10.00");
   });
 
   it("AC-145 Merchant sees a payment card's amount in the payment's currency", () => {
@@ -117,13 +106,27 @@ describe("UC-8 money display (#240)", () => {
     const sources = walk(path.join(process.cwd(), "src"))
       .filter((file) => /\.(ts|tsx)$/.test(file))
       .filter((file) => !/\.(test|spec)\.tsx?$/.test(file) && !/[\\/]__tests__[\\/]/.test(file))
-      .filter((file) => !file.endsWith(path.join("src", "lib", "money.ts")));
+      .filter((file) => !file.endsWith(path.join("src", "lib", "money.ts")))
+      // ShowUp's own Pro subscription price (#167), not a shop's money: its currency comes from the
+      // Stripe price. Exempt until it moves onto the money module (current-issues, #240 FIX).
+      .filter((file) => !file.endsWith(path.join("app", "billing", "subscribe", "pricing-card.tsx")));
 
-    const rules: Array<[string, RegExp]> = [
-      ["its own currency formatter", /style:\s*["']currency["']/],
-      ["a currency code literal", /\b(?:currency\s*:|\?\?)\s*["'](?:USD|GBP|EUR)["']/],
-      ["a currency symbol before an interpolated amount", /[$£€]\$\{/],
+    // Each rule carries a sample it must catch, so a rule that stops matching fails here (#240 F2).
+    const rules: Array<[string, RegExp, string]> = [
+      ["its own currency formatter", /style:\s*["']currency["']/, `{ style: "currency" }`],
+      [
+        "a currency code literal",
+        /(?:currency\s*:|\?\?|\|\||(?<![=!<>])=|useState(?:<[^>]*>)?\()\s*["'](?:USD|GBP|EUR)["']/i,
+        `currency || "USD"`,
+      ],
+      ["a currency symbol before an interpolated amount", /[$£€]\$\{/, "`Refunded $${amount}`"],
+      ["an escaped currency symbol before an interpolated amount", /\\u(?:00A3|20AC|0024)\$\{/i, "`\\u00A3${amount}`"],
+      ["a currency symbol joined with +", /["'`][£€$]["'`]\s*\+|\+\s*["'`][£€$]["'`]/, `"£" + amount`],
+      ["a symbol variable before an amount", /\$\{\s*\w*sym(?:bol)?\w*\s*\}(?:\$\{|\d)/i, "`${symbol}${n}`"],
     ];
+    for (const [what, pattern, sample] of rules) {
+      expect(pattern.test(sample), `rule "${what}" must catch ${sample}`).toBe(true);
+    }
     const offences = sources.flatMap((file) => {
       const source = readFileSync(file, "utf-8");
       return rules

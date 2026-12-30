@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { getClientEnv } from "@/lib/env";
 import { getMccForBusinessType } from "@/lib/mcc-mapping";
+import { DEFAULT_SHOP_CURRENCY } from "@/lib/money";
 import { getShopByOwnerId } from "@/lib/queries/shops";
 import { shops } from "@/lib/schema";
 import { requireAuth } from "@/lib/session";
@@ -43,7 +44,7 @@ export async function POST() {
           requirement_collection: "stripe",
         },
         country: "GB",
-        default_currency: "gbp",
+        default_currency: DEFAULT_SHOP_CURRENCY.toLowerCase(),
         metadata: { shopId: shop.id, shopSlug: shop.slug },
         capabilities: {
           card_payments: { requested: true },

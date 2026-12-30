@@ -18,6 +18,16 @@ function renderDepositsAtRisk(depositsAtRisk: Record<string, number>, shopCurren
   return "Multiple currencies";
 }
 
+/** One total per currency, the shop's first: "£20" or "£20 · €10" (D5, #240 F3). */
+function renderPerCurrency(totals: Record<string, number>, shopCurrency: string): string {
+  const entries = Object.entries(totals);
+  if (entries.length === 0) return formatCurrency(0, shopCurrency);
+  return entries
+    .sort(([a], [b]) => (a === shopCurrency ? -1 : b === shopCurrency ? 1 : a.localeCompare(b)))
+    .map(([currency, amountCents]) => formatCurrency(amountCents, currency))
+    .join(" \u00B7 ");
+}
+
 interface SummaryCardsProps {
   totalUpcoming: number;
   highRiskCustomerCount: number;
@@ -69,13 +79,13 @@ export function SummaryCards({
           <div className="flex items-center justify-between">
             <span className="text-al-on-surface-variant">Retained</span>
             <span className="font-semibold text-green-700">
-              {formatCurrency(monthlyStats.depositsRetained, monthlyStats.currency)}
+              {renderPerCurrency(monthlyStats.depositsRetained, monthlyStats.currency)}
             </span>
           </div>
           <div className="flex items-center justify-between">
             <span className="text-al-on-surface-variant">Refunded</span>
             <span className="font-semibold text-red-600">
-              {formatCurrency(monthlyStats.refundsIssued, monthlyStats.currency)}
+              {renderPerCurrency(monthlyStats.refundsIssued, monthlyStats.currency)}
             </span>
           </div>
         </div>

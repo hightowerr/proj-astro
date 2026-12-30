@@ -43,9 +43,13 @@ export function formatMoney(
   currency: string | null | undefined,
   options: { wholeUnits?: boolean } = {}
 ): string {
-  return formatterFor(currency || DEFAULT_SHOP_CURRENCY, options.wholeUnits ?? false).format(
-    amountMinor / 100
-  );
+  const code = currency || DEFAULT_SHOP_CURRENCY;
+  // A code still being typed on the Payment policy page ("EU") would make Intl throw; show the
+  // bare amount until it is three letters (#240 FIX).
+  if (!/^[A-Za-z]{3}$/.test(code)) {
+    return (amountMinor / 100).toFixed(options.wholeUnits ? 0 : 2);
+  }
+  return formatterFor(code, options.wholeUnits ?? false).format(amountMinor / 100);
 }
 
 /** Symbols for the Payment policy currency picker and its examples. */

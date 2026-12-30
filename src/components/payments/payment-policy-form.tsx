@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef, type CSSProperties } from "react";
-import { currencySymbol } from "@/lib/money";
+import { currencySymbol, formatMoney } from "@/lib/money";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -41,7 +41,7 @@ type ModeMeta = {
   noteIcon: string;
   noteText: string;
   previewUnit: string;
-  amountHelper: (symbol: string, code: string) => string;
+  amountHelper: (code: string) => string;
 };
 
 function modeMeta(mode: PaymentMode): ModeMeta {
@@ -57,8 +57,8 @@ function modeMeta(mode: PaymentMode): ModeMeta {
         noteIcon: "lightbulb",
         noteText:
           "The deposit is **held** when the customer books and applied toward the final invoice. The balance is settled at the appointment.",
-        amountHelper: (symbol, code) =>
-          `Held when booking. Example: ${symbol}20.00 = 20 ${code}.`,
+        amountHelper: (code) =>
+          `Held when booking. Example: ${formatMoney(2000, code)} = 20 ${code}.`,
       };
     case "full_prepay":
       return {
@@ -391,10 +391,7 @@ export function PaymentPolicyForm({ action, initial }: PaymentPolicyFormProps) {
   const showAmount = paymentMode !== "none";
 
   /* Format preview amount */
-  const previewAmount =
-    amountCents > 0
-      ? `${symbol}${(amountCents / 100).toFixed(2)}`
-      : `${symbol}0.00`;
+  const previewAmount = formatMoney(Math.max(amountCents, 0), currencyUpper);
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} style={sheetStyle}>
@@ -773,7 +770,7 @@ export function PaymentPolicyForm({ action, initial }: PaymentPolicyFormProps) {
                 </span>
               </div>
               <p style={helperStyle}>
-                {meta.amountHelper(symbol, currencyUpper)}
+                {meta.amountHelper(currencyUpper)}
               </p>
             </div>
 

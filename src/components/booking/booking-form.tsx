@@ -25,7 +25,7 @@ import {
 import { BookingPrivacyNotice } from "@/components/legal/booking-privacy-notice";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { formatMoney } from "@/lib/money";
+import { DEFAULT_SHOP_CURRENCY, formatMoney } from "@/lib/money";
 import type { CancellationResponse } from "@/types/cancellation";
 
 type Slot = { startsAt: string; endsAt: string };
@@ -491,7 +491,7 @@ export function BookingForm({
   const [resumeLoading, setResumeLoading] = useState(false);
   const [resumeFailed, setResumeFailed] = useState(false);
   const [paymentAmountCents, setPaymentAmountCents] = useState(0);
-  const [paymentCurrency, setPaymentCurrency] = useState("GBP");
+  const [paymentCurrency, setPaymentCurrency] = useState<string>(DEFAULT_SHOP_CURRENCY);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");

@@ -848,7 +848,7 @@ export const createAppointment = async (input: {
       let policyVersion: typeof policyVersions.$inferSelect | null = null;
       let paymentRequired = false;
       let amountCents = 0;
-      let currency = "GBP";
+      let currency: string = DEFAULT_SHOP_CURRENCY;
 
       // UC-9 (#164): every booking carries a policy version, paid or not. The
       // manage page joins policyVersions for the cancellation terms and calls

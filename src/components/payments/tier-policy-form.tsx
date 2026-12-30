@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useMemo, type ReactNode } from "react";
-import { DEFAULT_SHOP_CURRENCY, currencySymbol } from "@/lib/money";
+import { DEFAULT_SHOP_CURRENCY, formatMoney } from "@/lib/money";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -68,9 +68,7 @@ const TIER_COLORS = {
 
 function formatMajor(cents: number | null, code: string): string {
   if (cents == null || isNaN(cents)) return "\u2014";
-  const sym = currencySymbol(code);
-  const n = (cents / 100).toFixed(2);
-  return code === "JPY" ? `${sym}${Math.round(cents / 100)}` : `${sym}${n}`;
+  return formatMoney(cents, code);
 }
 
 // ---------------------------------------------------------------------------

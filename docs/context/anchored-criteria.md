@@ -223,7 +223,7 @@ is covered by Human Checks TC1 and TC2.
 | AC-141 | Merchant sees the services list's deposits in the shop's currency. | #240 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-141"` |
 | AC-142 | Merchant sees the dashboard's retained and refunded money in the shop's currency. | #240 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-142"` |
 | AC-143 | Customer receives the refund message in the payment's currency. | #240 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-143"` |
-| AC-144 | Merchant sees a service's deposit override in the shop's currency. | #240 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-144"` |
+| ~~AC-144~~ | Retired by #240 FIX: it rendered `EventTypeList`, which had no callers, so it proved nothing a Merchant reads. The component is deleted; AC-141 covers the live deposit override. | #240 V1 (UC-8) | — |
 | AC-145 | Merchant sees a payment card's amount in the payment's currency. | #240 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-145"` |
 | AC-146 | System pre-selects GBP on the Payment policy page for a shop with no policy, as the first booking does. | #240 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-146"` |
 | AC-147 | System formats every amount through the money module, with no currency literal or symbol elsewhere. | #240 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-147"` |

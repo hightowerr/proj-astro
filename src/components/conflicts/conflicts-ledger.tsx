@@ -8,6 +8,7 @@ import {
   cancelAppointmentFromConflict,
   dismissConflictAction,
 } from "@/app/app/conflicts/actions";
+import { formatMoney } from "@/lib/money";
 
 type SerializedConflict = {
   id: string;
@@ -162,7 +163,7 @@ export function ConflictsLedger({ conflicts, timezone: _timezone }: ConflictsLed
       setHidden((prev) => new Set([...prev, c.id]));
       if (result.refunded && typeof result.amount === "number") {
         toast.success(
-          `Cancelled. Refunded \u00A3${result.amount.toFixed(2)} to ${c.customerName.split(" ")[0]}.`
+          `Cancelled. Refunded ${formatMoney(Math.round(result.amount * 100), result.currency)} to ${c.customerName.split(" ")[0]}.`
         );
       } else {
         toast.success(`Appointment cancelled for ${c.customerName.split(" ")[0]}.`);
