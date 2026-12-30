@@ -130,6 +130,8 @@ describe("UC-8 money display (#240)", () => {
       ["a currency symbol before an interpolated amount", /[$£€]\$\{/, "`Refunded $${amount}`"],
       ["an escaped currency symbol before an interpolated amount", /\\u(?:00A3|20AC|0024)\$\{/i, "`\\u00A3${amount}`"],
       ["a currency symbol joined with +", /["'`][£€$]["'`]\s*\+|\+\s*["'`][£€$]["'`]/, `"£" + amount`],
+      // JSX text, the usual TSX idiom: <>£{amount}</> (#240 RE-VERIFY R1).
+      ["a currency symbol before a JSX expression", /[£€]\{/, "<>£{(cents / 100).toFixed(2)}</>"],
       ["a symbol variable before an amount", /\$\{[^}]*sym(?:bol)?[^}]*\}(?:\$\{|\d)/i, "`${currencySymbol(code)}${n}`"],
     ];
     for (const [what, pattern, sample] of rules) {
