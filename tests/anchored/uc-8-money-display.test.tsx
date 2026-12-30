@@ -14,6 +14,11 @@ import { SummaryCards } from "@/components/dashboard/summary-cards";
 import { DEFAULT_SHOP_CURRENCY } from "@/lib/money";
 import { refundMessage } from "@/lib/refund-message";
 
+const PRO_PRICE_DISPLAYS = [
+  "src/app/app/billing/subscribe/pricing-card.tsx",
+  "src/components/landing/pricing-section.tsx",
+];
+
 const read = (file: string) => readFileSync(path.join(process.cwd(), file), "utf-8");
 
 describe("UC-8 money display (#240)", () => {
@@ -108,8 +113,11 @@ describe("UC-8 money display (#240)", () => {
       .filter((file) => !/\.(test|spec)\.tsx?$/.test(file) && !/[\\/]__tests__[\\/]/.test(file))
       .filter((file) => !file.endsWith(path.join("src", "lib", "money.ts")))
       // ShowUp's own Pro subscription price (#167), not a shop's money: its currency comes from the
-      // Stripe price. Exempt until it moves onto the money module (current-issues, #240 FIX).
-      .filter((file) => !file.endsWith(path.join("app", "billing", "subscribe", "pricing-card.tsx")));
+      // Stripe price. Exempt by name until it moves onto the money module (current-issues, #240 FIX).
+      .filter(
+        (file) =>
+          !PRO_PRICE_DISPLAYS.some((exempt) => file.endsWith(path.join(...exempt.split("/"))))
+      );
 
     // Each rule carries a sample it must catch, so a rule that stops matching fails here (#240 F2).
     const rules: Array<[string, RegExp, string]> = [
@@ -122,7 +130,7 @@ describe("UC-8 money display (#240)", () => {
       ["a currency symbol before an interpolated amount", /[$£€]\$\{/, "`Refunded $${amount}`"],
       ["an escaped currency symbol before an interpolated amount", /\\u(?:00A3|20AC|0024)\$\{/i, "`\\u00A3${amount}`"],
       ["a currency symbol joined with +", /["'`][£€$]["'`]\s*\+|\+\s*["'`][£€$]["'`]/, `"£" + amount`],
-      ["a symbol variable before an amount", /\$\{\s*\w*sym(?:bol)?\w*\s*\}(?:\$\{|\d)/i, "`${symbol}${n}`"],
+      ["a symbol variable before an amount", /\$\{[^}]*sym(?:bol)?[^}]*\}(?:\$\{|\d)/i, "`${currencySymbol(code)}${n}`"],
     ];
     for (const [what, pattern, sample] of rules) {
       expect(pattern.test(sample), `rule "${what}" must catch ${sample}`).toBe(true);
