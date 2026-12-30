@@ -25,6 +25,7 @@ import {
 import { BookingPrivacyNotice } from "@/components/legal/booking-privacy-notice";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DEFAULT_SHOP_CURRENCY, formatMoney } from "@/lib/money";
 import type { CancellationResponse } from "@/types/cancellation";
 
 type Slot = { startsAt: string; endsAt: string };
@@ -130,12 +131,8 @@ const logBookingDiagnostic = (
   }
 };
 
-const formatCurrency = (amountCents: number, currency: string) => {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: currency.toUpperCase(),
-  }).format(amountCents / 100);
-};
+const formatCurrency = (amountCents: number, currency: string) =>
+  formatMoney(amountCents, currency);
 
 // Stripe Elements appearance — Atelier Light theme.
 // CSS variables cannot be used here (Stripe runs in a sandboxed iframe).
@@ -494,7 +491,7 @@ export function BookingForm({
   const [resumeLoading, setResumeLoading] = useState(false);
   const [resumeFailed, setResumeFailed] = useState(false);
   const [paymentAmountCents, setPaymentAmountCents] = useState(0);
-  const [paymentCurrency, setPaymentCurrency] = useState("GBP");
+  const [paymentCurrency, setPaymentCurrency] = useState<string>(DEFAULT_SHOP_CURRENCY);
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
@@ -997,10 +994,7 @@ export function BookingForm({
   if (success) {
     const depositCollected = paymentAmountCents > 0;
     const formattedDeposit = depositCollected
-      ? new Intl.NumberFormat("en-GB", {
-          style: "currency",
-          currency: paymentCurrency,
-        }).format(paymentAmountCents / 100)
+      ? formatMoney(paymentAmountCents, paymentCurrency)
       : null;
 
     return (

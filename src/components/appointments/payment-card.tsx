@@ -1,4 +1,5 @@
 const PLATFORM_FEE_CENTS = 50;
+import { DEFAULT_SHOP_CURRENCY, formatMoney } from "@/lib/money";
 
 type PaymentCardProps = {
   amountCents: number | null;
@@ -34,9 +35,7 @@ export function determineFeeState(
   return "skipped";
 }
 
-function formatGBP(cents: number): string {
-  return `£${(cents / 100).toFixed(2)}`;
-}
+
 
 // ─── Extracted pure helpers for testability ─────────────────────────────────
 
@@ -47,13 +46,14 @@ export function resolvePayoutDisplay(
   refunded: boolean,
   transferHeld: boolean,
   disputed = false,
+  currency: string = DEFAULT_SHOP_CURRENCY,
 ): string {
   if (disputed) return "Disputed";
   const payoutHeld = !refunded && transferHeld;
   if (payoutHeld) return "Held";
-  if (refunded) return formatGBP(0);
-  if (waived) return formatGBP(amountCents);
-  return formatGBP(amountCents - PLATFORM_FEE_CENTS);
+  if (refunded) return formatMoney(0, currency);
+  if (waived) return formatMoney(amountCents, currency);
+  return formatMoney(amountCents - PLATFORM_FEE_CENTS, currency);
 }
 
 /** Returns the Material Symbol icon name for the helper text line. */
@@ -87,16 +87,18 @@ function FeeBreakdown({
   refunded = false,
   transferHeld = false,
   disputed = false,
+  currency = DEFAULT_SHOP_CURRENCY,
 }: {
   amountCents: number;
   waived: boolean;
   refunded?: boolean;
   transferHeld?: boolean;
   disputed?: boolean;
+  currency?: string;
 }) {
-  const deposit = formatGBP(amountCents);
+  const deposit = formatMoney(amountCents, currency);
   const payoutHeld = !refunded && transferHeld;
-  const payoutDisplay = resolvePayoutDisplay(amountCents, waived, refunded, transferHeld, disputed);
+  const payoutDisplay = resolvePayoutDisplay(amountCents, waived, refunded, transferHeld, disputed, currency);
 
   return (
     <div className="space-y-1 text-sm">
@@ -112,7 +114,7 @@ function FeeBreakdown({
           ) : waived ? (
             <em>Waived</em>
           ) : (
-            <>-{formatGBP(PLATFORM_FEE_CENTS)}</>
+            <>-{formatMoney(PLATFORM_FEE_CENTS, currency)}</>
           )}
         </span>
       </div>
@@ -210,7 +212,7 @@ export function PaymentCard({
               Stripe Connect
             </span>
           </div>
-          <FeeBreakdown amountCents={amountCents} waived={feeState === "waived"} refunded={refunded} transferHeld={transferHeld} disputed={disputed} />
+          <FeeBreakdown amountCents={amountCents} waived={feeState === "waived"} refunded={refunded} transferHeld={transferHeld} disputed={disputed} currency={currency ?? DEFAULT_SHOP_CURRENCY} />
           <p
             className="flex items-center gap-1 text-xs"
             style={{ color: disputed ? "var(--al-error-soft, #a8294a)" : !refunded && transferHeld ? "var(--al-status-caution, #b45309)" : "var(--al-on-surface-variant)" }}
@@ -228,10 +230,7 @@ export function PaymentCard({
           <span>Amount</span>
           <span className="font-mono font-semibold">
             {amountCents != null && currency
-              ? new Intl.NumberFormat("en-US", {
-                  style: "currency",
-                  currency: currency.toUpperCase(),
-                }).format(amountCents / 100)
+              ? formatMoney(amountCents, currency)
               : "—"}
           </span>
         </div>

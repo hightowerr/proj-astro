@@ -2886,3 +2886,50 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Result**: the test scopes its writes and asserts on its own rows; a guard fails on any whole-table test write. Full suite 909/911; a sentinel shop survived a full run.
 - **Unresolved**: staging is empty; #239 (own test database) still open; #240 paused.
 - **Ambiguity stops**: 0.
+
+## [2026-12-30 09:49] shape | money-display (#240) — SHAPE complete, gate pending
+
+- **Picked up**: #240 after #249 merged.
+- **Result**: 17 formatting files classified; two currency defaults disagree and one can be saved; no amount defect. Owner chose Shape B.
+- **Unresolved**: gate; D4 and D5 ride on it.
+- **Ambiguity stops**: 1 (shape, answered through the Siapno framing).
+
+## [2026-12-30 10:09] implement | money-display (#240) wave 1 — IMPLEMENTED, VERIFY owed
+
+- **Picked up**: V1 after the owner approved the gate with D4 and D5. Wave base `01717f2`.
+- **Result**: one money module; all formatters, defaults and fallbacks on it; AC-141 to AC-147 pass; full suite 920/922.
+- **Found**: `en-GB` writes US$ (fixed with the narrow symbol); the guard found the conflict toast and the dispute email; `EventTypeList` is dead.
+- **Ambiguity stops**: 0.
+
+## [2026-12-30 10:20] verify | money-display (#240) V1 — FAIL
+
+- **Picked up**: `docs/shaping/money-display/verify-prompt.md` at `4e73bde`, wave base `01717f2`, fresh session, no implementing context.
+- **Result**: AC-141 to AC-147 each select one test and pass. `pnpm check` 0 errors with the known warning, `pnpm test:anchored` 22 files and 185 tests, `pnpm vitest run` 920/922 (the two known), `BASE=01717f2 pnpm blocklist` pass. Mutations 1 to 7 discriminate; mutations N1 to N3, added here, do not.
+- **Found**: F1 the Conflicts page toast (`conflicts-ledger.tsx:165`) writes `\u00A3` for every refund, while the wave fixed `conflict-row.tsx`, which has no importer; F2 AC-147 misses escaped symbols, `+` concatenation, `|| "USD"` and local `${symbol}` formatters (two live in the policy forms); F3 the dashboard adds paid amounts across currencies under the policy's currency, against D5; F4 AC-144 renders a dead component; F5 three GBP literals bypass the constant.
+- **Could not resolve**: F3 is the owner's (group by payment currency, or amend D5 to one currency per shop). TC9 BLOCKED on a staging deploy.
+- **Shaping minutes**: 0 (verify session).
+- **Ambiguity stops**: 0.
+
+## [2026-12-30 11:40] fix | money-display (#240) V1 — FIX at `87ce9c2`, RE-VERIFY owed
+
+- **Picked up**: VERIFY FAIL at `4e73bde`, F1 to F5; owner decision on F3 after a mental-models run (keep D5; one total per currency).
+- **Result**: F1 the Conflicts page toast formats the payment's currency; F2 AC-147 has six rules, each tested against a sample, and the policy forms use `formatMoney`; F3 monthly totals group by payment currency; F4 AC-144 retired, `EventTypeList` and `conflict-row.tsx` deleted; F5 three literals use the constant. Ten mutations discriminate. Anchored 184/184, full suite 919/921 (the two known), blocklist pass.
+- **Found**: the tightened guard caught ShowUp's own Pro price in two files (#167), exempt by name and logged; `Intl` throws on a half-typed currency code, so `formatMoney` now shows a bare amount for one.
+- **Ambiguity stops**: 1 (F3, answered by the owner).
+
+## [2026-12-30 16:45] re-verify | money-display (#240) V1 — PASS WITH FLAGS at `87ce9c2`
+
+- **Picked up**: the RE-VERIFY prompt for FIX commits `1accb85` and `87ce9c2` over VERIFY base `4e73bde`.
+- **Result**: every check ran from an archive export. AC-141 to AC-147 pass, and AC-144 selects 0 tests. `pnpm check` 0 errors with the known warning; anchored 184/184; full suite 919/921 (the two known); `BASE=01717f2 pnpm blocklist` pass. M1, M2a to M2d and M3 each turn their criterion red. `formatMoney` does not throw for `EU`. The F5 grep finds 0 hits.
+- **Found**: R1 AC-147 misses five probe shapes, with no live instance; R2 the Pro exemption is per file, and `event-type-form.tsx` has no importer; R3 an empty code previews `£`; R4 only a source string pins the `groupBy`.
+- **Could not resolve**: TC9 BLOCKED on a staging deploy.
+- **Shaping minutes**: 0 (verify session).
+- **Ambiguity stops**: 0.
+
+## [2026-12-30 16:34] retro | money-display (#240) — LOOP COMPLETE on the code
+
+- **Picked up**: RE-VERIFY PASS WITH FLAGS at `87ce9c2`, R1 to R4.
+- **Result**: R1 a JSX-text rule (P1 now red) and R2 the orphaned form deleted, at `238aaa0` (rule committed separately); R3 accepted; R4 to #250. H12, H13; 2 friction; guard-by-construction ninth use.
+- **Key learning**: a list of displays to fix is only as good as its importer chains; two of #240's had none, and the live one was missed.
+- **Unresolved**: owner merge; TC9 on staging; #250.
+- **Ambiguity stops**: 0.

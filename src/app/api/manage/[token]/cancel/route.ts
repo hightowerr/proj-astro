@@ -9,6 +9,7 @@ import {
 import { invalidateCalendarCache } from "@/lib/google-calendar-cache";
 import { validateToken } from "@/lib/manage-tokens";
 import { paymentStripeOptions } from "@/lib/payment-stripe-options";
+import { refundMessage } from "@/lib/refund-message";
 import {
   appointments,
   appointmentEvents,
@@ -277,7 +278,7 @@ export async function POST(_request: Request, { params }: CancelParams) {
           success: true,
           refunded: true,
           amount: payment.amountCents / 100,
-          message: `Refunded $${(payment.amountCents / 100).toFixed(2)} to your card`,
+          message: refundMessage(payment.amountCents, payment.currency),
           refundId: refundResult.refundId,
         });
       }
@@ -296,7 +297,7 @@ export async function POST(_request: Request, { params }: CancelParams) {
           success: true,
           refunded: true,
           amount: payment.amountCents / 100,
-          message: `Refunded $${(payment.amountCents / 100).toFixed(2)} to your card`,
+          message: refundMessage(payment.amountCents, payment.currency),
           refundId: refundResult.refundId,
         });
       }
@@ -413,7 +414,7 @@ export async function POST(_request: Request, { params }: CancelParams) {
         success: true,
         refunded: true,
         amount: row.payment.amountCents / 100,
-        message: `Refunded $${(row.payment.amountCents / 100).toFixed(2)} to your card`,
+        message: refundMessage(row.payment.amountCents, row.payment.currency),
         refundId: refundResult.refundId,
       });
     }

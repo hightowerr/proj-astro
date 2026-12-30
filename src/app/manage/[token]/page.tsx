@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { ManageBookingView } from "@/components/manage/manage-booking-view";
 import { db } from "@/lib/db";
 import { validateToken } from "@/lib/manage-tokens";
+import { DEFAULT_SHOP_CURRENCY } from "@/lib/money";
 import {
   getCustomerTier,
   getSoonerAlertForAppointment,
@@ -144,7 +145,7 @@ export default async function ManagePage({
         id: row.policyId,
         cancelCutoffMinutes: row.cancelCutoffMinutes,
         refundBeforeCutoff: row.refundBeforeCutoff ?? true,
-        currency: row.policyCurrency ?? row.paymentCurrency ?? "USD",
+        currency: row.policyCurrency ?? row.paymentCurrency ?? DEFAULT_SHOP_CURRENCY,
       }}
       payment={
         row.paymentId
@@ -152,7 +153,7 @@ export default async function ManagePage({
               id: row.paymentId,
               status: row.paymentStatusRaw ?? "processing",
               amountCents: row.paymentAmountCents ?? 0,
-              currency: row.paymentCurrency ?? row.policyCurrency ?? "USD",
+              currency: row.paymentCurrency ?? row.policyCurrency ?? DEFAULT_SHOP_CURRENCY,
               refundedAmountCents: row.paymentRefundedAmountCents ?? 0,
               stripeRefundId: row.paymentStripeRefundId,
             }

@@ -1,6 +1,7 @@
 import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import { getCached } from "@/lib/cache";
 import { db } from "@/lib/db";
+import { DEFAULT_SHOP_CURRENCY } from "@/lib/money";
 import {
   appointmentEvents,
   appointments,
@@ -187,6 +188,7 @@ export async function getMonthlyFinancialStats(shopId: string): Promise<Dashboar
   const rows = await db
     .select({
       financialOutcome: appointments.financialOutcome,
+      currency: payments.currency,
       total: sql<number>`COALESCE(SUM(${payments.amountCents}), 0)::int`,
     })
     .from(appointments)
@@ -198,11 +200,28 @@ export async function getMonthlyFinancialStats(shopId: string): Promise<Dashboar
         lte(appointments.endsAt, lastDayOfMonth)
       )
     )
-    .groupBy(appointments.financialOutcome);
+    // A sum never crosses currencies: a shop that changed currency keeps its older payments in
+    // theirs (UC-8 BR-16, decision D5, #240 F3).
+    .groupBy(appointments.financialOutcome, payments.currency);
+
+  const policy = await db.query.shopPolicies.findFirst({
+    where: (table, { eq: whereEq }) => whereEq(table.shopId, shopId),
+    columns: { currency: true },
+  });
+
+  const totalsByCurrency = (outcome: string): Record<string, number> => {
+    const totals: Record<string, number> = {};
+    for (const row of rows) {
+      if (row.financialOutcome !== outcome || !row.currency || row.total === 0) continue;
+      totals[row.currency] = (totals[row.currency] ?? 0) + row.total;
+    }
+    return totals;
+  };
 
   return {
-    depositsRetained: rows.find((row) => row.financialOutcome === "settled")?.total ?? 0,
-    refundsIssued: rows.find((row) => row.financialOutcome === "refunded")?.total ?? 0,
+    depositsRetained: totalsByCurrency("settled"),
+    refundsIssued: totalsByCurrency("refunded"),
+    currency: policy?.currency ?? DEFAULT_SHOP_CURRENCY,
   };
 }
 

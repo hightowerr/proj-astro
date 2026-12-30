@@ -129,3 +129,24 @@ window (RE-VERIFY F6, #247).
 
 **The test**: list the new caller's worst-case requests per window, compare with each window of the limiter,
 and give it its own counter when it is a different kind of call.
+
+## H12 — Prove a display renders before fixing it
+
+**Added**: 2026-12-30, from money-display (#240).
+
+The spike listed `conflict-row.tsx` and `EventTypeList` as displays to fix. Neither had an importer. The live
+Conflicts page rendered `conflicts-ledger.tsx`, which kept "Refunded £…" for every currency (VERIFY F1), and
+AC-144 passed against a component no Merchant sees (F4).
+
+**The test**: for each file in a "grep every place a customer reads a number" list, trace an importer chain to a
+page or route. A file with no chain is dead: delete it, and do not count it as a fixed display.
+
+## H13 — A guard rule carries a sample it must catch
+
+**Added**: 2026-12-30, from money-display (#240).
+
+AC-147 was green on all of `src/` and still missed an escaped `\u00A3`, a `+` join, `|| "USD"` and a
+`${symbol}` formatter (VERIFY F2). RE-VERIFY found five more shapes (R1).
+
+**The test**: each regex in a merge-time guard is asserted against one known-bad sample inside the test, and
+VERIFY adds bypass mutations in shapes the rules do not name. Record what the guard is not built to catch.

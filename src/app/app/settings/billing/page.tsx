@@ -2,17 +2,14 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { ManageSubscriptionButton } from "@/components/billing/manage-subscription-button";
 import { PaymentsTable } from "@/components/billing/payments-table";
+import { DEFAULT_SHOP_CURRENCY, formatMoney } from "@/lib/money";
 import type { BillingStats } from "@/lib/queries/billing";
 import { getBillingData } from "@/lib/queries/billing";
 import { getShopByOwnerId } from "@/lib/queries/shops";
 import { requireAuth } from "@/lib/session";
 
 function formatCurrency(cents: number, currency: string): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(cents / 100);
+  return formatMoney(cents, currency, { wholeUnits: true });
 }
 
 function BillingSummaryCards({ stats, currency }: { stats: BillingStats; currency: string }) {
@@ -106,7 +103,7 @@ export default async function BillingPage() {
   }
 
   const { stats, payments } = await getBillingData(shop.id);
-  const currency = payments[0]?.currency ?? "USD";
+  const currency = payments[0]?.currency ?? DEFAULT_SHOP_CURRENCY;
 
   return (
     <div>

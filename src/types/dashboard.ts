@@ -18,8 +18,11 @@ export interface DashboardAppointment {
 }
 
 export interface DashboardMonthlyStats {
-  depositsRetained: number;
-  refundsIssued: number;
+  /** Minor units per payment currency; a sum never crosses currencies (UC-8 BR-16, D5). */
+  depositsRetained: Record<string, number>;
+  refundsIssued: Record<string, number>;
+  /** The shop policy's currency, shown for a month with no money (decision D5). */
+  currency: string;
 }
 
 export interface DashboardTierDistribution {

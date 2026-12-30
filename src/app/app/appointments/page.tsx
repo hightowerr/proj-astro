@@ -3,6 +3,7 @@ import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { ConflictAlertBanner } from "@/components/conflicts/conflict-alert-banner";
 import { ReconcilePaymentsButton } from "@/components/payments/reconcile-button";
 import { db } from "@/lib/db";
+import { formatMoney } from "@/lib/money";
 import { sweepShopOnPageLoad } from "@/lib/payment-sync";
 import {
   getBookingSettingsForShop,
@@ -56,8 +57,7 @@ function fmtDate(d: Date, tz: string) {
 
 function fmtCurrency(amountCents: number | null, currency: string | null, required: boolean) {
   if (amountCents == null || !currency) return required ? "\u2014" : "No charge";
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() })
-    .format(amountCents / 100);
+  return formatMoney(amountCents, currency);
 }
 
 function getInitials(name: string) {

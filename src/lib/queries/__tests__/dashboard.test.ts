@@ -80,6 +80,8 @@ const {
 vi.mock("@/lib/db", () => ({
   db: {
     select: selectMock,
+    // #240: monthly stats carry the shop policy's currency.
+    query: { shopPolicies: { findFirst: vi.fn(async () => ({ currency: "GBP" })) } },
   },
 }));
 
@@ -126,15 +128,18 @@ describe("dashboard queries", () => {
 
   it("maps monthly financial stats from grouped outcomes", async () => {
     setRows([
-      { financialOutcome: "settled", total: 12000 },
-      { financialOutcome: "refunded", total: 3000 },
+      { financialOutcome: "settled", currency: "GBP", total: 12000 },
+      { financialOutcome: "settled", currency: "EUR", total: 1000 },
+      { financialOutcome: "refunded", currency: "GBP", total: 3000 },
+      { financialOutcome: null, currency: null, total: 0 },
     ]);
 
     const result = await getMonthlyFinancialStats("shop-1");
 
     expect(result).toEqual({
-      depositsRetained: 12000,
-      refundsIssued: 3000,
+      depositsRetained: { GBP: 12000, EUR: 1000 },
+      refundsIssued: { GBP: 3000 },
+      currency: "GBP",
     });
     expect(groupByMock).toHaveBeenCalledOnce();
   });

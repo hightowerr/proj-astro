@@ -3,7 +3,9 @@ import { and, desc, eq } from "drizzle-orm";
 import { buildManageUrl } from "@/lib/booking-url";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
+import { escapeHtml, htmlToText } from "@/lib/html";
 import { redactManageTokens } from "@/lib/manage-tokens";
+import { formatMoney } from "@/lib/money";
 import { checkReminderAlreadySent } from "@/lib/queries/messages";
 import {
   messageDedup,
@@ -11,7 +13,6 @@ import {
   messageTemplates,
   messageChannelEnum,
 } from "@/lib/schema";
-import { escapeHtml, htmlToText } from "@/lib/html";
 import { sendTwilioSms } from "@/lib/twilio";
 
 const BOOKING_TEMPLATE_KEY = "booking_confirmation";
@@ -41,10 +42,7 @@ const hashBody = (body: string) =>
   createHash("sha256").update(body).digest("hex");
 
 const formatCurrency = (amountCents: number, currency: string) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: currency.toUpperCase(),
-  }).format(amountCents / 100);
+  formatMoney(amountCents, currency);
 
 type MessageChannel = (typeof messageChannelEnum.enumValues)[number];
 type MessagePurpose = typeof messageLog.$inferInsert.purpose;

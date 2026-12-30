@@ -1,0 +1,5 @@
+- Date: 2026-12-30
+- Spec: money-display (UC-8, #240), VERIFY F1 and F4
+- Description: IMPLEMENT fixed `conflict-row.tsx` and `EventTypeList`, which had no importer, while the live Conflicts page (`conflicts-ledger.tsx`) still wrote £ for every refund. AC-144 tested the dead component.
+- Root cause: SPEC
+- Suggested fix: Heuristic H12: trace each listed display to a page or route before fixing it; delete what has no chain.

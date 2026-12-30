@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { DEFAULT_SHOP_CURRENCY } from "@/lib/money";
 import { getBookingSettingsForShop } from "@/lib/queries/appointments";
 import { getEventTypesForShop } from "@/lib/queries/event-types";
 import { requireShopAuth } from "@/lib/session";
@@ -13,7 +14,7 @@ export default async function ServicesPage() {
     getBookingSettingsForShop(shop.id),
     db.query.shopPolicies.findFirst({
       where: (table, { eq }) => eq(table.shopId, shop.id),
-      columns: { depositAmountCents: true },
+      columns: { depositAmountCents: true, currency: true },
     }),
     db.query.calendarConnections.findFirst({
       where: (table, { and, eq, isNull }) =>
@@ -28,6 +29,7 @@ export default async function ServicesPage() {
     slotMinutes: settings?.slotMinutes ?? 60,
     defaultBufferMinutes: (settings?.defaultBufferMinutes ?? 0) as 0 | 5 | 10,
     defaultDepositCents: policy?.depositAmountCents ?? null,
+    currency: policy?.currency ?? DEFAULT_SHOP_CURRENCY,
     bookingBaseUrl: `${process.env.NEXT_PUBLIC_APP_URL ?? ""}/book/${shop.slug}`,
   };
 
