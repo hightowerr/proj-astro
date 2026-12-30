@@ -2,6 +2,8 @@
 
 ### Open
 
+- **Full test runs wiped the staging database (fixed 2026-12-30; #239 still open).** `expire-offers/route.test.ts` ran `db.delete(shops)` and `db.delete(user)` before every test. The test database has been staging's since October, so every full run emptied staging: the cloned production shops, the #230 recorder shop and the TC1–TC3 data (`tc1-again`) all went that way. Fixed by scoping the test to its own rows, with a guard (`tests/anchored/no-unscoped-test-writes.test.ts`) that fails on any whole-table write. Staging is empty and needs a fresh merchant for the next human checks. #239 (separate test and staging databases) remains the real fix.
+
 - **Before `RATE_LIMIT_MODE=enforce`: the payment-status limiter needs an hourly window (#247, #241 RE-VERIFY F6).** Also two test nits from that report: in `uc-8-payment-sync.test.ts` AC-140 the "sweeps after it reads" message sits on the wrong assertion, and the appointments-page anchor is the first `Promise.all(`; AC-137 pins exactly one `onSuccess("confirmed")`, which a harmless refactor would break.
 
 - **The Reconcile Payments button does nothing (found 2026-12-29, #241 spike).** `src/components/payments/reconcile-button.tsx` renders a button with no click handler, so `POST /app/payments/reconcile` is unreachable from the UI. Since #241 the dashboard and appointments pages sweep stale payments on load, so the button is no longer the only repair. Decide: wire it (it now goes through the payment-sync module) or remove it.

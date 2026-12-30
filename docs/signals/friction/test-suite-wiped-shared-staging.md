@@ -1,0 +1,5 @@
+- Date: 2026-12-30
+- Spec: none (test hygiene); found during #240 SHAPE, tracked under #239
+- Description: expire-offers/route.test.ts emptied shops and user before every test, so every full run since October wiped the staging database that tests share.
+- Root cause: CODEBASE
+- Suggested fix: Scope every test write to rows the test created; tests/anchored/no-unscoped-test-writes.test.ts now fails on any whole-table write.

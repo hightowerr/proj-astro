@@ -2879,3 +2879,10 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Key learning**: a pull backup for a webhook must share the webhook's code and a guarded transition, or it becomes a second, different implementation.
 - **Unresolved**: owner merge; staging pre-flight, TC7, TC8; #246, #247.
 - **Ambiguity stops**: 0.
+
+## [2026-12-30 08:13] fix | test suite wiped staging (#239) — PR opened
+
+- **Picked up**: during #240 SHAPE the staging database read 0 shops and 0 users; traced to unscoped deletes in `expire-offers/route.test.ts`.
+- **Result**: the test scopes its writes and asserts on its own rows; a guard fails on any whole-table test write. Full suite 909/911; a sentinel shop survived a full run.
+- **Unresolved**: staging is empty; #239 (own test database) still open; #240 paused.
+- **Ambiguity stops**: 0.
