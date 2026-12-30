@@ -45,3 +45,14 @@
 | 6 | — | The empty "deposits at risk" fallback also used `USD`; it now takes the shop currency | Found while converting `summary-cards.tsx` | — |
 | 7 | — | `EventTypeList` has no callers; converted anyway with a `currency` prop | The guard covers all of `src/`; the dead component is logged | — |
 | 8 | — | `src/lib/queries/__tests__/dashboard.test.ts` mock gains `query.shopPolicies` | `getMonthlyFinancialStats` now reads the policy currency | — |
+
+## FIX wave deviations (after VERIFY FAIL at `4e73bde`)
+
+| # | Flag | Built | Why |
+|---|---|---|---|
+| 9 | F1 | `conflicts-ledger.tsx` toast uses `formatMoney` with the payment's currency; `conflict-row.tsx` deleted | The live component wrote `\u00A3`; the fixed one had no importer |
+| 10 | F2 | Six AC-147 rules, each with a sample it must catch; `formatMoney` returns a bare amount for a code that is not three letters | A half-typed code on the policy page would make `Intl` throw once the form moved onto the module |
+| 11 | F2 | `PRO_PRICE_DISPLAYS` exempts `pricing-card.tsx` and `pricing-section.tsx` by name | ShowUp's own Pro price (#167), not a shop's money; logged in current-issues |
+| 12 | F3 | Monthly totals `GROUP BY financialOutcome, payments.currency`; the card shows "€20 · £10", shop currency first; "deposits at risk" keeps "Multiple currencies" | Owner kept D5 after a mental-models run (2026-12-30) |
+| 13 | F4 | AC-144 retired; `EventTypeList` deleted | It tested a component with no callers |
+| 14 | F5 | `booking-form`, `appointments.ts`, the Connect account default use `DEFAULT_SHOP_CURRENCY` | BR-17 |

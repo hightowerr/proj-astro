@@ -53,7 +53,7 @@ symbol unseen (the semantic drift the spike found between the two defaults).
 | D2 | Default currency for a shop with no policy | GBP, one constant | Owner, 2026-12-30 |
 | D3 | Repair production data | No — no real customers | Owner, 2026-12-30 |
 | D4 | Formatting locale inside the module | `en-GB` (`£20.00`, `$20.00`, `€20.00`); dates untouched | Shape, for approval at the gate |
-| D5 | Which currency an unpaid amount shows | The shop policy's; a paid amount shows the payment's | Shape, for approval at the gate |
+| D5 | Which currency an unpaid amount shows | The shop policy's; a paid amount shows the payment's. A sum of paid amounts is one total per currency (VERIFY F3); a shop may change currency | Shape, approved at the gate; F3 reading confirmed by the owner 2026-12-30 after a mental-models run |
 
 ## Heuristic checks
 

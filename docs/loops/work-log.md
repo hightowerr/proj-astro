@@ -2909,3 +2909,10 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Could not resolve**: F3 is the owner's (group by payment currency, or amend D5 to one currency per shop). TC9 BLOCKED on a staging deploy.
 - **Shaping minutes**: 0 (verify session).
 - **Ambiguity stops**: 0.
+
+## [2026-12-30 11:40] fix | money-display (#240) V1 — FIX at `87ce9c2`, RE-VERIFY owed
+
+- **Picked up**: VERIFY FAIL at `4e73bde`, F1 to F5; owner decision on F3 after a mental-models run (keep D5; one total per currency).
+- **Result**: F1 the Conflicts page toast formats the payment's currency; F2 AC-147 has six rules, each tested against a sample, and the policy forms use `formatMoney`; F3 monthly totals group by payment currency; F4 AC-144 retired, `EventTypeList` and `conflict-row.tsx` deleted; F5 three literals use the constant. Ten mutations discriminate. Anchored 184/184, full suite 919/921 (the two known), blocklist pass.
+- **Found**: the tightened guard caught ShowUp's own Pro price in two files (#167), exempt by name and logged; `Intl` throws on a half-typed currency code, so `formatMoney` now shows a bare amount for one.
+- **Ambiguity stops**: 1 (F3, answered by the owner).
