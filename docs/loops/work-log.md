@@ -2916,3 +2916,12 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Result**: F1 the Conflicts page toast formats the payment's currency; F2 AC-147 has six rules, each tested against a sample, and the policy forms use `formatMoney`; F3 monthly totals group by payment currency; F4 AC-144 retired, `EventTypeList` and `conflict-row.tsx` deleted; F5 three literals use the constant. Ten mutations discriminate. Anchored 184/184, full suite 919/921 (the two known), blocklist pass.
 - **Found**: the tightened guard caught ShowUp's own Pro price in two files (#167), exempt by name and logged; `Intl` throws on a half-typed currency code, so `formatMoney` now shows a bare amount for one.
 - **Ambiguity stops**: 1 (F3, answered by the owner).
+
+## [2026-12-30 16:45] re-verify | money-display (#240) V1 — PASS WITH FLAGS at `87ce9c2`
+
+- **Picked up**: the RE-VERIFY prompt for FIX commits `1accb85` and `87ce9c2` over VERIFY base `4e73bde`.
+- **Result**: every check ran from an archive export. AC-141 to AC-147 pass, and AC-144 selects 0 tests. `pnpm check` 0 errors with the known warning; anchored 184/184; full suite 919/921 (the two known); `BASE=01717f2 pnpm blocklist` pass. M1, M2a to M2d and M3 each turn their criterion red. `formatMoney` does not throw for `EU`. The F5 grep finds 0 hits.
+- **Found**: R1 AC-147 misses five probe shapes, with no live instance; R2 the Pro exemption is per file, and `event-type-form.tsx` has no importer; R3 an empty code previews `£`; R4 only a source string pins the `groupBy`.
+- **Could not resolve**: TC9 BLOCKED on a staging deploy.
+- **Shaping minutes**: 0 (verify session).
+- **Ambiguity stops**: 0.

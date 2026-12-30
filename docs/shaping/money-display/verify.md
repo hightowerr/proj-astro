@@ -101,3 +101,92 @@ N1 to N3 were added by this session from the sweep in adversarial check 1.
 
 TC9 (UC-8): **BLOCKED.** It needs a staging deploy, and staging has been empty since the #249 incident, so
 TC9 starts by registering a merchant.
+
+---
+
+# RE-VERIFY — money-display (#240), UC-8 V1 FIX
+
+**Verdict: PASS WITH FLAGS.** Commit under test `87ce9c2` (FIX commits `1accb85`, `87ce9c2`), VERIFY base
+`4e73bde`, wave base `01717f2`. Run 2026-12-30 in a fresh session with no fixing context (rule 1).
+
+F1 to F5 are closed. Each criterion selects one test and passes. Each gate gives the expected result. Each
+prescribed mutation turns its criterion red. Five new probes stay green, but no live code has their shape
+(R1). The flags R1 to R4 are nits. TC9 stays BLOCKED.
+
+## Method
+
+Every check ran from a `git archive` export of `87ce9c2` at
+`/tmp/claude-1000/s/678984040046/scratchpad/exp240` (skill `verify-from-archive-export`). The export has
+its own `.git` with an alternates pointer to `/home/yunix/learning-agentic/ideas/proj-astro/.git/objects`,
+an `origin` remote at that repository, and symlinks to the worktree's `node_modules`, `.env`, `.env.local`
+and `.env.test.local`. `53ef748` changes no file under `src/` or `tests/`. The mutations ran after the full
+suite, from `/tmp/claude-1000/s/678984040046/scratchpad/discriminate.sh`. Each mutation asserts one match
+before it applies, and `git checkout -- src` restores it. `git status` read empty in the export after the
+run. No source file in the repository changed. Production was not contacted.
+
+## Criteria
+
+| AC | Result |
+|----|:------:|
+| AC-141 | 1 passed |
+| AC-142 | 1 passed |
+| AC-143 | 1 passed |
+| AC-144 | retired: `-t AC-144` selects 0 tests (6 skipped) |
+| AC-145 | 1 passed |
+| AC-146 | 1 passed |
+| AC-147 | 1 passed |
+
+## Gates
+
+| Gate | Expected | Result |
+|------|----------|--------|
+| `pnpm check` | 0 errors, the one `import/order` warning | 0 errors, `settings/services/actions.ts:9` `import/order` |
+| `pnpm test:anchored` | 184/184 | 22 files, 184/184 |
+| `pnpm vitest run` | 919/921 | 919/921; the failures are `appointments/route` and `email-template-rendering` |
+| `BASE=01717f2 pnpm blocklist` | pass | pass (5 commits) |
+
+## Per flag
+
+| Flag | Check | Result |
+|------|-------|--------|
+| F1 | M1: ledger toast back to `\u00A3${result.amount.toFixed(2)}` | **AC-147 red. Closed.** |
+| F2 | Each rule's self-sample assert runs inside AC-147, which passes | pass |
+| F2 | M2a `\u0024${…}` in `appointments/page.tsx` | AC-147 red |
+| F2 | M2b `"£" + (amountCents / 100).toFixed(2)` in `appointments/page.tsx` | AC-147 red |
+| F2 | M2c `currency \|\| "USD"` in `customers/[id]/page.tsx` | AC-147 red |
+| F2 | M2d `${currencySymbol(code)}${(cents / 100).toFixed(2)}` in `tier-policy-form.tsx` | AC-147 red. **Closed.** |
+| F2 | `PRO_PRICE_DISPLAYS` size | Right size. Both files take only `ProPrices` from Stripe (#167); their importers are the subscribe page and the landing page; no shop data enters either. The exemption is per file, see R2. |
+| F2 robustness | `formatMoney(2000, c)` for `EU`, `E`, `EU1`, `EURO` | each gives `20.00`, no throw. `eur` gives `€20.00`; `XYZ` gives `XYZ 20.00`; `""` gives `£20.00` (R3). **Closed.** |
+| F3 | M3: `.groupBy(appointments.financialOutcome)` | AC-142 red. `dashboard.test.ts` stays green (R4). |
+| F3 | GBP 1000 + EUR 2000 settled, policy EUR | AC-142 renders "€20 · £10" and not "€30"; the empty refunded total reads "€0". **Closed.** |
+| F4 | AC-144 retired, `EventTypeList` deleted | Closed. Its deletion leaves `event-type-form.tsx` with no importer (R2). |
+| F5 | `grep -rnE "[\"'](USD\|GBP\|EUR\|usd\|gbp\|eur)[\"']" src` outside `money.ts` and tests | **0 hits.** `booking-form.tsx:494`, `appointments.ts:851` and the Connect route (`api/settings/stripe-connect/create-account/route.ts:47`, `.toLowerCase()`) read `DEFAULT_SHOP_CURRENCY`. **Closed.** |
+
+## Adversarial probes
+
+These probes go past the prompt. Each mutates a live display.
+
+| # | Mutation | Red |
+|---|----------|-----|
+| P1 | JSX text `<>£{(amountCents / 100).toFixed(2)}</>` in `appointments/page.tsx` | **none** |
+| P2 | `` `${currencySymbol(code)} ${…}` `` (a space) in `tier-policy-form.tsx` | **none** |
+| P3 | the symbol in a variable not named `sym`, `` `${pre}${…}` `` | **none** |
+| P4 | `formatMoney(amountCents, "USD")` (a literal as an argument) | **none** |
+| P5 | `` `${(amountCents / 100).toFixed(2)} ${currency}` `` (no module) | **none** |
+
+A sweep of `src/` finds no live code in these shapes. Every `toFixed(2)` outside `money.ts` fills an editable
+amount field or the bare default placeholder (`service-editor-form.tsx:523`), or is in `pro-price-format.ts`.
+No JSX text puts `£` or `€` before `{`. No `Intl.NumberFormat` or `toLocaleString(` is outside `money.ts`.
+
+## Flags
+
+| # | Severity | Finding | Fix |
+|---|----------|---------|-----|
+| R1 | nit | AC-147 misses P1 to P5. No live code has these shapes today. P1 (JSX text before a brace) is the usual TSX idiom, so it is the likeliest future bypass. | Add a rule for `[£€]\{` in JSX text and a call-argument currency literal; or accept the guard as a pattern net and record its limits |
+| R2 | nit | The exemption covers whole files, so a shop amount added later to `pricing-card.tsx` or `pricing-section.tsx` passes. Deleting `EventTypeList` left `src/components/services/event-type-form.tsx` with no importer. | Move the Pro price onto `formatMoney` and drop the list (current-issues); delete `event-type-form.tsx` |
+| R3 | nit | `formatMoney(x, "")` falls back to `GBP`, so an emptied currency field on the Payment policy page previews `£`. A half-typed code previews a bare amount. | Treat `""` like a half-typed code in the preview, or leave it as is |
+| R4 | nit | The `groupBy` is pinned only by a source string in AC-142. `dashboard.test.ts` mocks the rows, so it cannot see the grouping. | A database test of `getMonthlyFinancialStats` with two currencies, when the test database is available |
+
+## Human check
+
+TC9 (UC-8): **BLOCKED** until a staging deploy.
