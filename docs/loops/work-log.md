@@ -2900,3 +2900,12 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Result**: one money module; all formatters, defaults and fallbacks on it; AC-141 to AC-147 pass; full suite 920/922.
 - **Found**: `en-GB` writes US$ (fixed with the narrow symbol); the guard found the conflict toast and the dispute email; `EventTypeList` is dead.
 - **Ambiguity stops**: 0.
+
+## [2026-12-30 10:20] verify | money-display (#240) V1 — FAIL
+
+- **Picked up**: `docs/shaping/money-display/verify-prompt.md` at `4e73bde`, wave base `01717f2`, fresh session, no implementing context.
+- **Result**: AC-141 to AC-147 each select one test and pass. `pnpm check` 0 errors with the known warning, `pnpm test:anchored` 22 files and 185 tests, `pnpm vitest run` 920/922 (the two known), `BASE=01717f2 pnpm blocklist` pass. Mutations 1 to 7 discriminate; mutations N1 to N3, added here, do not.
+- **Found**: F1 the Conflicts page toast (`conflicts-ledger.tsx:165`) writes `\u00A3` for every refund, while the wave fixed `conflict-row.tsx`, which has no importer; F2 AC-147 misses escaped symbols, `+` concatenation, `|| "USD"` and local `${symbol}` formatters (two live in the policy forms); F3 the dashboard adds paid amounts across currencies under the policy's currency, against D5; F4 AC-144 renders a dead component; F5 three GBP literals bypass the constant.
+- **Could not resolve**: F3 is the owner's (group by payment currency, or amend D5 to one currency per shop). TC9 BLOCKED on a staging deploy.
+- **Shaping minutes**: 0 (verify session).
+- **Ambiguity stops**: 0.
