@@ -9,6 +9,8 @@
 
 **Spec EVOLUTION 2026-12-29 (#241, gates `shape:approved` 2026-12-29 by the owner):** step 6 reworded; flows 6a to 6d, BR-12 to BR-15, AC-132 to AC-140, TC7 and TC8 added. A payment no longer depends on the webhook alone.
 
+**Spec EVOLUTION 2026-12-30 (#240, gate `shape:pending`):** BR-16, BR-17, AC-141 to AC-147 and TC9 added. Every amount shows its record's currency, from one owner.
+
 **Merged and deployed 2026-11-19** (`56b31f9`, production `proj-astro-qmk1j7lja`). **TC6 PASS 2026-11-20/21 (owner, live, shop `kicksnare`).** **PRODUCTION-COMPLETE — #151 CLOSED 2026-11-21.**
 
 ## Actors
@@ -72,6 +74,8 @@ Deposit amounts, cancellation policy and booking logic do not change.
 | BR-13 | The Customer is told the deposit is paid only once ShowUp has recorded it, and is never shown an error for a payment Stripe accepted. |
 | BR-14 | A payment pending longer than 10 minutes is checked with Stripe by the daily job and whenever the Merchant opens the dashboard or appointments page. |
 | BR-15 | A payment that succeeds for a booking cancelled before capture is refunded. |
+| BR-16 | Every amount a Merchant or Customer reads shows the currency of the record it comes from: the payment's, or for an unpaid amount the shop policy's. |
+| BR-17 | A shop with no payment policy shows and saves one default currency, GBP. |
 
 ## Success Postconditions
 
@@ -80,6 +84,7 @@ Deposit amounts, cancellation policy and booking logic do not change.
 - ShowUp's record of a payment matches Stripe's for success, refund and dispute.
 - Every payment Stripe took has a booked appointment and one confirmation, or a refund if its booking was cancelled.
 - Each sweep reports how many payments it repaired.
+- Every amount on every page and message carries its record's currency.
 
 ## Failure Postconditions
 
@@ -91,6 +96,7 @@ Deposit amounts, cancellation policy and booking logic do not change.
 - The System never creates a connected account whose card statement names the platform's domain in place of a usable shop name.
 - The System never sends a second confirmation for one payment.
 - A Stripe error during a sweep leaves the payment pending and the Merchant's page usable.
+- Saving the Payment policy page never changes a shop's currency unless the Merchant picks another one.
 
 ## Acceptance Criteria
 
@@ -125,6 +131,13 @@ Stripe behaviour is proven by the Human Checks.
 | AC-137 | Customer sees "confirmed, deposit paid" only after ShowUp reports the booking booked. | #241 V2 | `pnpm vitest run tests/anchored/uc-8-payment-page.test.tsx -t "AC-137"` |
 | AC-138 | Customer sees the received-and-confirming message, not an error, when ShowUp has not booked within 10 seconds. | #241 V2 | `pnpm vitest run tests/anchored/uc-8-payment-page.test.tsx -t "AC-138"` |
 | AC-139 | Customer sees "payment processing", not "paid", while Stripe reports the payment processing. | #241 V2 | `pnpm vitest run tests/anchored/uc-8-payment-page.test.tsx -t "AC-139"` |
+| AC-141 | Merchant sees the services list's deposits in the shop's currency. | #240 V1 | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-141"` |
+| AC-142 | Merchant sees the dashboard's retained and refunded money in the shop's currency. | #240 V1 | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-142"` |
+| AC-143 | Customer receives the refund message in the payment's currency. | #240 V1 | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-143"` |
+| AC-144 | Merchant sees a service's deposit override in the shop's currency. | #240 V1 | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-144"` |
+| AC-145 | Merchant sees a payment card's amount in the payment's currency. | #240 V1 | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-145"` |
+| AC-146 | System pre-selects GBP on the Payment policy page for a shop with no policy, as the first booking does. | #240 V1 | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-146"` |
+| AC-147 | System formats every amount through the money module, with no currency literal or symbol elsewhere. | #240 V1 | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-147"` |
 
 ## Human Checks (VERIFY)
 
@@ -141,6 +154,7 @@ Step-by-step issues: TC1 #152 (PASS 2026-11-07, closed), TC2 #153 (PASS 2026-11-
 | TC6 | One real onboarding in live mode, as #40 already requires. **PASS 2026-11-20/21** on `www.showup.dev`: `kicksnare` onboarded ("Astro", no 500), shows connected, live `account.updated` deliveries 200. Money path: a real deposit booked, `payment_intent.succeeded` 200, appointment booked, dashboard refund sent `charge.refunded` 200 and ShowUp showed it, statement reads Kicksnare. |
 | TC7 | (#241) On staging, disable the Connect webhook endpoint, then pay a deposit with a test card and stay on the page. The page says confirmed and paid; the confirmation SMS arrives; the booking is on the dashboard. Re-enable the endpoint and resend the event: no second SMS. |
 | TC8 | (#241) With the webhook still disabled, pay and close the tab at once. Wait 10 minutes, open the dashboard: the booking appears and the SMS arrives. |
+| TC9 | (#240) On staging, register a new merchant: Payment policy shows GBP before any booking. Services list shows the policy deposit as £20.00; set the Trim deposit to £10.00 and the list shows £10.00; book and pay: £10.00 is charged; the dashboard shows £; cancel within the window: the refund message names £. |
 
 ## Architecture Context Updates Needed (APPLIED in RETRO 2026-11-05)
 

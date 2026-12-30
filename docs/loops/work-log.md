@@ -2886,3 +2886,10 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Result**: the test scopes its writes and asserts on its own rows; a guard fails on any whole-table test write. Full suite 909/911; a sentinel shop survived a full run.
 - **Unresolved**: staging is empty; #239 (own test database) still open; #240 paused.
 - **Ambiguity stops**: 0.
+
+## [2026-12-30 09:49] shape | money-display (#240) — SHAPE complete, gate pending
+
+- **Picked up**: #240 after #249 merged.
+- **Result**: 17 formatting files classified; two currency defaults disagree and one can be saved; no amount defect. Owner chose Shape B.
+- **Unresolved**: gate; D4 and D5 ride on it.
+- **Ambiguity stops**: 1 (shape, answered through the Siapno framing).
