@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { formatMoney } from "@/lib/money";
 import { getBookingSettingsForShop } from "@/lib/queries/appointments";
 import { appointments, payments } from "@/lib/schema";
 import { requireShopAuth } from "@/lib/session";
@@ -52,10 +53,7 @@ export default async function CustomerPaymentHistoryPage({
 
   const formatCurrency = (amountCents?: number | null, currency?: string | null) => {
     if (amountCents == null || !currency) return "—";
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: currency.toUpperCase(),
-    }).format(amountCents / 100);
+    return formatMoney(amountCents, currency);
   };
 
   return (

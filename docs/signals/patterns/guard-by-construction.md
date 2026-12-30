@@ -9,3 +9,7 @@
 - Promoted to: skill (2026-12-23, RETRO of #230; Used in names 6 features)
 
 - Used in (appended 2026-12-24): job-leases V1 (UC-2, #236) — `lease` is a required option of `defineCronRoute`, so a job route cannot be written without one, and AC-130 walks every job directory for its named lease and for any session advisory lock. Seventh use.
+
+- Used in (appended 2026-12-29): payment-sync (UC-8, #241) — one `syncPaymentIntent` for every payment path; AC-140 pins every pull path to the module and the pages to sweep before they read. Eighth use.
+
+- Used in (appended 2026-12-30): money-display (UC-8, #240) — `src/lib/money.ts` is the one formatter and the one default; AC-147 walks `src/` for any other. Ninth use. New lesson: a regex guard is a pattern net, not a proof. Each rule now asserts a sample it must catch (H13), and VERIFY found nine bypass shapes across two rounds.

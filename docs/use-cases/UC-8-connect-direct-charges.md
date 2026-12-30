@@ -7,6 +7,10 @@
 
 **Spec EVOLUTION 2026-11-13 (owner: "do it at cutover", #163):** BR-11 and AC-72 added as slice V5. **V5 approved by the owner and implemented 2026-11-13. V5 re-verified PASS WITH FLAGS.**
 
+**Spec EVOLUTION 2026-12-29 (#241, gates `shape:approved` 2026-12-29 by the owner):** step 6 reworded; flows 6a to 6d, BR-12 to BR-15, AC-132 to AC-140, TC7 and TC8 added. A payment no longer depends on the webhook alone.
+
+**Spec EVOLUTION 2026-12-30 (#240, gate `shape:approved` 2026-12-30 by the owner):** BR-16, BR-17, AC-141 to AC-147 and TC9 added. Every amount shows its record's currency, from one owner.
+
 **Merged and deployed 2026-11-19** (`56b31f9`, production `proj-astro-qmk1j7lja`). **TC6 PASS 2026-11-20/21 (owner, live, shop `kicksnare`).** **PRODUCTION-COMPLETE — #151 CLOSED 2026-11-21.**
 
 ## Actors
@@ -33,12 +37,17 @@ Deposit amounts, cancellation policy and booking logic do not change.
 3. Merchant completes onboarding. System marks the shop complete.
 4. Customer books. System creates the deposit on the connected account with a 50p application fee.
 5. Customer pays through the payment form for that account.
-6. Stripe sends the success event. System books the appointment and sends confirmations.
+6. System records the payment as soon as it learns of the success, from the webhook, from the Customer's page or from a sweep, then books the appointment and sends confirmations (BR-12).
+7. Customer sees that the booking is confirmed and the deposit paid (BR-13).
 
 ## Alternate Flows
 
 - **4a. Deposit is 50p or less.** System charges no application fee.
 - **5a. Payment fails or is cancelled.** System applies today's failure handling and slot recovery.
+- **6a. The success event never arrives.** The next sweep, on the Merchant's dashboard or the daily job, finds the payment pending past 10 minutes, asks Stripe, and records it. Resume at step 6 (BR-14).
+- **6b. Stripe reports the payment still processing.** Customer sees that the payment is processing, not that it is paid. The use case continues when Stripe reports success (BR-13).
+- **6c. ShowUp has not recorded the payment within 10 seconds of the Customer paying.** Customer sees that the payment was received and that a text will follow. A sweep completes step 6 (BR-13, BR-14).
+- **6d. The payment succeeds after the booking was cancelled before capture.** System refunds the payment and leaves the booking cancelled (BR-15).
 - **7a. Cancellation refund.** System refunds on the connected account and returns the application fee.
 - **7b. Merchant refunds in Stripe.** System records the refund and leaves the appointment status unchanged.
 - **7c. Dispute opens.** System marks the outcome disputed and emails the owner a link to the Stripe dashboard.
@@ -61,12 +70,21 @@ Deposit amounts, cancellation policy and booking logic do not change.
 | BR-9 | A repeated webhook event changes nothing. |
 | BR-10 | Every booking route takes a deposit only when the shop's Connect status is complete. |
 | BR-11 | Every new connected account carries the shop's name as its business name, so card statements name the shop. |
+| BR-12 | A payment's state reaches ShowUp through one implementation, whichever path learns of it first; a later path changes nothing and sends nothing. |
+| BR-13 | The Customer is told the deposit is paid only once ShowUp has recorded it, and is never shown an error for a payment Stripe accepted. |
+| BR-14 | A payment pending longer than 10 minutes is checked with Stripe by the daily job and whenever the Merchant opens the dashboard or appointments page. |
+| BR-15 | A payment that succeeds for a booking cancelled before capture is refunded. |
+| BR-16 | Every amount a Merchant or Customer reads shows the currency of the record it comes from: the payment's, or for an unpaid amount the shop policy's. |
+| BR-17 | A shop with no payment policy shows and saves one default currency, GBP. |
 
 ## Success Postconditions
 
 - A new merchant reaches complete, and their shop can take deposits.
 - The deposit is on the connected account, and the platform balance gains the application fee.
 - ShowUp's record of a payment matches Stripe's for success, refund and dispute.
+- Every payment Stripe took has a booked appointment and one confirmation, or a refund if its booking was cancelled.
+- Each sweep reports how many payments it repaired.
+- Every amount on every page and message carries its record's currency.
 
 ## Failure Postconditions
 
@@ -76,6 +94,9 @@ Deposit amounts, cancellation policy and booking logic do not change.
 - The System never reports a failed Stripe refund as refunded.
 - The System never shows a merchant a payout figure that omits Stripe's fee without saying so.
 - The System never creates a connected account whose card statement names the platform's domain in place of a usable shop name.
+- The System never sends a second confirmation for one payment.
+- A Stripe error during a sweep leaves the payment pending and the Merchant's page usable.
+- Saving the Payment policy page never changes a shop's currency unless the Merchant picks another one.
 
 ## Acceptance Criteria
 
@@ -101,6 +122,22 @@ Stripe behaviour is proven by the Human Checks.
 | AC-70 | System marks a direct payment disputed and emails the owner the Stripe dashboard address. | V3 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-70"` |
 | AC-71 | System charges a deposit on the public booking route only when the shop's Connect status is complete. | V4 | `pnpm vitest run tests/anchored/uc-8-connect-payments.test.ts -t "AC-71"` |
 | AC-72 | System sends the shop name as the business name when it creates a connected account. | V5 | `pnpm vitest run tests/anchored/uc-8-connect-direct-charges.test.tsx -t "AC-72"` |
+| AC-132 | System books the appointment and sends one confirmation when a check finds a success whose webhook never arrived. (DB) | #241 V1 | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-132"` |
+| AC-133 | System sends no second confirmation when the webhook arrives after a check booked the appointment. (DB) | #241 V1 | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-133"` |
+| AC-134 | System refunds a payment that succeeds after its booking was cancelled before capture. (DB) | #241 V1 | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-134"` |
+| AC-135 | System's daily job repairs payments pending longer than 10 minutes in every shop and reports the count. (DB) | #241 V1 | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-135"` |
+| AC-136 | Merchant sees a repaired booking on the dashboard, and a Stripe error leaves the page usable. (DB) | #241 V1 | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-136"` |
+| AC-140 | System applies a payment's state through one module on the webhook, return check, sweep and Reconcile paths. | #241 V1 | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-140"` |
+| AC-137 | Customer sees "confirmed, deposit paid" only after ShowUp reports the booking booked. | #241 V2 | `pnpm vitest run tests/anchored/uc-8-payment-page.test.tsx -t "AC-137"` |
+| AC-138 | Customer sees the received-and-confirming message, not an error, when ShowUp has not booked within 10 seconds. | #241 V2 | `pnpm vitest run tests/anchored/uc-8-payment-page.test.tsx -t "AC-138"` |
+| AC-139 | Customer sees "payment processing", not "paid", while Stripe reports the payment processing. | #241 V2 | `pnpm vitest run tests/anchored/uc-8-payment-page.test.tsx -t "AC-139"` |
+| AC-141 | Merchant sees the services list's deposits in the shop's currency. | #240 V1 | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-141"` |
+| AC-142 | Merchant sees the dashboard's retained and refunded money in the shop's currency. | #240 V1 | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-142"` |
+| AC-143 | Customer receives the refund message in the payment's currency. | #240 V1 | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-143"` |
+| AC-144 | Merchant sees a service's deposit override in the shop's currency. | #240 V1 | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-144"` |
+| AC-145 | Merchant sees a payment card's amount in the payment's currency. | #240 V1 | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-145"` |
+| AC-146 | System pre-selects GBP on the Payment policy page for a shop with no policy, as the first booking does. | #240 V1 | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-146"` |
+| AC-147 | System formats every amount through the money module, with no currency literal or symbol elsewhere. | #240 V1 | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-147"` |
 
 ## Human Checks (VERIFY)
 
@@ -115,6 +152,9 @@ Step-by-step issues: TC1 #152 (PASS 2026-11-07, closed), TC2 #153 (PASS 2026-11-
 | TC4 | A dispute test card opens a dispute. The appointment shows disputed, the owner gets the email, and the link opens Stripe. |
 | TC5 | The merchant refunds in their Stripe dashboard. ShowUp shows the refund, and the appointment status holds. |
 | TC6 | One real onboarding in live mode, as #40 already requires. **PASS 2026-11-20/21** on `www.showup.dev`: `kicksnare` onboarded ("Astro", no 500), shows connected, live `account.updated` deliveries 200. Money path: a real deposit booked, `payment_intent.succeeded` 200, appointment booked, dashboard refund sent `charge.refunded` 200 and ShowUp showed it, statement reads Kicksnare. |
+| TC7 | (#241) On staging, disable the Connect webhook endpoint, then pay a deposit with a test card and stay on the page. The page says confirmed and paid; the confirmation SMS arrives; the booking is on the dashboard. Re-enable the endpoint and resend the event: no second SMS. |
+| TC8 | (#241) With the webhook still disabled, pay and close the tab at once. Wait 10 minutes, open the dashboard: the booking appears and the SMS arrives. |
+| TC9 | (#240) On staging, register a new merchant: Payment policy shows GBP before any booking. Services list shows the policy deposit as £20.00; set the Trim deposit to £10.00 and the list shows £10.00; book and pay: £10.00 is charged; the dashboard shows £; cancel within the window: the refund message names £. |
 
 ## Architecture Context Updates Needed (APPLIED in RETRO 2026-11-05)
 

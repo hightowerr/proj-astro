@@ -2820,3 +2820,116 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 - **Key learning**: a guarantee about locking must be tested on the real database and connection mode, not a mocked answer.
 - **Unresolved**: owner merge; TC5 on production after deploy.
 - **Ambiguity stops**: 0.
+
+## [2026-12-29 14:07] shape | payment-sync (#241) — SHAPE complete, gates pending
+
+- **Picked up**: #241, "deposit paid" shown before ShowUp records the payment.
+- **Result**: the webhook is the only booking path; Reconcile differs from it. Owner chose B + C (mental models) and a daily-plus-dashboard sweep (Hobby plan).
+- **Unresolved**: gates for V1 and V2; decisions D3 to D8 ride on them.
+- **Ambiguity stops**: 2 (shape, sweep trigger; both answered by the owner).
+
+## [2026-12-29 14:59] implement | payment-sync (#241) wave 1 — V1 IMPLEMENTED
+
+- **Picked up**: V1 after the owner approved both gates with D3 to D8. Wave base `89f2839`.
+- **Result**: one sync module over the webhook handler; late-success refund for every path; daily job and dashboard sweep; Reconcile through the module. AC-132 to AC-136 and AC-140 pass; full suite 903/905.
+- **Found**: the Reconcile button has no click handler; logged.
+- **Ambiguity stops**: 0.
+
+## [2026-12-29 15:04] implement | payment-sync (#241) wave 2 — V2 IMPLEMENTED, VERIFY owed
+
+- **Picked up**: V2 after V1 (`33950b6`).
+- **Result**: return-check route, bounded wait and honest copy; the resume path asks ShowUp once. AC-137 to AC-139 pass; full suite 907/909.
+- **Deviations**: 5 structural, 0 behaviour.
+- **Unresolved**: VERIFY for V1 and V2 in a fresh session; TC7 and TC8 on staging after deploy.
+- **Ambiguity stops**: 0.
+
+## [2026-12-29 15:40] verify | payment-sync (#241) V1 and V2 — PASS WITH FLAGS
+
+- **Picked up**: `docs/shaping/payment-sync/verify-prompt.md` at `12f7daf`, wave base `89f2839`, fresh session, no implementing context.
+- **Result**: AC-132 to AC-140 exit 0 and each selects one test. `pnpm check` 0 errors with the 2 known warnings, `pnpm test:anchored` 20 files and 174 tests, `pnpm vitest run` 907/909 with the two failures reproduced on `origin/master`, `BASE=89f2839 pnpm blocklist` pass over the wave's 2 commits. Mutations 1, 2, 3, 5, 6, 7 discriminate; mutation 4 does not (F2) and mutation 8 does not (F3). Seven adversarial checks pass; an eighth, added here, failed and is F1.
+- **Found**: F1 the return check counts against the booking-create IP limit, proved `200×5` then `429×5` under `RATE_LIMIT_MODE=enforce`; F2 AC-136 leaves the outer `sweepShopOnPageLoad` guard unpinned; F3 no test imports `booking-form.tsx`, so restoring the #241 defect at the call site turns nothing red; F4 the criteria-isolation guard cannot see single-quoted test names, so AC-137 and AC-139 escape it; F5 a lost `payment_intent.payment_failed` is still unrecoverable (V1 deviation 7 owns it).
+- **Could not resolve**: TC7 and TC8 need a staging deploy; the staging pre-flight is owed with them. All twelve plan deviations are structural, so no behaviour decision is owed.
+- **Shaping minutes**: 0 (verify session).
+- **Ambiguity stops**: 0.
+
+## [2026-12-29 15:39] drift audit | payment-sync (#241) — narrow RE-VERIFY owed
+
+- **Picked up**: VERIFY PASS WITH FLAGS at `12f7daf`, flags F1 to F5.
+- **Result**: 17 divergences, 4 SHORTCUT (24 percent). F1 to F4 fixed; F5 to #246. Full suite 909/911.
+- **Key finding**: the poll would have spent the customer's booking rate-limit budget once enforce mode is on.
+- **Ambiguity stops**: 0.
+
+## [2026-12-29 16:05] re-verify | payment-sync (#241) V1 and V2 at `ac15b08` — PASS
+
+- **Picked up**: the narrow RE-VERIFY owed after DRIFT AUDIT. Ran `docs/shaping/payment-sync/verify-prompt.md` in a fresh session with no implementing context (rule 1). Head `ac15b08`, wave base `89f2839`.
+- **Method**: every check ran from a git-archive export of `ac15b08` in the scratchpad, with its own `.git`, an alternates pointer for history, `origin` as a local path (the blocklist script fetches it), and symlinked `node_modules` and env files. A second export took the mutations and probes. The worktree and both exports read clean throughout.
+- **Result**: AC-132 to AC-140 each exit 0 and each selects one test. Four gates pass: `pnpm check` 0 errors with the 2 known warnings, anchored 174/174 across 20 files, full suite 909/911 with the two known failures, blocklist pass over the wave's 5 commits.
+- **Discrimination**: all 8 prescribed mutations now discriminate. Mutation 4 turns AC-136 red (was green, F2) and mutation 8 turns AC-137 red (was green everywhere, F3). Five verifier-added mutations test the DRIFT AUDIT's own new assertions — the extra immediate confirm, the dropped resume check, both pages' sweep order, and a single-quoted name collision — and all five discriminate, so no fix is an unevidenced claim.
+- **Flags closed**: F1 (ten polls return ten 200s under `RATE_LIMIT_MODE=enforce` against the real Upstash store, the counter reads 10 so the limiter did not fail open, and both booking keys stay null), F2, F3, F4 (the collision is caught with the new regex and was invisible with the old one), F5 (issue #246 is open).
+- **Found, F6**: the new `rl:paystatus:ip` counter is one window, 30 a minute, where the guard it replaced also held 20 an hour. In enforce mode the ceiling on the route rose from 20 to 1 800 calls an hour, and each poll of a not-yet-booked booking calls `paymentIntents.retrieve`. One booking, an unguessable uuid, and enforce mode is still off, so this is advisory, not the BR-13 defect F1 was. **DRIFT AUDIT owes a ruling.** Two notes below flag level: AC-140's custom failure message sits on the wrong assertion, and AC-137's count of one `onSuccess("confirmed")` will age badly.
+- **Friction**: three full-suite runs were needed. The first two carried extra failures that all traced to `connect ENETUNREACH ... :5432` reaching Neon from WSL, and each file passed alone; the third reported zero such lines and the clean 909/911.
+- **Could not resolve**: TC7 and TC8 need a staging deploy, with the pre-flight owed first. BLOCKED.
+- **Report**: `docs/shaping/payment-sync/verify.md` (RE-VERIFY section).
+- **Shaping minutes**: 0. **Ambiguity stops**: 0.
+
+## [2026-12-29 16:06] retro | payment-sync (#241) — LOOP COMPLETE on the code
+
+- **Picked up**: RE-VERIFY PASS at `ac15b08`; F6 to #247.
+- **Result**: invariant 45 and the booking flow updated; the Cron Schedule table now twelve jobs with lease names; 1 pattern, 3 friction, H10 and H11.
+- **Key learning**: a pull backup for a webhook must share the webhook's code and a guarded transition, or it becomes a second, different implementation.
+- **Unresolved**: owner merge; staging pre-flight, TC7, TC8; #246, #247.
+- **Ambiguity stops**: 0.
+
+## [2026-12-30 08:13] fix | test suite wiped staging (#239) — PR opened
+
+- **Picked up**: during #240 SHAPE the staging database read 0 shops and 0 users; traced to unscoped deletes in `expire-offers/route.test.ts`.
+- **Result**: the test scopes its writes and asserts on its own rows; a guard fails on any whole-table test write. Full suite 909/911; a sentinel shop survived a full run.
+- **Unresolved**: staging is empty; #239 (own test database) still open; #240 paused.
+- **Ambiguity stops**: 0.
+
+## [2026-12-30 09:49] shape | money-display (#240) — SHAPE complete, gate pending
+
+- **Picked up**: #240 after #249 merged.
+- **Result**: 17 formatting files classified; two currency defaults disagree and one can be saved; no amount defect. Owner chose Shape B.
+- **Unresolved**: gate; D4 and D5 ride on it.
+- **Ambiguity stops**: 1 (shape, answered through the Siapno framing).
+
+## [2026-12-30 10:09] implement | money-display (#240) wave 1 — IMPLEMENTED, VERIFY owed
+
+- **Picked up**: V1 after the owner approved the gate with D4 and D5. Wave base `01717f2`.
+- **Result**: one money module; all formatters, defaults and fallbacks on it; AC-141 to AC-147 pass; full suite 920/922.
+- **Found**: `en-GB` writes US$ (fixed with the narrow symbol); the guard found the conflict toast and the dispute email; `EventTypeList` is dead.
+- **Ambiguity stops**: 0.
+
+## [2026-12-30 10:20] verify | money-display (#240) V1 — FAIL
+
+- **Picked up**: `docs/shaping/money-display/verify-prompt.md` at `4e73bde`, wave base `01717f2`, fresh session, no implementing context.
+- **Result**: AC-141 to AC-147 each select one test and pass. `pnpm check` 0 errors with the known warning, `pnpm test:anchored` 22 files and 185 tests, `pnpm vitest run` 920/922 (the two known), `BASE=01717f2 pnpm blocklist` pass. Mutations 1 to 7 discriminate; mutations N1 to N3, added here, do not.
+- **Found**: F1 the Conflicts page toast (`conflicts-ledger.tsx:165`) writes `\u00A3` for every refund, while the wave fixed `conflict-row.tsx`, which has no importer; F2 AC-147 misses escaped symbols, `+` concatenation, `|| "USD"` and local `${symbol}` formatters (two live in the policy forms); F3 the dashboard adds paid amounts across currencies under the policy's currency, against D5; F4 AC-144 renders a dead component; F5 three GBP literals bypass the constant.
+- **Could not resolve**: F3 is the owner's (group by payment currency, or amend D5 to one currency per shop). TC9 BLOCKED on a staging deploy.
+- **Shaping minutes**: 0 (verify session).
+- **Ambiguity stops**: 0.
+
+## [2026-12-30 11:40] fix | money-display (#240) V1 — FIX at `87ce9c2`, RE-VERIFY owed
+
+- **Picked up**: VERIFY FAIL at `4e73bde`, F1 to F5; owner decision on F3 after a mental-models run (keep D5; one total per currency).
+- **Result**: F1 the Conflicts page toast formats the payment's currency; F2 AC-147 has six rules, each tested against a sample, and the policy forms use `formatMoney`; F3 monthly totals group by payment currency; F4 AC-144 retired, `EventTypeList` and `conflict-row.tsx` deleted; F5 three literals use the constant. Ten mutations discriminate. Anchored 184/184, full suite 919/921 (the two known), blocklist pass.
+- **Found**: the tightened guard caught ShowUp's own Pro price in two files (#167), exempt by name and logged; `Intl` throws on a half-typed currency code, so `formatMoney` now shows a bare amount for one.
+- **Ambiguity stops**: 1 (F3, answered by the owner).
+
+## [2026-12-30 16:45] re-verify | money-display (#240) V1 — PASS WITH FLAGS at `87ce9c2`
+
+- **Picked up**: the RE-VERIFY prompt for FIX commits `1accb85` and `87ce9c2` over VERIFY base `4e73bde`.
+- **Result**: every check ran from an archive export. AC-141 to AC-147 pass, and AC-144 selects 0 tests. `pnpm check` 0 errors with the known warning; anchored 184/184; full suite 919/921 (the two known); `BASE=01717f2 pnpm blocklist` pass. M1, M2a to M2d and M3 each turn their criterion red. `formatMoney` does not throw for `EU`. The F5 grep finds 0 hits.
+- **Found**: R1 AC-147 misses five probe shapes, with no live instance; R2 the Pro exemption is per file, and `event-type-form.tsx` has no importer; R3 an empty code previews `£`; R4 only a source string pins the `groupBy`.
+- **Could not resolve**: TC9 BLOCKED on a staging deploy.
+- **Shaping minutes**: 0 (verify session).
+- **Ambiguity stops**: 0.
+
+## [2026-12-30 16:34] retro | money-display (#240) — LOOP COMPLETE on the code
+
+- **Picked up**: RE-VERIFY PASS WITH FLAGS at `87ce9c2`, R1 to R4.
+- **Result**: R1 a JSX-text rule (P1 now red) and R2 the orphaned form deleted, at `238aaa0` (rule committed separately); R3 accepted; R4 to #250. H12, H13; 2 friction; guard-by-construction ninth use.
+- **Key learning**: a list of displays to fix is only as good as its importer chains; two of #240's had none, and the live one was missed.
+- **Unresolved**: owner merge; TC9 on staging; #250.
+- **Ambiguity stops**: 0.

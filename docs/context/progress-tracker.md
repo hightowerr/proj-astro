@@ -259,6 +259,10 @@ and the 2026-10-30 work-log entry.
 
 ## In Progress
 
+- **money-display (#240, UC-8) — LOOP COMPLETE on the code 2026-12-30** on `feat/240-money-display`. Every amount goes through `src/lib/money.ts` with its record's currency; one GBP default; AC-147 guards `src/` with seven self-tested rules. VERIFY FAIL (live £ toast on the Conflicts page, guard blind spots) → FIX → RE-VERIFY PASS WITH FLAGS. Monthly dashboard totals per payment currency (D5 kept). Open: owner merge; TC9 on staging; R3 (empty code previews £, accepted); R4 database test of the grouping (#250); the Pro price displays' own formatter (current-issues).
+
+- **payment-sync (#241, UC-8) — LOOP COMPLETE on the code 2026-12-29** on `feat/241-payment-sync` (invariant 45). Owed: owner merge; staging pre-flight, TC7, TC8. Follow-ups #246, #247. A paid booking no longer depends on the webhook: one sync module serves the webhook, a return check, a daily sweep, the dashboard sweep and Reconcile; the page says "paid" only once ShowUp has booked. AC-132 to AC-140 pass; VERIFY and RE-VERIFY passed.
+
 - **job-leases (#236, UC-2) — LOOP COMPLETE on the code 2026-12-24**, branch `feat/236-job-leases`. Eleven cron jobs run under a `job_leases` row claimed in the cron factory (invariant 44), replacing session advisory locks that stuck on pooled connections. AC-125 to AC-131; VERIFY and RE-VERIFY passed with flags; DRIFT AUDIT 36 percent shortcuts, all fixed or parked under #239. Owed: owner merge; TC5 on production.
 
 - **free-booking-scoring (#230, UC-11) — LOOP COMPLETE on the code 2026-12-23**, branch `feat/230-free-booking-scoring`. Free appointments are no evidence (V1); resolved visits count (V2). One rule in `src/lib/scoring-evidence.ts` (invariant 43). AC-113 to AC-124; VERIFY and RE-VERIFY passed with flags, F1 to F3 fixed, F4 → #233. Merged 2026-12-23 (PR #234). **TC1 to TC3 PASS on staging 2026-12-23; #230 closed.** Follow-ups: #232, #233, detail 2 and detail 4 in current-issues.

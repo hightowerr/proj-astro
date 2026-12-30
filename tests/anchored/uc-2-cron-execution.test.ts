@@ -4,8 +4,8 @@
 //
 // Anchoring strategy: AC-16 to AC-21 exercise the shared transport, which is the
 // system's authorization for every job. AC-22 then proves that every job endpoint goes
-// through that transport and answers both methods, so the two together cover all 11 routes
-// without importing eleven dependency trees per criterion.
+// through that transport and answers both methods, so the two together cover all 12 routes
+// without importing twelve dependency trees per criterion.
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -165,7 +165,7 @@ describe("UC-2 cron execution", () => {
     }
   });
 
-  it("AC-24 schedules the eleven jobs cleared to run, and no other job", () => {
+  it("AC-24 schedules the twelve jobs cleared to run, and no other job", () => {
     const scheduled = (
       JSON.parse(readFileSync(path.join(process.cwd(), "vercel.json"), "utf-8"))
         .crons as Array<{ path: string }>
@@ -191,6 +191,8 @@ describe("UC-2 cron execution", () => {
         "/api/jobs/send-confirmations",
         "/api/jobs/send-email-reminders",
         "/api/jobs/send-reminders",
+        // #241: the daily sweep of payments whose webhook never arrived.
+        "/api/jobs/sync-stale-payments",
       ].sort()
     );
   });

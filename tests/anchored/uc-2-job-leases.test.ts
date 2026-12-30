@@ -160,7 +160,8 @@ describeIf("UC-2 job leases (#236)", () => {
     const jobs = readdirSync(JOBS_DIR, { withFileTypes: true })
       .filter((entry) => entry.isDirectory() && !NOT_CRON_JOBS.has(entry.name))
       .map((entry) => entry.name);
-    expect(jobs.length).toBe(11);
+    // Twelve scheduled jobs since #241 added sync-stale-payments.
+    expect(jobs.length).toBe(12);
 
     for (const name of jobs) {
       const source = readFileSync(path.join(JOBS_DIR, name, "route.ts"), "utf-8");

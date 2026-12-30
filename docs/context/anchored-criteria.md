@@ -211,3 +211,19 @@ is covered by Human Checks TC1 and TC2.
 | AC-129 | System leaves another run's lease in place when a run frees its own. (DB) | #236 V1 (UC-2) | `pnpm vitest run tests/anchored/uc-2-job-leases.test.ts -t "AC-129"` |
 | AC-130 | System builds every scheduled job route with a named lease, and no job route takes a session lock. | #236 V1 (UC-2) | `pnpm vitest run tests/anchored/uc-2-job-leases.test.ts -t "AC-130"` |
 | AC-131 | Operator reads the job, holder and expiry of a held lease. (DB) | #236 V1 (UC-2) | `pnpm vitest run tests/anchored/uc-2-job-leases.test.ts -t "AC-131"` |
+| AC-132 | System books the appointment and sends one confirmation when a check finds a success whose webhook never arrived. (DB) | #241 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-132"` |
+| AC-133 | System sends no second confirmation when the webhook arrives after a check booked the appointment. (DB) | #241 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-133"` |
+| AC-134 | System refunds a payment that succeeds after its booking was cancelled before capture. (DB) | #241 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-134"` |
+| AC-135 | System's daily job repairs payments pending longer than 10 minutes in every shop and reports the count. (DB) | #241 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-135"` |
+| AC-136 | Merchant sees a repaired booking on the dashboard, and a Stripe error leaves the page usable. (DB) | #241 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-136"` |
+| AC-140 | System applies a payment's state through one module on the webhook, return check, sweep and Reconcile paths. | #241 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-sync.test.ts -t "AC-140"` |
+| AC-137 | Customer sees "confirmed, deposit paid" only after ShowUp reports the booking booked. | #241 V2 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-page.test.tsx -t "AC-137"` |
+| AC-138 | Customer sees the received-and-confirming message, not an error, when ShowUp has not booked within 10 seconds. | #241 V2 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-page.test.tsx -t "AC-138"` |
+| AC-139 | Customer sees "payment processing", not "paid", while Stripe reports the payment processing. | #241 V2 (UC-8) | `pnpm vitest run tests/anchored/uc-8-payment-page.test.tsx -t "AC-139"` |
+| AC-141 | Merchant sees the services list's deposits in the shop's currency. | #240 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-141"` |
+| AC-142 | Merchant sees the dashboard's retained and refunded money in the shop's currency. | #240 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-142"` |
+| AC-143 | Customer receives the refund message in the payment's currency. | #240 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-143"` |
+| ~~AC-144~~ | Retired by #240 FIX: it rendered `EventTypeList`, which had no callers, so it proved nothing a Merchant reads. The component is deleted; AC-141 covers the live deposit override. | #240 V1 (UC-8) | — |
+| AC-145 | Merchant sees a payment card's amount in the payment's currency. | #240 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-145"` |
+| AC-146 | System pre-selects GBP on the Payment policy page for a shop with no policy, as the first booking does. | #240 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-146"` |
+| AC-147 | System formats every amount through the money module, with no currency literal or symbol elsewhere. | #240 V1 (UC-8) | `pnpm vitest run tests/anchored/uc-8-money-display.test.tsx -t "AC-147"` |

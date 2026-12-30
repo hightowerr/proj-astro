@@ -52,6 +52,8 @@ export async function cancelAppointmentFromConflict(
   success: boolean;
   refunded?: boolean;
   amount?: number;
+  /** The refunded payment's currency (UC-8 BR-16, #240). */
+  currency?: string;
   error?: string;
 }> {
   try {
@@ -130,6 +132,7 @@ export async function cancelAppointmentFromConflict(
 
     let refunded = false;
     let amount = 0;
+    let currency: string | undefined;
 
     if (eligibility.isEligibleForRefund) {
       if (!row.payment) {
@@ -144,6 +147,7 @@ export async function cancelAppointmentFromConflict(
 
       refunded = true;
       amount = row.payment.amountCents / 100;
+      currency = row.payment.currency;
     } else {
       const now = new Date();
 
@@ -204,7 +208,7 @@ export async function cancelAppointmentFromConflict(
     revalidatePath("/app/conflicts");
     revalidatePath("/app/appointments");
 
-    return { success: true, refunded, amount };
+    return { success: true, refunded, amount, ...(currency ? { currency } : {}) };
   } catch (error) {
     console.error("Failed to cancel appointment from conflicts dashboard", {
       appointmentId,

@@ -24,6 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { calculateCancellationEligibility } from "@/lib/cancellation";
+import { formatMoney } from "@/lib/money";
 import type { CancellationResponse } from "@/types/cancellation";
 
 interface ManageBookingViewProps {
@@ -77,10 +78,7 @@ interface ManageBookingViewProps {
 }
 
 const formatCurrency = (amountCents: number, currency: string) =>
-  new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: currency.toUpperCase(),
-  }).format(amountCents / 100);
+  formatMoney(amountCents, currency);
 
 const formatStatus = (value: string) => value.replace(/_/g, " ");
 

@@ -10,6 +10,7 @@ import { TierDistributionChart } from "@/components/dashboard/tier-distribution-
 import { TransferHeldCard } from "@/components/dashboard/transfer-held-card";
 import { TrialUpgradeLink, dashboardTrialDaysLeft } from "@/components/dashboard/trial-upgrade-link";
 import { db } from "@/lib/db";
+import { sweepShopOnPageLoad } from "@/lib/payment-sync";
 import { countShopNoShows, getDashboardDailyLog, getDashboardData } from "@/lib/queries/dashboard";
 import { appointments } from "@/lib/schema";
 import { requireShopAuth } from "@/lib/session";
@@ -39,6 +40,9 @@ export default async function DashboardPage({
   searchParams: Promise<{ period?: string; view?: string }>;
 }) {
   const { shop } = await requireShopAuth();
+  // UC-8 BR-14 (#241): book any paid appointment whose webhook never arrived, before
+  // reading what to show. Bounded and never throws, so the page always renders.
+  await sweepShopOnPageLoad(shop.id);
 
   // Connect card gate queries — run in parallel, independent of view/period
   const needsConnectQueries = shop.stripeOnboardingStatus !== "complete" && shop.stripeOnboardingStatus !== "suspended";

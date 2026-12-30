@@ -3,6 +3,8 @@ import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { ConflictAlertBanner } from "@/components/conflicts/conflict-alert-banner";
 import { ReconcilePaymentsButton } from "@/components/payments/reconcile-button";
 import { db } from "@/lib/db";
+import { formatMoney } from "@/lib/money";
+import { sweepShopOnPageLoad } from "@/lib/payment-sync";
 import {
   getBookingSettingsForShop,
   getOutcomeSummaryForShop,
@@ -55,8 +57,7 @@ function fmtDate(d: Date, tz: string) {
 
 function fmtCurrency(amountCents: number | null, currency: string | null, required: boolean) {
   if (amountCents == null || !currency) return required ? "\u2014" : "No charge";
-  return new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() })
-    .format(amountCents / 100);
+  return formatMoney(amountCents, currency);
 }
 
 function getInitials(name: string) {
@@ -100,6 +101,9 @@ const RECOVERY_STATUS = {
 
 export default async function AppointmentsPage() {
   const { shop } = await requireShopAuth();
+  // UC-8 BR-14 (#241): book any paid appointment whose webhook never arrived, before
+  // reading what to show. Bounded and never throws, so the page always renders.
+  await sweepShopOnPageLoad(shop.id);
 
   const needsConnectQueries = shop.stripeOnboardingStatus !== "complete" && shop.stripeOnboardingStatus !== "suspended";
 

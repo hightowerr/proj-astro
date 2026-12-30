@@ -1,9 +1,10 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import type { db } from "@/lib/db";
+import { db } from "@/lib/db";
 import { sendBookingConfirmationSMS, sendBookingConfirmationEmail } from "@/lib/messages";
 import { syncAppointmentCalendarEvent } from "@/lib/queries/appointments";
 import { appointments, payments, slotOffers, slotOpenings } from "@/lib/schema";
 import { normalizeStripePaymentStatus } from "@/lib/stripe";
+import { processRefund } from "@/lib/stripe-refund";
 import type Stripe from "stripe";
 
 // PaymentIntent webhook handling, shared by both Stripe endpoints (UC-8 BR-6).
@@ -166,7 +167,14 @@ export type PaymentIntentOutcome = {
   appointmentToNotify: string | null;
   appointmentToSyncCalendar: string | null;
   slotOpeningToRetry: string | null;
+  /**
+   * A payment that succeeded after its booking was cancelled before capture
+   * (UC-8 BR-15, #241 D5). Refunded after the transaction commits.
+   */
+  paymentToRefund?: string | null;
 };
+
+const LATE_SUCCESS_CANCEL_REASON = "cancelled_no_payment_captured";
 
 const PAYMENT_INTENT_EVENT_TYPES = new Set<Stripe.Event.Type>([
   "payment_intent.succeeded",
@@ -207,9 +215,28 @@ export async function applyPaymentIntentEvent(
       const existingPayment = await tx.query.payments.findFirst({
         where: (table, { eq: whereEq }) =>
           whereEq(table.stripePaymentIntentId, intent.id),
-        columns: { appointmentId: true },
+        columns: { id: true, appointmentId: true, stripeRefundId: true },
       });
       outcome.appointmentToSyncCalendar = existingPayment?.appointmentId ?? null;
+
+      // UC-8 BR-15 (#241 D5): the money arrived for a booking the customer had
+      // already cancelled before capture. Mark it paid and refund it after commit.
+      if (existingPayment && !existingPayment.stripeRefundId) {
+        const [lateSuccess] = await tx
+          .update(appointments)
+          .set({ paymentStatus: "paid", updatedAt: new Date() })
+          .where(
+            and(
+              eq(appointments.id, existingPayment.appointmentId),
+              eq(appointments.status, "cancelled"),
+              eq(appointments.resolutionReason, LATE_SUCCESS_CANCEL_REASON)
+            )
+          )
+          .returning({ id: appointments.id });
+        if (lateSuccess) {
+          outcome.paymentToRefund = existingPayment.id;
+        }
+      }
     }
 
     // Detection guard: flag the payout as held if the shop is suspended.
@@ -316,5 +343,37 @@ export async function runPaymentIntentSideEffects(
 
   if (slotOpeningToRetry) {
     await triggerOfferLoop(slotOpeningToRetry);
+  }
+
+  if (outcome.paymentToRefund) {
+    await refundLateSuccess(outcome.paymentToRefund);
+  }
+}
+
+/** UC-8 BR-15: refund a success that arrived for a booking cancelled before capture. */
+async function refundLateSuccess(paymentId: string): Promise<void> {
+  try {
+    const payment = await db.query.payments.findFirst({
+      where: (table, { eq: whereEq }) => whereEq(table.id, paymentId),
+    });
+    if (!payment || payment.status !== "succeeded" || payment.stripeRefundId) {
+      return;
+    }
+    const appointment = await db.query.appointments.findFirst({
+      where: (table, { eq: whereEq }) => whereEq(table.id, payment.appointmentId),
+    });
+    if (
+      !appointment ||
+      appointment.status !== "cancelled" ||
+      appointment.resolutionReason !== LATE_SUCCESS_CANCEL_REASON
+    ) {
+      return;
+    }
+    await processRefund({ appointment, payment, cutoffTime: new Date() });
+  } catch (error) {
+    console.error("Failed to refund a payment that succeeded after cancellation", {
+      paymentId,
+      error,
+    });
   }
 }

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { PaymentPolicyForm } from "@/components/payments/payment-policy-form";
 import { TierPolicyForm } from "@/components/payments/tier-policy-form";
 import { db } from "@/lib/db";
+import { DEFAULT_SHOP_CURRENCY } from "@/lib/money";
 import { shopPolicies } from "@/lib/schema";
 import { requireShopAuth } from "@/lib/session";
 import { updateShopPolicyTierSettings } from "./actions";
@@ -15,7 +16,8 @@ const policySchema = z.object({
 });
 
 const DEFAULT_POLICY = {
-  currency: "USD",
+  // UC-8 BR-17: the same default a first booking uses, so saving this page keeps GBP.
+  currency: DEFAULT_SHOP_CURRENCY,
   paymentMode: "deposit" as const,
   depositAmountCents: 2000,
 };
@@ -155,7 +157,7 @@ export default async function PaymentPolicyPage() {
               excludeHighNoShowFromOffers:
                 policy?.excludeHighNoShowFromOffers ?? false,
               baseDepositAmountCents: policy?.depositAmountCents ?? null,
-              currency: policy?.currency ?? 'USD',
+              currency: policy?.currency ?? DEFAULT_SHOP_CURRENCY,
               basePaymentMode: policy?.paymentMode ?? 'deposit',
             }}
           />

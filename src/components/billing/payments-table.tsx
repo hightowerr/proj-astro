@@ -4,6 +4,7 @@ import { useState, useTransition, useOptimistic } from "react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { issueRefundAction } from "@/app/app/settings/billing/actions";
+import { formatMoney } from "@/lib/money";
 import type { BillingPaymentRow } from "@/lib/queries/billing";
 import { stripeDashboardLink } from "@/lib/stripe";
 import { cn } from "@/lib/utils";
@@ -27,11 +28,7 @@ const STATUS_CHIPS: { value: StatusFilter; label: string }[] = [
 ];
 
 function formatCurrency(cents: number, currency: string): string {
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    maximumFractionDigits: 0,
-  }).format(cents / 100);
+  return formatMoney(cents, currency, { wholeUnits: true });
 }
 
 function getInitials(name: string): string {

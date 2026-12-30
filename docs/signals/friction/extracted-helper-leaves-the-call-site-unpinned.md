@@ -1,0 +1,5 @@
+- Date: 2026-12-29
+- Spec: payment-sync (UC-8, #241), VERIFY F3
+- Description: The wait and the message were extracted and tested, but restoring the old immediate confirm in the booking form left every test green.
+- Root cause: SPEC
+- Suggested fix: Heuristic H10: when a criterion tests an extracted helper, it also pins the call site that uses it.

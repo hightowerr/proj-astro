@@ -3,6 +3,7 @@ import Stripe from "stripe";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/email";
 import { getStripeConnectEnv } from "@/lib/env";
+import { formatMoney } from "@/lib/money";
 import {
   applyPaymentIntentEvent,
   isPaymentIntentEvent,
@@ -528,10 +529,7 @@ export async function POST(req: Request) {
   if (disputeEmail) {
     const { ownerEmail, shopName, disputeId, amount, currency, customerName, appointmentDate } = disputeEmail;
 
-    const formattedAmount = new Intl.NumberFormat("en-GB", {
-      style: "currency",
-      currency: currency.toUpperCase(),
-    }).format(amount / 100);
+    const formattedAmount = formatMoney(amount, currency);
 
     const firstName = (shopName ?? "").split(" ")[0] || "there";
     const customerLine = customerName ? `${customerName} has` : "A customer has";
