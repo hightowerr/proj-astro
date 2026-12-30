@@ -161,12 +161,10 @@ describeIf("POST /api/jobs/expire-offers", () => {
     fetchMock.mockReset();
     fetchMock.mockResolvedValue(new Response(JSON.stringify({ success: true }), { status: 200 }));
 
-    // Clear tables to prevent interference from other tests
-    await db.delete(slotOffers);
-    await db.delete(slotOpenings);
-    await db.delete(shops);
-    await db.delete(user);
-
+    // Never empty whole tables here: the test database is shared with staging (#239),
+    // and these four unscoped deletes wiped every shop and user on staging on each full
+    // run. Each test now asserts on its own offer and slot, and afterEach removes only
+    // this test's user and shop (cascading to its offers and slots).
     await insertUser(userId);
   });
 
@@ -192,11 +190,13 @@ describeIf("POST /api/jobs/expire-offers", () => {
       errors: string[];
     };
 
+    // The job expires every lapsed offer in the database, so the totals are lower bounds;
+    // this test's own offer and slot carry the assertions.
     expect(response.status).toBe(200);
-    expect(body.total).toBe(1);
-    expect(body.expired).toBe(1);
-    expect(body.triggered).toBe(1);
-    expect(body.errors).toEqual([]);
+    expect(body.total).toBeGreaterThanOrEqual(1);
+    expect(body.expired).toBeGreaterThanOrEqual(1);
+    expect(body.triggered).toBeGreaterThanOrEqual(1);
+    expect(body.errors.filter((error) => error.includes(slotOffer.id))).toEqual([]);
 
     const updatedOffer = await db.query.slotOffers.findFirst({
       where: (table, { eq: whereEq }) => whereEq(table.id, slotOffer.id),
@@ -217,23 +217,19 @@ describeIf("POST /api/jobs/expire-offers", () => {
     const { slotOffer } = await seedOffer({ slotStatus: "filled" });
 
     const response = await POST(makeRequest());
-    const body = (await response.json()) as {
-      total: number;
-      expired: number;
-      triggered: number;
-    };
 
     expect(response.status).toBe(200);
-    expect(body.total).toBe(0);
-    expect(body.expired).toBe(0);
-    expect(body.triggered).toBe(0);
 
     const unchangedOffer = await db.query.slotOffers.findFirst({
       where: (table, { eq: whereEq }) => whereEq(table.id, slotOffer.id),
     });
 
     expect(unchangedOffer?.status).toBe("sent");
-    expect(fetchMock).not.toHaveBeenCalled();
+    // Other lapsed offers in the shared database may trigger the loop; this slot must not.
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      "http://localhost:3000/api/jobs/offer-loop",
+      expect.objectContaining({ body: JSON.stringify({ slotOpeningId: slotOffer.slotOpeningId }) })
+    );
   });
 
   it("returns skipped when the job lease is already held", async () => {
@@ -276,10 +272,12 @@ describeIf("POST /api/jobs/expire-offers", () => {
       errors: string[];
     };
 
+    // With APP_URL unset no offer can trigger the loop, so triggered is exactly 0 whatever
+    // else is in the database; expired and errors are lower bounds.
     expect(response.status).toBe(200);
-    expect(body.expired).toBe(1);
+    expect(body.expired).toBeGreaterThanOrEqual(1);
     expect(body.triggered).toBe(0);
-    expect(body.errors.length).toBe(1);
+    expect(body.errors.length).toBeGreaterThanOrEqual(1);
 
     const updatedOffer = await db.query.slotOffers.findFirst({
       where: (table, { eq: whereEq }) => whereEq(table.id, slotOffer.id),
