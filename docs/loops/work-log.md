@@ -2929,7 +2929,7 @@ Append-only. Every agent reads the last 10 entries at session start for context.
 ## [2026-12-30 16:34] retro | money-display (#240) — LOOP COMPLETE on the code
 
 - **Picked up**: RE-VERIFY PASS WITH FLAGS at `87ce9c2`, R1 to R4.
-- **Result**: R1 a JSX-text rule (P1 now red) and R2 the orphaned form deleted, at `238aaa0`; R3 accepted; R4 to #250. H12, H13; 2 friction; guard-by-construction ninth use.
+- **Result**: R1 a JSX-text rule (P1 now red) and R2 the orphaned form deleted, at `238aaa0` (rule committed separately); R3 accepted; R4 to #250. H12, H13; 2 friction; guard-by-construction ninth use.
 - **Key learning**: a list of displays to fix is only as good as its importer chains; two of #240's had none, and the live one was missed.
 - **Unresolved**: owner merge; TC9 on staging; #250.
 - **Ambiguity stops**: 0.
