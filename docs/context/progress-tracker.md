@@ -259,7 +259,7 @@ and the 2026-10-30 work-log entry.
 
 ## In Progress
 
-- **money-display (#240, UC-8) — V1 IMPLEMENTED 2026-12-30** on `feat/240-money-display`. Every amount goes through `src/lib/money.ts` with its record's currency; one GBP default; AC-147 guards `src/`. VERIFY owed in a fresh session.
+- **money-display (#240, UC-8) — LOOP COMPLETE on the code 2026-12-30** on `feat/240-money-display`. Every amount goes through `src/lib/money.ts` with its record's currency; one GBP default; AC-147 guards `src/` with seven self-tested rules. VERIFY FAIL (live £ toast on the Conflicts page, guard blind spots) → FIX → RE-VERIFY PASS WITH FLAGS. Monthly dashboard totals per payment currency (D5 kept). Open: owner merge; TC9 on staging; R3 (empty code previews £, accepted); R4 database test of the grouping (#250); the Pro price displays' own formatter (current-issues).
 
 - **payment-sync (#241, UC-8) — LOOP COMPLETE on the code 2026-12-29** on `feat/241-payment-sync` (invariant 45). Owed: owner merge; staging pre-flight, TC7, TC8. Follow-ups #246, #247. A paid booking no longer depends on the webhook: one sync module serves the webhook, a return check, a daily sweep, the dashboard sweep and Reconcile; the page says "paid" only once ShowUp has booked. AC-132 to AC-140 pass; VERIFY and RE-VERIFY passed.
 

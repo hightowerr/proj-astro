@@ -1,0 +1,5 @@
+- Date: 2026-12-30
+- Spec: money-display (UC-8, #240), VERIFY and RE-VERIFY
+- Description: `scripts/blocklist-grep.sh` runs `git fetch origin`. A `git archive` export has no remote, so the gate exits 128 ("'origin' does not appear to be a git repository"), which reads as a failure. Both #241 and #240 verifiers had to add the remote by hand.
+- Root cause: LOOP
+- Suggested fix: the `verify-from-archive-export` skill adds `git remote add origin <repo>` to its setup, or the script skips the fetch when `BASE` is a commit id.
